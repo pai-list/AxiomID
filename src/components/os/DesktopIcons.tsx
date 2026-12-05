@@ -3,8 +3,10 @@
 import { useLanguage, type Language } from "@/app/context/language-context";
 import { BUS_EVENTS, emit } from "./agent-bus";
 import {
+  AXIOM_RESET_URL,
   DESKTOP_APP_IDS,
   ECOSYSTEM_PROVIDERS,
+  EVE_ASSISTANT_URL,
   MCP_APPS_CATALOG,
   type DesktopAppId,
 } from "./mcp-apps-catalog";
@@ -40,6 +42,7 @@ const PAIRS: Record<string, Gradient> = {
   automation: ["#a855f7", "#06b6d4"],
   autopilot: ["#10b981", "#3b82f6"],
   assistant: ["#f59e0b", "#a855f7"],
+  axiom_reset: ["#0A84FF", "#00C4B4"],
 };
 
 function Icon({ id, children }: { id: string; children: React.ReactNode }) {
@@ -269,15 +272,87 @@ export function DesktopIcons({ labels }: Props) {
     },
     {
       id: "assistant",
-      href: "https://www.axiomid.app",
-      hostHint: "Google Gemini",
+      href: EVE_ASSISTANT_URL,
+      hostHint: "eve-pai-agent",
+      isExternal: true,
+      featured: true,
       icon: (
-        <Icon id="assistant">
-          <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z" stroke={defs("assistant")} strokeWidth="2" fill={defs("assistant")} fillOpacity="0.14" />
-          <circle cx="9" cy="10" r="1.5" fill={defs("assistant")} />
-          <circle cx="15" cy="10" r="1.5" fill={defs("assistant")} />
-          <path d="M9 13h6" stroke={defs("assistant")} strokeWidth="2" strokeLinecap="round" />
-        </Icon>
+        <svg
+          viewBox="0 0 102 102"
+          fill="none"
+          data-testid="eve-monogram-svg"
+          className="h-9 w-9 drop-shadow-[0_2px_12px_rgba(245,158,11,0.35)]"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="g-assistant" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#f59e0b" />
+              <stop offset="50%" stopColor="#ec4899" />
+              <stop offset="100%" stopColor="#a855f7" />
+            </linearGradient>
+          </defs>
+          <path d="M49.2813 66.9377L75.0313 34.9622H68.1395L47.9098 60.1058L42.4238 66.9377H49.2813Z" fill="url(#g-assistant)" />
+          <path d="M0 34.9622H42.4048V40.0704H0V34.9622Z" fill="url(#g-assistant)" />
+          <path d="M27.6587 48.2844H0V53.3926H27.6587V48.2844Z" fill="url(#g-assistant)" />
+          <path d="M27.6588 61.816H0V66.9242H27.6588V61.816Z" fill="url(#g-assistant)" />
+          <path d="M69.6303 34.9622H101.9V40.0704H69.6303V34.9622Z" fill="url(#g-assistant)" />
+          <path d="M74.2412 48.2844H101.9V53.3926H74.2412V48.2844Z" fill="url(#g-assistant)" />
+          <path d="M74.2411 61.816H101.9V66.9242H74.2411V61.816Z" fill="url(#g-assistant)" />
+        </svg>
+      ),
+    },
+    {
+      id: "axiom_reset",
+      href: AXIOM_RESET_URL,
+      hostHint: "axiom-reset",
+      isExternal: true,
+      featured: true,
+      icon: (
+        <svg
+          viewBox="0 0 32 32"
+          fill="none"
+          data-testid="axiom-reset-icon-svg"
+          className="h-9 w-9 drop-shadow-[0_2px_12px_rgba(10,132,255,0.38)]"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="g-axiom_reset" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#0A84FF" />
+              <stop offset="100%" stopColor="#00C4B4" />
+            </linearGradient>
+          </defs>
+          <rect
+            x="3"
+            y="3"
+            width="26"
+            height="26"
+            rx="7"
+            fill="url(#g-axiom_reset)"
+            fillOpacity="0.18"
+            stroke="url(#g-axiom_reset)"
+            strokeWidth="1.8"
+          />
+          <path
+            d="M23.5 11.5A8.5 8.5 0 1 0 24.3 18"
+            stroke="url(#g-axiom_reset)"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+          />
+          <path
+            d="M24.2 7.8v4.1h-4.1"
+            stroke="#00C4B4"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M12.2 20.5L16 11l3.8 9.5M13.5 17.6h5"
+            stroke="#ffffff"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       ),
     },
   ];

@@ -9,16 +9,25 @@ import {
   ExternalLink,
   Globe,
   LayoutGrid,
+  MessageSquare,
   NotebookPen,
+  RotateCcw,
   Terminal,
 } from "lucide-react";
 import { BUS_EVENTS, emit, on } from "./agent-bus";
-import { MCP_APPS_CATALOG, isDesktopAppId } from "./mcp-apps-catalog";
+import {
+  AXIOM_RESET_URL,
+  EVE_ASSISTANT_URL,
+  MCP_APPS_CATALOG,
+  isDesktopAppId,
+} from "./mcp-apps-catalog";
 import { SUBDOMAINS_CATALOG, resolveSubdomainHref } from "./subdomains-catalog";
 
 const LAUNCHERS = [
   { key: "control_center", label: "Control Center", href: "/dashboard", icon: LayoutGrid, app: "agents" as const },
   { key: "desktop_gspace", label: "PAI Gspace", href: "https://gspace.axiomid.app", icon: Globe, app: "gspace" as const },
+  { key: "desktop_assistant", label: "Eve AI Assistant", href: EVE_ASSISTANT_URL, icon: MessageSquare, app: "assistant" as const },
+  { key: "desktop_axiom_reset", label: "Axiom Reset", href: AXIOM_RESET_URL, icon: RotateCcw, app: "axiom_reset" as const },
   { key: "plans", label: "Plans", href: "/plans", icon: Cpu },
   { key: "desktop_terminal", label: "AI Terminal", href: "https://harness.axiomid.app", icon: Terminal, app: "terminal" as const },
   { key: "desktop_notes", label: "AI Notes", href: "https://memory.axiomid.app", icon: NotebookPen, app: "notes" as const },
@@ -64,6 +73,7 @@ const APP_TITLE_KEYS: Record<string, string> = {
   automation: "desktop_automation",
   autopilot: "desktop_autopilot",
   assistant: "desktop_assistant",
+  axiom_reset: "desktop_axiom_reset",
 };
 const DATE_LOCALES: Record<Language, string> = {
   en: "en-US",
@@ -165,7 +175,7 @@ export function DesktopTaskbar() {
           <div className="font-mono text-[10px] uppercase tracking-wider text-cyan-300/80 px-1">
             {sectionLabels.core}
           </div>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
             {LAUNCHERS.map(({ key, label, href, icon: Icon, app }) => {
               const translated = t(key);
               const fallback = key === "desktop_subdomains" ? sectionLabels.subdomainsTab : label;

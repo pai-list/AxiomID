@@ -3,10 +3,10 @@
  *
  * The landing is now a full-viewport desktop:
  * - ambient particle canvas (DesktopCanvas) + blurred orbs + cyan grid
- * - desktop icon grid (DesktopIcons): AI Agents -> /dashboard,
- *   AI Notes -> memory.axiomid.app, AI Terminal -> harness.axiomid.app,
- *   Settings -> /dashboard/settings; the remaining five tiles render
- *   dimmed with a "Soon" badge
+ * - desktop icon grid (DesktopIcons): all 16 Aura OS MCP desktop apps
+ *   wired live (including AI Agents -> /dashboard, AI Notes -> memory.axiomid.app,
+ *   AI Terminal -> harness.axiomid.app, AI Assistant -> eve-pai-agent.vercel.app,
+ *   Axiom Reset -> axiom-reset.vercel.app, Settings -> /dashboard/settings)
  * - taskbar (DesktopTaskbar) with logo, status pill and live clock
  * - brand strip removed from the desktop (taskbar owns the bottom chrome)
  */
@@ -137,13 +137,30 @@ describe("Home — Aura OS Desktop (English)", () => {
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/dashboard/settings");
   });
 
-  it("renders the not-yet-live apps dimmed with a Soon badge", async () => {
+  it("wires all flagship Aura OS MCP desktop apps live without Soon badges", async () => {
     await renderHome();
-    expect(screen.getByText(/AI Code Editor/)).toHaveTextContent("Soon");
-    expect(screen.getByText(/AI File Manager/)).toHaveTextContent("Soon");
-    expect(screen.getByText(/AI Automation/)).toHaveTextContent("Soon");
-    expect(screen.getByText(/AI Autopilot/)).toHaveTextContent("Soon");
-    expect(screen.getByText(/AI Assistant/)).toHaveTextContent("Soon");
+    expect(screen.getByRole("link", { name: "AI Code Editor" })).toHaveAttribute(
+      "href",
+      "https://harness.axiomid.app",
+    );
+    expect(screen.getByRole("link", { name: "AI File Manager" })).toHaveAttribute("href", "/llms.txt");
+    expect(screen.getByRole("link", { name: "AI Automation" })).toHaveAttribute(
+      "href",
+      "https://ppp.axiomid.app",
+    );
+    expect(screen.getByRole("link", { name: "AI Autopilot" })).toHaveAttribute(
+      "href",
+      "https://agdp.axiomid.app",
+    );
+    expect(screen.getByRole("link", { name: "AI Assistant" })).toHaveAttribute(
+      "href",
+      "https://eve-pai-agent.vercel.app",
+    );
+    expect(screen.getByRole("link", { name: "Axiom Reset" })).toHaveAttribute(
+      "href",
+      "https://axiom-reset.vercel.app",
+    );
+    expect(screen.queryByText("Soon")).not.toBeInTheDocument();
   });
 
   it("renders the brand strip credit overlay", async () => {

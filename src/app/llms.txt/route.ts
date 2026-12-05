@@ -37,6 +37,8 @@ export function GET() {
 - https://mail.axiomid.app — Cloudflare Agentic Email Routing Backbone
 - https://piverify.axiomid.app — Human-Backed Pi KYC Sybil Resistance Oracle
 - https://index.axiomid.app — Central Protocol Directory & Sitemap
+- https://eve-pai-agent.vercel.app — Eve PAI Agent (AuraOS AI Assistant)
+- https://axiom-reset.vercel.app — Axiom RESET Business Operating System (0% Commission, 100% Control)
 
 ## API & Protocol Endpoints
 - GET /api/telemetry — Aura OS Global Workspace (GWT) live edge telemetry
