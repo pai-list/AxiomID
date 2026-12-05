@@ -129,6 +129,21 @@ interface WindowCopy {
     channelsTitle: string;
     channels: Array<{ layer: string; name: string; detail: string }>;
   };
+  eve: {
+    badge: string;
+    reload: string;
+    openFullApp: string;
+    iframeTitle: string;
+    mcpPlaceholder: string;
+    mcpSubmit: string;
+  };
+  axiomReset: {
+    statusReady: string;
+    subtitle: string;
+    launchBtn: string;
+    descriptionPrefix: string;
+    descriptionSuffix: string;
+  };
 }
 
 const COPY: Record<Language, WindowCopy> = {
@@ -209,6 +224,22 @@ const COPY: Record<Language, WindowCopy> = {
         { layer: "L7 Workspace", name: "PAI Gspace Mesh Bus", detail: "gspace.axiomid.app · aGDP & live telemetry" },
       ],
     },
+    eve: {
+      badge: "Eve PAI Agent",
+      reload: "Reload",
+      openFullApp: "Open Full App",
+      iframeTitle: "Eve PAI Agent — AuraOS AI Assistant",
+      mcpPlaceholder: "Run local MCP context_get probe (JSON-RPC 2.0)...",
+      mcpSubmit: "Ask MCP",
+    },
+    axiomReset: {
+      statusReady: "READY",
+      subtitle: "0% Commission · 100% Control · axiom-reset.vercel.app",
+      launchBtn: "Launch Axiom Reset",
+      descriptionPrefix:
+        "Deploy specialized AI agents for your Egyptian business with 0% commission and 100% sovereign control. Opens directly in a dedicated secure browser tab (enforces",
+      descriptionSuffix: ").",
+    },
   },
   ar: {
     close: "إغلاق النافذة",
@@ -286,6 +317,22 @@ const COPY: Record<Language, WindowCopy> = {
         { layer: "L6 الاكتشاف", name: "حلقة التعلّم والكسب", detail: "learn → earn → skills · llms.txt" },
         { layer: "L7 مساحة العمل", name: "ناقل شبكة PAI Gspace", detail: "gspace.axiomid.app · قياس حي وتنسيق" },
       ],
+    },
+    eve: {
+      badge: "المساعد إيف (Eve PAI)",
+      reload: "إعادة التحميل",
+      openFullApp: "فتح التطبيق بالكامل",
+      iframeTitle: "المساعد الذكي إيف (Eve) — AuraOS",
+      mcpPlaceholder: "فحص سياق MCP المحلي context_get (JSON-RPC 2.0)...",
+      mcpSubmit: "فحص MCP",
+    },
+    axiomReset: {
+      statusReady: "جاهز",
+      subtitle: "0% عمولة · تحكم كامل 100% · axiom-reset.vercel.app",
+      launchBtn: "تشغيل أكسيوم ريسيت",
+      descriptionPrefix:
+        "انشر وكلاء ذكاء اصطناعي متخصصين لأعمالك بعمولة 0% وتحكم سيادي 100%. يُفتح مباشرة في تبويب متصفح آمن ومستقل (يلتزم بسياسة",
+      descriptionSuffix: ").",
     },
   },
   zh: {
@@ -365,6 +412,22 @@ const COPY: Record<Language, WindowCopy> = {
         { layer: "L7 工作区", name: "PAI Gspace 遥测总线", detail: "gspace.axiomid.app · 全局可解释性" },
       ],
     },
+    eve: {
+      badge: "Eve PAI 智能体",
+      reload: "重新加载",
+      openFullApp: "打开完整应用",
+      iframeTitle: "Eve PAI 智能体 — AuraOS AI 助手",
+      mcpPlaceholder: "执行本地 MCP context_get 探测 (JSON-RPC 2.0)...",
+      mcpSubmit: "调用 MCP",
+    },
+    axiomReset: {
+      statusReady: "就绪",
+      subtitle: "0% 佣金 · 100% 自主控制 · axiom-reset.vercel.app",
+      launchBtn: "启动 Axiom Reset",
+      descriptionPrefix:
+        "为您的业务部署专业 AI 智能体，享受 0% 佣金与 100% 主权控制。将在独立安全浏览器标签页中打开（遵循",
+      descriptionSuffix: "策略）。",
+    },
   },
   hi: {
     close: "विंडो बंद करें",
@@ -442,6 +505,22 @@ const COPY: Record<Language, WindowCopy> = {
         { layer: "L6 खोज", name: "Learn, Earn और Skills लूप", detail: "learn → earn → skills · llms.txt" },
         { layer: "L7 वर्कस्पेस", name: "PAI Gspace मेश बस", detail: "gspace.axiomid.app · लाइव टेलीमेट्री" },
       ],
+    },
+    eve: {
+      badge: "Eve PAI एजेंट",
+      reload: "रीलोड करें",
+      openFullApp: "पूरा ऐप खोलें",
+      iframeTitle: "Eve PAI एजेंट — AuraOS AI असिस्टेंट",
+      mcpPlaceholder: "लोकल MCP context_get प्रोब चलाएं (JSON-RPC 2.0)...",
+      mcpSubmit: "MCP चलाएं",
+    },
+    axiomReset: {
+      statusReady: "तैयार",
+      subtitle: "0% कमीशन · 100% नियंत्रण · axiom-reset.vercel.app",
+      launchBtn: "Axiom Reset खोलें",
+      descriptionPrefix:
+        "0% कमीशन और 100% नियंत्रण के साथ अपने व्यवसाय के लिए विशेष AI एजेंट डिप्लॉय करें। समर्पित सुरक्षित ब्राउज़र टैब में खुलता है (",
+      descriptionSuffix: " नीति लागू)।",
     },
   },
 };
@@ -1794,80 +1873,6 @@ export function DesktopWindowManager({
               </div>
             )}
 
-            {activeApp === "assistant" && (
-              <div className="space-y-3">
-                <div className="overflow-hidden rounded-xl border border-amber-400/30 bg-black/75 shadow-[0_12px_40px_rgba(0,0,0,0.6)]">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-3 py-2 font-mono text-[10px]">
-                    <div className="flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" aria-hidden="true" />
-                      <span className="font-semibold text-amber-200">Eve PAI Agent</span>
-                      <span className="text-white/50">eve-pai-agent.vercel.app</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setEveFrameKey((k) => k + 1)}
-                        className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-white/75 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                      >
-                        <RefreshCw className="h-3 w-3" />
-                        Reload
-                      </button>
-                      <a
-                        href={EVE_ASSISTANT_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-amber-200 hover:bg-amber-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                      >
-                        Open Full App
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </div>
-                  </div>
-                  <iframe
-                    key={eveFrameKey}
-                    src={EVE_ASSISTANT_URL}
-                    title="Eve PAI Agent — AuraOS AI Assistant"
-                    data-testid="eve-live-iframe"
-                    loading="lazy"
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                    className="h-[360px] w-full border-0 bg-[#050811]"
-                  />
-                </div>
-
-                <form
-                  data-testid="mcp-assistant-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const q = assistantPrompt.trim() || "Synthesize AuraOS MCP ecosystem status";
-                    setAssistantPrompt("");
-                    void invokeMcpTool("assistant", "context_get", "/mcp.json", {
-                      prompt: q,
-                      agent: "eve-pai-agent",
-                      domain: "eve-pai-agent.vercel.app",
-                    });
-                  }}
-                  className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/50 p-2.5"
-                >
-                  <input
-                    type="text"
-                    data-testid="mcp-assistant-input"
-                    value={assistantPrompt}
-                    onChange={(e) => setAssistantPrompt(e.target.value)}
-                    placeholder="Dispatch MCP context_get to Eve PAI Agent..."
-                    className="flex-1 rounded-lg border border-white/15 bg-black/60 px-3 py-1.5 font-mono text-xs text-white placeholder:text-white/40 focus:border-cyan-400/60 focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    disabled={mcpCalling}
-                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/20 px-3 py-1.5 font-mono text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50"
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    Ask MCP
-                  </button>
-                </form>
-              </div>
-            )}
-
             {activeApp === "axiom_reset" && (
               <div
                 data-testid="axiom-reset-panel"
@@ -1912,11 +1917,11 @@ export function DesktopWindowManager({
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] font-semibold text-emerald-300">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                          READY
+                          {copy.axiomReset.statusReady}
                         </span>
                       </div>
                       <p className="mt-0.5 font-mono text-[11px] text-cyan-200/85">
-                        0% Commission · 100% Control · axiom-reset.vercel.app
+                        {copy.axiomReset.subtitle}
                       </p>
                     </div>
                   </div>
@@ -1927,16 +1932,16 @@ export function DesktopWindowManager({
                     data-testid="axiom-reset-launch-btn"
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[#00C4B4]/50 bg-gradient-to-r from-[#0A84FF] to-[#00C4B4] px-4 py-2 font-mono text-xs font-bold text-white shadow-[0_0_24px_rgba(10,132,255,0.35)] transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
                   >
-                    Launch Axiom Reset
+                    {copy.axiomReset.launchBtn}
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 </div>
                 <p className="font-mono text-[11px] leading-relaxed text-white/75">
-                  Deploy specialized AI agents for your Egyptian business with 0% commission and 100% sovereign control. Opens directly in a dedicated secure browser tab (enforces{" "}
+                  {copy.axiomReset.descriptionPrefix}{" "}
                   <code className="rounded bg-black/50 px-1.5 py-0.5 text-[10px] text-cyan-300">
                     X-Frame-Options: SAMEORIGIN
                   </code>
-                  ).
+                  {copy.axiomReset.descriptionSuffix}
                 </p>
               </div>
             )}
@@ -1954,6 +1959,83 @@ export function DesktopWindowManager({
                 </pre>
               </div>
             )}
+          </div>
+        )}
+
+        {openApps.includes("assistant") && (
+          <div
+            className={activeApp === "assistant" ? "space-y-3" : "hidden"}
+            aria-hidden={activeApp !== "assistant"}
+          >
+            <div className="overflow-hidden rounded-xl border border-amber-400/30 bg-black/75 shadow-[0_12px_40px_rgba(0,0,0,0.6)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-3 py-2 font-mono text-[10px]">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" aria-hidden="true" />
+                  <span className="font-semibold text-amber-200">{copy.eve.badge}</span>
+                  <span className="text-white/50">eve-pai-agent.vercel.app</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setEveFrameKey((k) => k + 1)}
+                    className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-white/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    {copy.eve.reload}
+                  </button>
+                  <a
+                    href={EVE_ASSISTANT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-amber-200 transition-colors hover:bg-amber-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  >
+                    {copy.eve.openFullApp}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+              <iframe
+                key={eveFrameKey}
+                src={EVE_ASSISTANT_URL}
+                title={copy.eve.iframeTitle}
+                data-testid="eve-live-iframe"
+                loading="lazy"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                className="h-[360px] w-full border-0 bg-[#050811]"
+              />
+            </div>
+
+            <form
+              data-testid="mcp-assistant-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = assistantPrompt.trim() || "Synthesize AuraOS MCP ecosystem status";
+                setAssistantPrompt("");
+                void invokeMcpTool("assistant", "context_get", "/mcp.json", {
+                  prompt: q,
+                  agent: "eve-pai-agent",
+                  domain: "eve-pai-agent.vercel.app",
+                });
+              }}
+              className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/50 p-2.5"
+            >
+              <input
+                type="text"
+                data-testid="mcp-assistant-input"
+                value={assistantPrompt}
+                onChange={(e) => setAssistantPrompt(e.target.value)}
+                placeholder={copy.eve.mcpPlaceholder}
+                className="flex-1 rounded-lg border border-white/15 bg-black/60 px-3 py-1.5 font-mono text-xs text-white placeholder:text-white/40 focus:border-cyan-400/60 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={mcpCalling}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/20 px-3 py-1.5 font-mono text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"
+              >
+                <Play className="h-3.5 w-3.5" />
+                {copy.eve.mcpSubmit}
+              </button>
+            </form>
           </div>
         )}
       </div>
