@@ -52,6 +52,7 @@ const LABEL_KEYS = [
   "automation",
   "autopilot",
   "assistant",
+  "axiom_reset",
   "settings",
   "soon",
 ] as const;

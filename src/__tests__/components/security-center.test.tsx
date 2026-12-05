@@ -142,6 +142,8 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(res.headers.get("Content-Type")).toContain("text/plain");
     const body = await res.text();
     expect(body).toContain("/api/telemetry");
+    expect(body).toContain("https://eve-pai-agent.vercel.app");
+    expect(body).toContain("https://axiom-reset.vercel.app");
   });
 
   it("opens AI Terminal, AI Notes, and AI Agents AuraOS desktop windows when clicked", async () => {
@@ -362,8 +364,8 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     window.removeEventListener("aura:wallpaper", onTheme);
   });
 
-  it("opens all 15 desktop icons as MCP App Windows with Vercel, Cloudflare, Pi Network, and Google tools", async () => {
-    expect(DESKTOP_APP_IDS).toHaveLength(15);
+  it("opens all 16 desktop icons as MCP App Windows with Vercel, Cloudflare, Pi Network, and Google tools", async () => {
+    expect(DESKTOP_APP_IDS).toHaveLength(16);
     for (const appId of DESKTOP_APP_IDS) {
       const spec = MCP_APPS_CATALOG[appId];
       expect(spec.mcpServer).toMatch(/^mcp:\/\//);
@@ -391,6 +393,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
             automation: "Automation",
             autopilot: "Autopilot",
             assistant: "AI Assistant",
+            axiom_reset: "Axiom Reset",
             soon: "Soon",
           }}
         />
@@ -416,9 +419,16 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(screen.getByTestId("desktop-window-code")).toBeInTheDocument();
     expect(screen.getByTestId("mcp-code-preview")).toBeInTheDocument();
 
-    // Click AI Assistant icon -> opens Google Gemini & Vercel AI Gateway Copilot
-    fireEvent.click(screen.getByRole("link", { name: "AI Assistant" }));
+    // Click AI Assistant icon -> opens Eve PAI Agent live deployment & MCP window
+    const assistantLink = screen.getByRole("link", { name: "AI Assistant" });
+    expect(assistantLink).toHaveAttribute("href", "https://eve-pai-agent.vercel.app");
+    expect(screen.getByTestId("eve-monogram-svg")).toBeInTheDocument();
+    fireEvent.click(assistantLink);
     expect(screen.getByTestId("desktop-window-assistant")).toBeInTheDocument();
+    expect(screen.getByTestId("eve-live-iframe")).toHaveAttribute(
+      "src",
+      "https://eve-pai-agent.vercel.app",
+    );
     fireEvent.change(screen.getByTestId("mcp-assistant-input"), {
       target: { value: "Check Cloudflare & Pi Network MCP readiness" },
     });
@@ -426,5 +436,17 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
       fireEvent.submit(screen.getByTestId("mcp-assistant-form"));
     });
     expect(screen.getByTestId("mcp-jsonrpc-output")).toHaveTextContent("context_get");
+
+    // Click Axiom Reset icon -> opens Axiom RESET Business OS window & launch panel
+    const axiomResetLink = screen.getByRole("link", { name: "Axiom Reset" });
+    expect(axiomResetLink).toHaveAttribute("href", "https://axiom-reset.vercel.app");
+    expect(screen.getByTestId("axiom-reset-icon-svg")).toBeInTheDocument();
+    fireEvent.click(axiomResetLink);
+    expect(screen.getByTestId("desktop-window-axiom_reset")).toBeInTheDocument();
+    expect(screen.getByTestId("axiom-reset-panel")).toBeInTheDocument();
+    expect(screen.getByTestId("axiom-reset-launch-btn")).toHaveAttribute(
+      "href",
+      "https://axiom-reset.vercel.app",
+    );
   });
 });
