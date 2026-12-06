@@ -154,11 +154,11 @@ describe("Home — Aura OS Desktop (English)", () => {
     );
     expect(screen.getByRole("link", { name: "AI Assistant" })).toHaveAttribute(
       "href",
-      "https://eve-pai-agent.vercel.app",
+      "https://eve.axiomid.app",
     );
     expect(screen.getByRole("link", { name: "Axiom Reset" })).toHaveAttribute(
       "href",
-      "https://axiom-reset.vercel.app",
+      "https://reset.axiomid.app",
     );
     expect(screen.queryByText("Soon")).not.toBeInTheDocument();
   });

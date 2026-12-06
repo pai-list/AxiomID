@@ -90,6 +90,7 @@ export interface McpAppSpec {
   id: DesktopAppId;
   href: string;
   isExternal?: boolean;
+  embeddable?: boolean;
   primaryEcosystem: EcosystemProviderId;
   secondaryEcosystem: EcosystemProviderId;
   mcpServer: string;
@@ -109,8 +110,8 @@ export interface McpAppSpec {
   modules: readonly McpAppModuleCard[];
 }
 
-export const EVE_ASSISTANT_URL = "https://eve-pai-agent.vercel.app";
-export const AXIOM_RESET_URL = "https://axiom-reset.vercel.app";
+export const EVE_ASSISTANT_URL = "https://eve.axiomid.app";
+export const AXIOM_RESET_URL = "https://reset.axiomid.app";
 
 export const DESKTOP_APP_IDS: readonly DesktopAppId[] = [
   "agents",
@@ -1285,6 +1286,7 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
     id: "assistant",
     href: EVE_ASSISTANT_URL,
     isExternal: true,
+    embeddable: true,
     primaryEcosystem: "vercel",
     secondaryEcosystem: "google",
     mcpServer: "mcp://eve-pai-agent/assistant",
@@ -1292,32 +1294,32 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
     defaultEndpoint: "/mcp.json",
     defaultArgs: {
       agent: "eve-pai-agent",
-      domain: "eve-pai-agent.vercel.app",
+      domain: "eve.axiomid.app",
       session: "aura-sovereign-copilot",
     },
     locales: {
       en: {
         name: "Eve AI Assistant",
-        windowTitle: "Eve AI Assistant — Sovereign PAI Agent (eve-pai-agent.vercel.app)",
-        subtitle: "Vercel Production Deployment + Google Gemini + PublicMCP · eve-pai-agent.vercel.app",
+        windowTitle: "Eve AI Assistant — Sovereign PAI Agent (eve.axiomid.app)",
+        subtitle: "Vercel Production Deployment + Google Gemini + PublicMCP · eve.axiomid.app",
         mcpSummary: "Live Eve PAI Agent assistant deployed on Vercel and wired into AuraOS MCP tools, 7-layer memory, and live telemetry.",
       },
       ar: {
         name: "المساعد الذكي إيف (Eve)",
-        windowTitle: "المساعد الذكي إيف (Eve) — وكيل PAI السيادي (eve-pai-agent.vercel.app)",
-        subtitle: "نشر Vercel الإنتاجي + Google Gemini + PublicMCP · eve-pai-agent.vercel.app",
+        windowTitle: "المساعد الذكي إيف (Eve) — وكيل PAI السيادي (eve.axiomid.app)",
+        subtitle: "نشر Vercel الإنتاجي + Google Gemini + PublicMCP · eve.axiomid.app",
         mcpSummary: "المساعد الذكي الحي Eve PAI Agent المنشور على Vercel والمتصل بأدوات AuraOS MCP وذاكرة الطبقات السبع.",
       },
       zh: {
         name: "Eve AI 助手",
-        windowTitle: "Eve AI 助手 — 主权 PAI 智能体 (eve-pai-agent.vercel.app)",
-        subtitle: "Vercel 生产部署 + Google Gemini + PublicMCP · eve-pai-agent.vercel.app",
+        windowTitle: "Eve AI 助手 — 主权 PAI 智能体 (eve.axiomid.app)",
+        subtitle: "Vercel 生产部署 + Google Gemini + PublicMCP · eve.axiomid.app",
         mcpSummary: "部署于 Vercel 的实时 Eve PAI Agent 助手，直连 AuraOS MCP 工具、7 层记忆与实时遥测。",
       },
       hi: {
         name: "Eve AI असिस्टेंट",
-        windowTitle: "Eve AI असिस्टेंट — सॉवरेन PAI एजेंट (eve-pai-agent.vercel.app)",
-        subtitle: "Vercel प्रोडक्शन डिप्लॉयमेंट + Google Gemini + PublicMCP · eve-pai-agent.vercel.app",
+        windowTitle: "Eve AI असिस्टेंट — सॉवरेन PAI एजेंट (eve.axiomid.app)",
+        subtitle: "Vercel प्रोडक्शन डिप्लॉयमेंट + Google Gemini + PublicMCP · eve.axiomid.app",
         mcpSummary: "Vercel पर लाइव Eve PAI Agent असिस्टेंट, जो AuraOS MCP टूल्स और 7-लेयर मेमोरी से जुड़ा है।",
       },
     },
@@ -1340,7 +1342,7 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
       {
         code: "EVE-VERCEL",
         provider: "vercel",
-        metric: "eve-pai-agent.vercel.app",
+        metric: "eve.axiomid.app",
         title: { en: "Eve PAI Agent Production Runtime", ar: "بيئة تشغيل Eve PAI Agent على Vercel", zh: "Eve PAI Agent Vercel 生产运行时", hi: "Eve PAI Agent Vercel प्रोडक्शन रनटाइम" },
         detail: {
           en: "Live Vercel deployment (axiom-id team) embedded directly inside AuraOS.",
@@ -1368,6 +1370,7 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
     id: "axiom_reset",
     href: AXIOM_RESET_URL,
     isExternal: true,
+    embeddable: false,
     primaryEcosystem: "vercel",
     secondaryEcosystem: "pi-network",
     mcpServer: "mcp://axiom-reset/business-os",
@@ -1375,32 +1378,32 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
     defaultEndpoint: "/agent.json",
     defaultArgs: {
       app: "axiom-reset",
-      domain: "axiom-reset.vercel.app",
+      domain: "reset.axiomid.app",
       commission: "0%",
     },
     locales: {
       en: {
         name: "Axiom Reset",
-        windowTitle: "Axiom Reset — Business Operating System (axiom-reset.vercel.app)",
-        subtitle: "Vercel Production Deployment · 0% Commission · 100% Control · axiom-reset.vercel.app",
+        windowTitle: "Axiom Reset — Business Operating System (reset.axiomid.app)",
+        subtitle: "Vercel Production Deployment · 0% Commission · 100% Control · reset.axiomid.app",
         mcpSummary: "Deploy specialized AI agents for business operations with 0% commission, 100% sovereign control, and bilingual EN/AR workflows.",
       },
       ar: {
         name: "أكسيوم ريسيت",
-        windowTitle: "أكسيوم ريسيت — نظام تشغيل الأعمال (axiom-reset.vercel.app)",
-        subtitle: "نشر Vercel الإنتاجي · 0% عمولة · تحكم كامل 100% · axiom-reset.vercel.app",
+        windowTitle: "أكسيوم ريسيت — نظام تشغيل الأعمال (reset.axiomid.app)",
+        subtitle: "نشر Vercel الإنتاجي · 0% عمولة · تحكم كامل 100% · reset.axiomid.app",
         mcpSummary: "انشر وكلاء ذكاء اصطناعي متخصصين لإدارة وتشغيل أعمالك بعمولة 0% وتحكم سيادي كامل 100%.",
       },
       zh: {
         name: "Axiom Reset",
-        windowTitle: "Axiom Reset — 智能体商业操作系统 (axiom-reset.vercel.app)",
-        subtitle: "Vercel 生产部署 · 0% 佣金 · 100% 自主控制 · axiom-reset.vercel.app",
+        windowTitle: "Axiom Reset — 智能体商业操作系统 (reset.axiomid.app)",
+        subtitle: "Vercel 生产部署 · 0% 佣金 · 100% 自主控制 · reset.axiomid.app",
         mcpSummary: "为企业部署专业 AI 智能体，享受 0% 佣金与 100% 主权控制。",
       },
       hi: {
         name: "Axiom Reset",
-        windowTitle: "Axiom Reset — बिज़नेस ऑपरेटिंग सिस्टम (axiom-reset.vercel.app)",
-        subtitle: "Vercel प्रोडक्शन डिप्लॉयमेंट · 0% कमीशन · 100% नियंत्रण · axiom-reset.vercel.app",
+        windowTitle: "Axiom Reset — बिज़नेस ऑपरेटिंग सिस्टम (reset.axiomid.app)",
+        subtitle: "Vercel प्रोडक्शन डिप्लॉयमेंट · 0% कमीशन · 100% नियंत्रण · reset.axiomid.app",
         mcpSummary: "0% कमीशन और 100% नियंत्रण के साथ व्यवसाय संचालन के लिए विशेष AI एजेंट डिप्लॉय करें।",
       },
     },
@@ -1409,7 +1412,7 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
         id: "axiom-reset-discover",
         toolName: "agent_fleet_orchestrate",
         endpoint: "/agent.json",
-        sampleArgs: { app: "axiom-reset", domain: "axiom-reset.vercel.app", control: "100%" },
+        sampleArgs: { app: "axiom-reset", domain: "reset.axiomid.app", control: "100%" },
         label: { en: "Sync Business Agent Manifest", ar: "مزامنة وكلاء الأعمال", zh: "同步商业智能体清单", hi: "बिज़नेस एजेंट सिंक करें" },
         description: {
           en: "Verify Axiom Reset sovereign agent capability manifest via MCP",
@@ -1423,7 +1426,7 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
       {
         code: "RESET-OS",
         provider: "vercel",
-        metric: "axiom-reset.vercel.app",
+        metric: "reset.axiomid.app",
         title: { en: "Axiom RESET Business OS", ar: "نظام تشغيل الأعمال Axiom RESET", zh: "Axiom RESET 商业操作系统", hi: "Axiom RESET बिज़नेस OS" },
         detail: {
           en: "Production Vercel Next.js deployment with 0% commission and full sovereign data ownership.",

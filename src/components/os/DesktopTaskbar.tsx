@@ -22,6 +22,7 @@ import {
   isDesktopAppId,
 } from "./mcp-apps-catalog";
 import { SUBDOMAINS_CATALOG, resolveSubdomainHref } from "./subdomains-catalog";
+import { SubdomainIcon } from "./SubdomainIcons";
 
 const LAUNCHERS = [
   { key: "control_center", label: "Control Center", href: "/dashboard", icon: LayoutGrid, app: "agents" as const },
@@ -44,16 +45,23 @@ const LAUNCHER_SUBDOMAIN_IDS = new Set([
   "aip",
   "ppp",
   "node",
+  "signaling",
   "agdp",
   "mail",
   "piverify",
+  "docs",
+  "site",
+  "agency",
+  "trade",
+  "travel",
+  "card",
 ]);
 
 const SUBDOMAINS_SECTION_LABEL: Record<Language, { core: string; mesh: string; subdomainsTab: string }> = {
-  en: { core: "AuraOS Core", mesh: "Live *.axiomid.app Subdomains", subdomainsTab: "Subdomains" },
-  ar: { core: "تطبيقات النظام", mesh: "النطاقات الفرعية الحية", subdomainsTab: "كل النطاقات" },
-  zh: { core: "核心桌面应用", mesh: "实时子域服务网", subdomainsTab: "全部子域" },
-  hi: { core: "कोर ऐप्स", mesh: "लाइव सबडोमेन नेटवर्क", subdomainsTab: "सबडोमेन" },
+  en: { core: "AuraOS Core", mesh: "Live *.axiomid.app Subdomains (25)", subdomainsTab: "Subdomains" },
+  ar: { core: "تطبيقات النظام", mesh: "النطاقات الفرعية الحية (25)", subdomainsTab: "كل النطاقات" },
+  zh: { core: "核心桌面应用", mesh: "实时子域服务网 (25)", subdomainsTab: "全部子域" },
+  hi: { core: "कोर ऐप्स", mesh: "लाइव सबडोमेन नेटवर्क (25)", subdomainsTab: "सबडोमेन" },
 };
 
 const LANG_ORDER: readonly Language[] = ["en", "ar", "zh", "hi"];
@@ -168,7 +176,7 @@ export function DesktopTaskbar() {
       {/* App Launcher popup */}
       {launcherOpen && (
         <div
-          className="absolute bottom-20 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,540px)] space-y-3 p-3.5 rounded-2xl bg-[#0d0d16]/95 backdrop-blur-2xl border border-cyan-400/30 shadow-[0_0_50px_rgba(0,240,255,0.25)] animate-in fade-in zoom-in-95 duration-150"
+          className="absolute bottom-20 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,580px)] space-y-3 p-3.5 rounded-2xl bg-[#0d0d16]/95 backdrop-blur-2xl border border-cyan-400/30 shadow-[0_0_50px_rgba(0,240,255,0.25)] animate-in fade-in zoom-in-95 duration-150"
           role="menu"
           aria-label="PAI Ecosystem Launchers"
         >
@@ -176,7 +184,7 @@ export function DesktopTaskbar() {
             {sectionLabels.core}
           </div>
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
-            {LAUNCHERS.map(({ key, label, href, icon: Icon, app }) => {
+            {LAUNCHERS.map(({ key, label, href, icon: FallbackIcon, app }) => {
               const translated = t(key);
               const fallback = key === "desktop_subdomains" ? sectionLabels.subdomainsTab : label;
               const displayLabel = translated && translated !== key ? translated : fallback;
@@ -193,10 +201,14 @@ export function DesktopTaskbar() {
                       emit(BUS_EVENTS.openApp, app);
                     }
                   }}
-                  className="group relative flex flex-col items-center gap-1.5 p-2 rounded-xl transition-all hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-cyan-400"
+                  className="group relative flex flex-col items-center gap-1.5 p-2 rounded-xl transition-all hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
                   <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-400/10 group-hover:bg-cyan-400/20 group-hover:scale-105 transition-all text-cyan-400">
-                    <Icon className="h-4 w-4" />
+                    {app ? (
+                      <SubdomainIcon id={app} scope="taskbar" className="h-5 w-5" />
+                    ) : (
+                      <FallbackIcon className="h-4 w-4" />
+                    )}
                   </span>
                   <span className="text-[10px] font-mono text-white/85 text-center leading-tight">
                     {displayLabel}
@@ -213,9 +225,8 @@ export function DesktopTaskbar() {
                 {sectionLabels.mesh}
               </span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-52 overflow-y-auto">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-56 overflow-y-auto">
               {meshLaunchers.map((entry) => {
-                const [gStart, gEnd] = entry.gradient;
                 const localized = entry.locales[lang];
                 return (
                   <a
@@ -224,13 +235,11 @@ export function DesktopTaskbar() {
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => setLauncherOpen(false)}
-                    className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 transition-colors hover:border-cyan-400/40 hover:bg-white/[0.08]"
+                    className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 transition-colors hover:border-cyan-400/40 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                   >
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ background: `linear-gradient(135deg, ${gStart}, ${gEnd})` }}
-                      aria-hidden="true"
-                    />
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/5">
+                      <SubdomainIcon id={entry.id} scope="taskbar" className="h-4 w-4" />
+                    </span>
                     <div className="min-w-0">
                       <div className="truncate font-mono text-[10px] font-semibold text-white">
                         {localized.name}
@@ -306,13 +315,14 @@ export function DesktopTaskbar() {
                       emit(BUS_EVENTS.openApp, appId);
                     }
                   }}
-                  className={`cursor-pointer rounded-xl px-2.5 py-1.5 font-mono text-[11px] transition-colors ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                     isActive
                       ? "border border-cyan-400/40 bg-cyan-400/20 text-cyan-200"
                       : "border border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
                   }`}
                 >
-                  {label}
+                  <SubdomainIcon id={appId} scope="taskbar" className="h-3.5 w-3.5 shrink-0" />
+                  <span>{label}</span>
                 </div>
               );
             })}
@@ -358,7 +368,7 @@ export function DesktopTaskbar() {
         <button
           type="button"
           aria-label="System time"
-          className="flex flex-col items-center justify-center rounded-xl bg-gradient-to-br from-violet-400/10 to-violet-400/5 px-4 py-1 transition-colors hover:from-violet-400/20 hover:to-violet-400/10"
+          className="flex flex-col items-center justify-center rounded-xl bg-gradient-to-br from-violet-400/10 to-violet-400/5 px-4 py-1 transition-colors hover:from-violet-400/20 hover:to-violet-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
         >
           <span className="text-sm font-bold text-violet-400">{now.split(",")[1]?.trim() ?? ""}</span>
           <span className="text-[10px] text-slate-500">{now.split(",")[0]}</span>

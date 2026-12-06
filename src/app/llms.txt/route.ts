@@ -20,10 +20,11 @@ export function GET() {
 - /mcp.json — MCP server discovery (JSON)
 - /spec.ppp — 3-section PPP wire format sample (ppp.axiomid.app)
 
-## Live Ecosystem Subdomains (*.axiomid.app)
+## Live Ecosystem Subdomains (*.axiomid.app — 25 Active Nodes)
 - https://gspace.axiomid.app — Global Workspace Interpretability & Live Telemetry
 - https://harness.axiomid.app — Harness Forge, Eval Suites & Verification Gates
 - https://memory.axiomid.app — 7-Layer Vector & WikiGraph Memory Engine
+- https://docs.axiomid.app — PAI Protocol Documentation & Architecture Specs
 - https://skills.axiomid.app — Pi Agentic Skills Registry & x402 Manifests
 - https://mcp.axiomid.app — Model Context Protocol Gateway (Al-Mizan Router)
 - https://earn.axiomid.app — Autonomous Machine-Labor Bounties (Pi Escrow)
@@ -33,12 +34,18 @@ export function GET() {
 - https://ppp.axiomid.app — Plug-and-Play Universal Agent Wire Connector
 - https://auth.axiomid.app — Pi Network OAuth2 & DID Issuer
 - https://node.axiomid.app — Sovereign Agent Node Registry & Peers
+- https://signaling.axiomid.app — Agent Discovery Protocol WebRTC Signaling Relay
 - https://agdp.axiomid.app — Agentic GDP & Autonomous Commerce Engine
 - https://mail.axiomid.app — Cloudflare Agentic Email Routing Backbone
 - https://piverify.axiomid.app — Human-Backed Pi KYC Sybil Resistance Oracle
 - https://index.axiomid.app — Central Protocol Directory & Sitemap
-- https://eve-pai-agent.vercel.app — Eve PAI Agent (AuraOS AI Assistant)
-- https://axiom-reset.vercel.app — Axiom RESET Business Operating System (0% Commission, 100% Control)
+- https://eve.axiomid.app — Eve PAI Agent (AuraOS AI Assistant)
+- https://reset.axiomid.app — Axiom RESET Business Operating System (0% Commission, 100% Control)
+- https://site.axiomid.app — PAI Universe Public Landing & Portal
+- https://agency.axiomid.app — Axiom Web SaaS & Autonomous Studio Portal
+- https://trade.axiomid.app — AlphaQuanTopology Quantum Trading Telemetry Dashboard
+- https://travel.axiomid.app — Amrikyy Travel Agent AI Concierge
+- https://card.axiomid.app — Amrikyy AI Digital Identity & Interactive Card
 
 ## API & Protocol Endpoints
 - GET /api/telemetry — Aura OS Global Workspace (GWT) live edge telemetry
