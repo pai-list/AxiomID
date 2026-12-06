@@ -3,36 +3,32 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   ArrowLeft,
-  Bot,
-  Code2,
-  Compass,
-  Cpu,
+  Check,
+  Copy,
   Database,
   ExternalLink,
-  FolderKanban,
   Globe,
   LayoutGrid,
-  MessageSquare,
+  Maximize2,
+  Minimize2,
+  Minus,
   NotebookPen,
   Play,
   Plus,
   RefreshCw,
-  Rocket,
   Search,
-  Settings,
+  ShieldCheck,
+  Star,
   Terminal,
   Trash2,
-  Wallet,
-  Workflow,
   X,
-  Zap,
 } from "lucide-react";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import { WALLPAPERS, WALLPAPER_STORAGE_KEY } from "@/lib/wallpapers";
 import { BUS_EVENTS, emit, on } from "./agent-bus";
 import {
-  AXIOM_RESET_URL,
   ECOSYSTEM_PROVIDERS,
   EVE_ASSISTANT_URL,
   MCP_APPS_CATALOG,
@@ -44,9 +40,13 @@ import {
   SUBDOMAIN_CATEGORY_LABELS,
   resolveSubdomainHref,
   type SubdomainCategory,
+  type SubdomainEntry,
 } from "./subdomains-catalog";
+import { APP_GRADIENTS, SubdomainIcon } from "./SubdomainIcons";
 
 export type { DesktopAppId };
+
+type WindowTab = "live" | "mcp" | "health";
 
 interface TerminalLine {
   id: string;
@@ -70,10 +70,34 @@ interface AgentFleetItem {
   role: string;
 }
 
+interface ProbeEntry {
+  endpoint: string;
+  ok: boolean;
+  status: number;
+  latencyMs: number;
+}
+
 interface WindowCopy {
   close: string;
   openFullPage: string;
   openLiveSubdomain: string;
+  windowChrome: {
+    minimize: string;
+    maximize: string;
+    restore: string;
+    copyUrl: string;
+    copied: string;
+    reloadFrame: string;
+    tabLive: string;
+    tabMcp: string;
+    tabHealth: string;
+    embeddablePolicy: string;
+    secureTabPolicy: string;
+    runHealthProbe: string;
+    probingHealth: string;
+    healthTitle: string;
+    launchSecureBtn: string;
+  };
   terminal: {
     title: string;
     subtitle: string;
@@ -113,9 +137,16 @@ interface WindowCopy {
     searchPlaceholder: string;
     loopTitle: string;
     openInOs: string;
+    openLiveView: string;
     openExternal: string;
     liveLabel: string;
     empty: string;
+    pinnedOnly: string;
+    probeAll: string;
+    probingAll: string;
+    backToDirectory: string;
+    pinAction: string;
+    unpinAction: string;
   };
   gspace: {
     title: string;
@@ -151,6 +182,23 @@ const COPY: Record<Language, WindowCopy> = {
     close: "Close window",
     openFullPage: "Open Full View",
     openLiveSubdomain: "Live Portal ↗",
+    windowChrome: {
+      minimize: "Minimize window",
+      maximize: "Maximize window",
+      restore: "Restore window size",
+      copyUrl: "Copy URL",
+      copied: "Copied",
+      reloadFrame: "Reload frame",
+      tabLive: "Live View",
+      tabMcp: "MCP Studio",
+      tabHealth: "Edge Health",
+      embeddablePolicy: "Iframe Embeddable (CSP verified)",
+      secureTabPolicy: "Dedicated Secure Tab (SAMEORIGIN / Access Policy)",
+      runHealthProbe: "Probe Edge Endpoints",
+      probingHealth: "Probing...",
+      healthTitle: "Live Edge Diagnostics & Protocol Telemetry",
+      launchSecureBtn: "Open in Secure Tab ↗",
+    },
     terminal: {
       title: "AI Terminal — Harness Forge",
       subtitle: "harness.axiomid.app · Local Forge Shell & Verification Gates",
@@ -196,13 +244,20 @@ const COPY: Record<Language, WindowCopy> = {
     },
     subdomains: {
       title: "PAI Universe — Live Subdomains Directory",
-      subtitle: "16 Live *.axiomid.app Services, Workers & Protocol Surfaces",
-      searchPlaceholder: "Filter subdomains, protocols, or descriptions...",
+      subtitle: "25 Live *.axiomid.app Services, Vercel Apps & Protocol Surfaces",
+      searchPlaceholder: "Filter subdomains, protocols, Vercel apps, or descriptions...",
       loopTitle: "Autonomous Loop",
       openInOs: "Open Window",
+      openLiveView: "Open Live",
       openExternal: "Open ↗",
       liveLabel: "LIVE",
       empty: "No subdomains matched your filter.",
+      pinnedOnly: "Pinned",
+      probeAll: "Probe All",
+      probingAll: "Probing...",
+      backToDirectory: "All 25 Subdomains",
+      pinAction: "Pin subdomain",
+      unpinAction: "Unpin subdomain",
     },
     gspace: {
       title: "PAI Gspace — Global Workspace Consciousness",
@@ -221,7 +276,7 @@ const COPY: Record<Language, WindowCopy> = {
         { layer: "L4 MCP", name: "Al-Mizan Tool Gateway", detail: "mcp.axiomid.app · ppp.axiomid.app" },
         { layer: "L5 Memory", name: "WikiGraph Bitemporal Store", detail: "memory.axiomid.app · 7-layer recall" },
         { layer: "L6 Discovery", name: "Skills, Learn & Earn Loop", detail: "learn → earn → skills · llms.txt" },
-        { layer: "L7 Workspace", name: "PAI Gspace Mesh Bus", detail: "gspace.axiomid.app · aGDP & live telemetry" },
+        { layer: "L7 Workspace", name: "PAI Gspace Mesh Bus", detail: "gspace.axiomid.app · 25 live nodes" },
       ],
     },
     eve: {
@@ -234,10 +289,10 @@ const COPY: Record<Language, WindowCopy> = {
     },
     axiomReset: {
       statusReady: "READY",
-      subtitle: "0% Commission · 100% Control · axiom-reset.vercel.app",
+      subtitle: "0% Commission · 100% Control · reset.axiomid.app",
       launchBtn: "Launch Axiom Reset",
       descriptionPrefix:
-        "Deploy specialized AI agents for your Egyptian business with 0% commission and 100% sovereign control. Opens directly in a dedicated secure browser tab (enforces",
+        "Deploy specialized AI agents for your business with 0% commission and 100% sovereign control. Opens directly in a dedicated secure browser tab (enforces",
       descriptionSuffix: ").",
     },
   },
@@ -245,6 +300,23 @@ const COPY: Record<Language, WindowCopy> = {
     close: "إغلاق النافذة",
     openFullPage: "فتح الصفحة الكاملة",
     openLiveSubdomain: "البوابة الحية ↗",
+    windowChrome: {
+      minimize: "تصغير النافذة",
+      maximize: "تكبير النافذة",
+      restore: "استعادة حجم النافذة",
+      copyUrl: "نسخ الرابط",
+      copied: "تم النسخ",
+      reloadFrame: "إعادة تحميل",
+      tabLive: "العرض الحي",
+      tabMcp: "استوديو MCP",
+      tabHealth: "صحة الحافة",
+      embeddablePolicy: "قابل للتضمين مباشرة (CSP موثق)",
+      secureTabPolicy: "يُفتح في تبويب آمن مستقل (سياسة أمان المصدر)",
+      runHealthProbe: "فحص نقاط النهاية الحية",
+      probingHealth: "جارٍ الفحص...",
+      healthTitle: "تشخيص الحافة والقياس الحي للبروتوكول",
+      launchSecureBtn: "فتح في تبويب آمن ↗",
+    },
     terminal: {
       title: "الطرفية الذكية — Harness Forge",
       subtitle: "harness.axiomid.app · طرفية التحقق والاختبارات المحلية",
@@ -290,13 +362,20 @@ const COPY: Record<Language, WindowCopy> = {
     },
     subdomains: {
       title: "منظومة باي — دليل النطاقات الفرعية الحية",
-      subtitle: "16 خدمة وعامل حافة نشط عبر نطاقات *.axiomid.app",
-      searchPlaceholder: "ابحث في النطاقات الفرعية أو البروتوكولات...",
+      subtitle: "25 خدمة وعامل حافة وتطبيق Vercel عبر نطاقات *.axiomid.app",
+      searchPlaceholder: "ابحث في النطاقات الفرعية أو تطبيقات Vercel أو البروتوكولات...",
       loopTitle: "الدورة الذاتية",
       openInOs: "فتح كنافذة",
+      openLiveView: "عرض حي",
       openExternal: "فتح ↗",
       liveLabel: "مباشر",
       empty: "لا توجد نطاقات مطابقة لبحثك.",
+      pinnedOnly: "المفضلة",
+      probeAll: "فحص الكل",
+      probingAll: "جارٍ الفحص...",
+      backToDirectory: "كل الـ 25 نطاقاً",
+      pinAction: "تثبيت النطاق",
+      unpinAction: "إلغاء تثبيت النطاق",
     },
     gspace: {
       title: "مساحة باي — Gspace · الوعي الجمعي للشبكة",
@@ -315,7 +394,7 @@ const COPY: Record<Language, WindowCopy> = {
         { layer: "L4 MCP", name: "بوابة أدوات الميزان", detail: "mcp.axiomid.app · ppp.axiomid.app" },
         { layer: "L5 الذاكرة", name: "محرك WikiGraph الدلالي", detail: "memory.axiomid.app · 7 طبقات" },
         { layer: "L6 الاكتشاف", name: "حلقة التعلّم والكسب", detail: "learn → earn → skills · llms.txt" },
-        { layer: "L7 مساحة العمل", name: "ناقل شبكة PAI Gspace", detail: "gspace.axiomid.app · قياس حي وتنسيق" },
+        { layer: "L7 مساحة العمل", name: "ناقل شبكة PAI Gspace", detail: "gspace.axiomid.app · 25 عقدة حية" },
       ],
     },
     eve: {
@@ -328,7 +407,7 @@ const COPY: Record<Language, WindowCopy> = {
     },
     axiomReset: {
       statusReady: "جاهز",
-      subtitle: "0% عمولة · تحكم كامل 100% · axiom-reset.vercel.app",
+      subtitle: "0% عمولة · تحكم كامل 100% · reset.axiomid.app",
       launchBtn: "تشغيل أكسيوم ريسيت",
       descriptionPrefix:
         "انشر وكلاء ذكاء اصطناعي متخصصين لأعمالك بعمولة 0% وتحكم سيادي 100%. يُفتح مباشرة في تبويب متصفح آمن ومستقل (يلتزم بسياسة",
@@ -339,6 +418,23 @@ const COPY: Record<Language, WindowCopy> = {
     close: "关闭窗口",
     openFullPage: "打开完整页面",
     openLiveSubdomain: "实时门户 ↗",
+    windowChrome: {
+      minimize: "最小化窗口",
+      maximize: "最大化窗口",
+      restore: "还原窗口大小",
+      copyUrl: "复制链接",
+      copied: "已复制",
+      reloadFrame: "刷新视图",
+      tabLive: "实时视图",
+      tabMcp: "MCP 工作室",
+      tabHealth: "边缘健康",
+      embeddablePolicy: "支持内嵌 Iframe (CSP 已授权)",
+      secureTabPolicy: "独立安全标签页打开 (SAMEORIGIN / 访问策略)",
+      runHealthProbe: "探测边缘端点",
+      probingHealth: "探测中...",
+      healthTitle: "实时边缘诊断与协议遥测",
+      launchSecureBtn: "安全标签页打开 ↗",
+    },
     terminal: {
       title: "AI 终端 — Harness Forge",
       subtitle: "harness.axiomid.app · 本地验证网关与沙盒终端",
@@ -384,13 +480,20 @@ const COPY: Record<Language, WindowCopy> = {
     },
     subdomains: {
       title: "PAI Universe — 实时子域目录中心",
-      subtitle: "16 个活跃运行中的 *.axiomid.app 协议服务与工作区入口",
-      searchPlaceholder: "搜索子域、协议或能力描述...",
+      subtitle: "25 个活跃运行中的 *.axiomid.app 协议服务与 Vercel 应用",
+      searchPlaceholder: "搜索子域、Vercel 应用、协议或描述...",
       loopTitle: "生态闭环",
       openInOs: "窗口内打开",
+      openLiveView: "实时预览",
       openExternal: "打开 ↗",
       liveLabel: "在线",
       empty: "未找到匹配的子域。",
+      pinnedOnly: "已置顶",
+      probeAll: "全部探测",
+      probingAll: "探测中...",
+      backToDirectory: "返回全部 25 个子域",
+      pinAction: "置顶子域",
+      unpinAction: "取消置顶",
     },
     gspace: {
       title: "PAI 全局空间 — Gspace 意识总线",
@@ -409,7 +512,7 @@ const COPY: Record<Language, WindowCopy> = {
         { layer: "L4 MCP 层", name: "Al-Mizan 协议网关", detail: "mcp.axiomid.app · ppp.axiomid.app" },
         { layer: "L5 记忆层", name: "WikiGraph 双时态存储", detail: "memory.axiomid.app · 7 层记忆" },
         { layer: "L6 发现层", name: "学习与收益闭环", detail: "learn → earn → skills · llms.txt" },
-        { layer: "L7 工作区", name: "PAI Gspace 遥测总线", detail: "gspace.axiomid.app · 全局可解释性" },
+        { layer: "L7 工作区", name: "PAI Gspace 遥测总线", detail: "gspace.axiomid.app · 25 个活跃节点" },
       ],
     },
     eve: {
@@ -422,7 +525,7 @@ const COPY: Record<Language, WindowCopy> = {
     },
     axiomReset: {
       statusReady: "就绪",
-      subtitle: "0% 佣金 · 100% 自主控制 · axiom-reset.vercel.app",
+      subtitle: "0% 佣金 · 100% 自主控制 · reset.axiomid.app",
       launchBtn: "启动 Axiom Reset",
       descriptionPrefix:
         "为您的业务部署专业 AI 智能体，享受 0% 佣金与 100% 主权控制。将在独立安全浏览器标签页中打开（遵循",
@@ -433,6 +536,23 @@ const COPY: Record<Language, WindowCopy> = {
     close: "विंडो बंद करें",
     openFullPage: "पूरा पेज खोलें",
     openLiveSubdomain: "लाइव पोर्टल ↗",
+    windowChrome: {
+      minimize: "विंडो छोटा करें",
+      maximize: "विंडो बड़ा करें",
+      restore: "सामान्य आकार",
+      copyUrl: "URL कॉपी करें",
+      copied: "कॉपी हो गया",
+      reloadFrame: "रीलोड करें",
+      tabLive: "लाइव व्यू",
+      tabMcp: "MCP स्टूडियो",
+      tabHealth: "एज हेल्थ",
+      embeddablePolicy: "Iframe एम्बेड करने योग्य (CSP सत्यापित)",
+      secureTabPolicy: "सुरक्षित ब्राउज़र टैब (SAMEORIGIN / एक्सेस नीति)",
+      runHealthProbe: "एज एंडपॉइंट जांचें",
+      probingHealth: "जांच जारी...",
+      healthTitle: "लाइव एज डायग्नोस्टिक्स और प्रोटोकॉल टेलीमेट्री",
+      launchSecureBtn: "सुरक्षित टैब में खोलें ↗",
+    },
     terminal: {
       title: "AI टर्मिनल — Harness Forge",
       subtitle: "harness.axiomid.app · लोकल सत्यापन शेल और सैंडबॉक्स गेट",
@@ -478,13 +598,20 @@ const COPY: Record<Language, WindowCopy> = {
     },
     subdomains: {
       title: "PAI यूनिवर्स — लाइव सबडोमेन निर्देशिका",
-      subtitle: "16 सक्रिय *.axiomid.app सेवाएं और प्रोटोकॉल पोर्टल",
-      searchPlaceholder: "सबडोमेन या प्रोटोकॉल खोजें...",
+      subtitle: "25 सक्रिय *.axiomid.app सेवाएं, Vercel ऐप्स और प्रोटोकॉल पोर्टल",
+      searchPlaceholder: "सबडोमेन, Vercel ऐप या प्रोटोकॉल खोजें...",
       loopTitle: "स्वायत्त लूप",
       openInOs: "विंडो में खोलें",
+      openLiveView: "लाइव खोलें",
       openExternal: "खोलें ↗",
       liveLabel: "लाइव",
       empty: "कोई मिलता-जुलता सबडोमेन नहीं मिला।",
+      pinnedOnly: "पिन किए गए",
+      probeAll: "सभी जांचें",
+      probingAll: "जांच जारी...",
+      backToDirectory: "सभी 25 सबडोमेन",
+      pinAction: "पिन करें",
+      unpinAction: "पिन हटाएं",
     },
     gspace: {
       title: "PAI जीस्पेस — ग्लोबल वर्कस्पेस चेतना",
@@ -503,7 +630,7 @@ const COPY: Record<Language, WindowCopy> = {
         { layer: "L4 MCP", name: "Al-Mizan टूल गेटवे", detail: "mcp.axiomid.app · ppp.axiomid.app" },
         { layer: "L5 मेमोरी", name: "WikiGraph बायटेम्पोरल स्टोर", detail: "memory.axiomid.app · 7-लेयर" },
         { layer: "L6 खोज", name: "Learn, Earn और Skills लूप", detail: "learn → earn → skills · llms.txt" },
-        { layer: "L7 वर्कस्पेस", name: "PAI Gspace मेश बस", detail: "gspace.axiomid.app · लाइव टेलीमेट्री" },
+        { layer: "L7 वर्कस्पेस", name: "PAI Gspace मेश बस", detail: "gspace.axiomid.app · 25 लाइव नोड्स" },
       ],
     },
     eve: {
@@ -516,7 +643,7 @@ const COPY: Record<Language, WindowCopy> = {
     },
     axiomReset: {
       statusReady: "तैयार",
-      subtitle: "0% कमीशन · 100% नियंत्रण · axiom-reset.vercel.app",
+      subtitle: "0% कमीशन · 100% नियंत्रण · reset.axiomid.app",
       launchBtn: "Axiom Reset खोलें",
       descriptionPrefix:
         "0% कमीशन और 100% नियंत्रण के साथ अपने व्यवसाय के लिए विशेष AI एजेंट डिप्लॉय करें। समर्पित सुरक्षित ब्राउज़र टैब में खुलता है (",
@@ -526,6 +653,7 @@ const COPY: Record<Language, WindowCopy> = {
 };
 
 const NOTES_STORAGE_KEY = "aura.ai_notes";
+const PINNED_SUBDOMAINS_KEY = "aura.pinned.subdomains";
 
 const DEFAULT_NOTES: AiNote[] = [
   {
@@ -551,6 +679,21 @@ const DEFAULT_NOTES: AiNote[] = [
   },
 ];
 
+const DEFAULT_LIVE_APPS = new Set<DesktopAppId>([
+  "assistant",
+  "axiom_reset",
+  "skills",
+  "mcp",
+  "earn",
+  "learn",
+  "automation",
+  "autopilot",
+]);
+
+function getDefaultWindowTab(appId: DesktopAppId): WindowTab {
+  return DEFAULT_LIVE_APPS.has(appId) ? "live" : "mcp";
+}
+
 function loadNotes(): AiNote[] {
   if (typeof window === "undefined") return DEFAULT_NOTES;
   try {
@@ -569,6 +712,27 @@ function saveNotes(notes: AiNote[]): void {
     window.localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notes));
   } catch {
     // Restricted storage mode: keep in-memory state
+  }
+}
+
+function loadPinnedSubdomains(): string[] {
+  if (typeof window === "undefined") return ["eve", "reset", "gspace", "skills"];
+  try {
+    const raw = window.localStorage.getItem(PINNED_SUBDOMAINS_KEY);
+    if (!raw) return ["eve", "reset", "gspace", "skills"];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return ["eve", "reset", "gspace", "skills"];
+  }
+}
+
+function savePinnedSubdomains(pinned: string[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(PINNED_SUBDOMAINS_KEY, JSON.stringify(pinned));
+  } catch {
+    // Ignore restricted storage mode
   }
 }
 
@@ -592,6 +756,10 @@ export function DesktopWindowManager({
     initialApp ? [initialApp] : [],
   );
   const [activeApp, setActiveApp] = useState<DesktopAppId | null>(initialApp);
+  const [isMaximized, setIsMaximized] = useState(false);
+  const [appTabs, setAppTabs] = useState<Partial<Record<DesktopAppId, WindowTab>>>({});
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [iframeReloadKeys, setIframeReloadKeys] = useState<Record<string, number>>({});
 
   // Terminal state
   const [commandInput, setCommandInput] = useState("");
@@ -611,9 +779,16 @@ export function DesktopWindowManager({
   const [probingFleet, setProbingFleet] = useState(false);
   const [fleetStatus, setFleetStatus] = useState<Record<string, { ok: boolean; status: number }>>({});
 
-  // Subdomains directory filter state
+  // Subdomains directory filter & inline preview state
   const [subdomainQuery, setSubdomainQuery] = useState("");
   const [subdomainCategory, setSubdomainCategory] = useState<"all" | SubdomainCategory>("all");
+  const [pinnedIds, setPinnedIds] = useState<string[]>(() => loadPinnedSubdomains());
+  const [pinnedOnly, setPinnedOnly] = useState(false);
+  const [selectedSubdomain, setSelectedSubdomain] = useState<SubdomainEntry | null>(null);
+
+  // Edge health & directory probe state
+  const [probingHealth, setProbingHealth] = useState(false);
+  const [healthProbes, setHealthProbes] = useState<ProbeEntry[]>([]);
 
   // Gspace GWT telemetry state
   const [syncingGspace, setSyncingGspace] = useState(false);
@@ -634,11 +809,13 @@ export function DesktopWindowManager({
     envelope: string;
   } | null>(null);
   const [assistantPrompt, setAssistantPrompt] = useState("");
-  const [eveFrameKey, setEveFrameKey] = useState(0);
+
+  const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
 
   const filteredSubdomains = useMemo(() => {
     const q = subdomainQuery.trim().toLowerCase();
     return SUBDOMAINS_CATALOG.filter((entry) => {
+      if (pinnedOnly && !pinnedSet.has(entry.id)) return false;
       if (subdomainCategory !== "all" && entry.category !== subdomainCategory) return false;
       if (!q) return true;
       const localized = entry.locales[lang];
@@ -650,7 +827,7 @@ export function DesktopWindowManager({
         entry.locales.en.name.toLowerCase().includes(q)
       );
     });
-  }, [lang, subdomainCategory, subdomainQuery]);
+  }, [lang, pinnedOnly, pinnedSet, subdomainCategory, subdomainQuery]);
 
   useEffect(() => {
     emit(BUS_EVENTS.windowState, { openApps, activeApp });
@@ -658,6 +835,10 @@ export function DesktopWindowManager({
 
   const openApp = useCallback((id: DesktopAppId) => {
     setOpenApps((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setAppTabs((prev) => (prev[id] ? prev : { ...prev, [id]: getDefaultWindowTab(id) }));
+    if (id !== "subdomains") {
+      setSelectedSubdomain(null);
+    }
     setActiveApp(id);
   }, []);
 
@@ -679,12 +860,75 @@ export function DesktopWindowManager({
     return () => window.removeEventListener("keydown", onKey);
   }, [activeApp, standalone]);
 
+  const minimizeApp = useCallback(() => {
+    setActiveApp(null);
+  }, []);
+
   const closeApp = useCallback((id: DesktopAppId) => {
+    if (id === "subdomains") {
+      setSelectedSubdomain(null);
+    }
     setOpenApps((prev) => {
       const next = prev.filter((item) => item !== id);
       setActiveApp((current) => (current === id ? next[next.length - 1] ?? null : current));
       return next;
     });
+  }, []);
+
+  const togglePinSubdomain = useCallback((id: string) => {
+    setPinnedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+      savePinnedSubdomains(next);
+      return next;
+    });
+  }, []);
+
+  const bumpFrameKey = useCallback((key: string) => {
+    setIframeReloadKeys((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));
+  }, []);
+
+  const handleCopyUrl = useCallback(async (url: string) => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      }
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 1800);
+    } catch {
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 1800);
+    }
+  }, []);
+
+  const runHealthProbe = useCallback(async () => {
+    setProbingHealth(true);
+    try {
+      const targets = ["/api/telemetry", "/agent.json", "/mcp.json", "/llms.txt"];
+      const results = await Promise.all(
+        targets.map(async (endpoint): Promise<ProbeEntry> => {
+          const started = Date.now();
+          try {
+            const res = await fetch(endpoint, { cache: "no-store" });
+            return {
+              endpoint,
+              ok: res.ok,
+              status: res.status,
+              latencyMs: Math.max(1, Date.now() - started),
+            };
+          } catch {
+            return {
+              endpoint,
+              ok: false,
+              status: 0,
+              latencyMs: Math.max(1, Date.now() - started),
+            };
+          }
+        }),
+      );
+      setHealthProbes(results);
+    } finally {
+      setProbingHealth(false);
+    }
   }, []);
 
   const appendTerminal = useCallback((entries: Array<Omit<TerminalLine, "id">>) => {
@@ -759,7 +1003,7 @@ export function DesktopWindowManager({
       if (cmd === "vercel" || cmd === "cloudflare" || cmd === "pi" || cmd === "google") {
         const msgMap: Record<string, string> = {
           vercel: "▲ Vercel Cloud: Next.js 16 · AI SDK · Fluid Compute · Firecracker Sandbox [READY]",
-          cloudflare: "☁ Cloudflare Edge: Workers · Durable Objects · D1 · R2 · Vectorize (16 *.axiomid.app) [READY]",
+          cloudflare: "☁ Cloudflare Edge: Workers · Durable Objects · D1 · R2 · Vectorize (25 *.axiomid.app) [READY]",
           pi: "π Pi Network: Pi KYC Oracle · Pi Wallet Escrow · x402 Fuel Caps · W3C DID [READY]",
           google: "✦ Google AI: Gemini 2.5 · ADK · A2A Protocol · PublicMCP Bridge [READY]",
         };
@@ -986,8 +1230,21 @@ export function DesktopWindowManager({
     activeApp === "subdomains" ||
     activeApp === "gspace";
 
-  const title =
-    activeApp === "terminal"
+  const activeTab: WindowTab = appTabs[activeApp] ?? getDefaultWindowTab(activeApp);
+  const inSubdomainPreview = activeApp === "subdomains" && selectedSubdomain !== null;
+  const externalAppUrl = appSpec.href.startsWith("http") ? appSpec.href : null;
+  const activeTargetUrl = inSubdomainPreview
+    ? resolveSubdomainHref(selectedSubdomain.id)
+    : externalAppUrl;
+  const activeEmbeddable = inSubdomainPreview
+    ? selectedSubdomain.embeddable
+    : appSpec.embeddable !== false;
+  const showModeTabs = Boolean(externalAppUrl) && activeApp !== "subdomains";
+  const eveVisible = activeApp === "assistant" && activeTab === "live";
+
+  const title = inSubdomainPreview
+    ? selectedSubdomain.locales[lang].name
+    : activeApp === "terminal"
       ? copy.terminal.title
       : activeApp === "notes"
         ? copy.notes.title
@@ -999,8 +1256,9 @@ export function DesktopWindowManager({
               ? copy.agents.title
               : appSpec.locales[lang].windowTitle;
 
-  const subtitle =
-    activeApp === "terminal"
+  const subtitle = inSubdomainPreview
+    ? `${selectedSubdomain.host} · ${selectedSubdomain.locales[lang].tagline}`
+    : activeApp === "terminal"
       ? copy.terminal.subtitle
       : activeApp === "notes"
         ? copy.notes.subtitle
@@ -1012,6 +1270,73 @@ export function DesktopWindowManager({
               ? copy.agents.subtitle
               : appSpec.locales[lang].subtitle;
 
+  const titleIconId = inSubdomainPreview ? selectedSubdomain.id : activeApp;
+
+  const windowClass = standalone
+    ? "mx-auto flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#0b0d15]/95 shadow-[0_24px_70px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
+    : isMaximized
+      ? "fixed inset-2 top-12 bottom-20 z-50 flex flex-col overflow-hidden rounded-2xl border border-cyan-400/40 bg-[#0b0d15]/95 shadow-[0_24px_80px_rgba(0,0,0,0.9)] backdrop-blur-2xl"
+      : "fixed inset-x-4 top-14 bottom-24 z-50 mx-auto flex max-w-4xl flex-col overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#0b0d15]/95 shadow-[0_24px_70px_rgba(0,0,0,0.85)] backdrop-blur-2xl";
+
+  const renderSecureLaunchCard = (opts: {
+    testId: string;
+    iconId: string;
+    heading: string;
+    subline: string;
+    href: string;
+    btnTestId?: string;
+    btnLabel: string;
+    descPrefix: string;
+    policyCode: string;
+    descSuffix: string;
+  }) => {
+    const [gStart, gEnd] = APP_GRADIENTS[opts.iconId] ?? ["#0A84FF", "#00C4B4"];
+    return (
+      <div
+        data-testid={opts.testId}
+        className="overflow-hidden rounded-xl border border-[#0A84FF]/35 bg-gradient-to-br from-[#0A84FF]/15 via-[#07111f]/95 to-[#00C4B4]/15 p-5 shadow-[0_12px_40px_rgba(10,132,255,0.2)] space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/20 shadow-[0_0_24px_rgba(10,132,255,0.35)]"
+              style={{ background: `linear-gradient(135deg, ${gStart}33, ${gEnd}22)` }}
+            >
+              <SubdomainIcon id={opts.iconId} scope="preview" className="h-7 w-7" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-sm font-bold text-white">{opts.heading}</span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] font-semibold text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                  {copy.axiomReset.statusReady}
+                </span>
+              </div>
+              <p className="mt-0.5 font-mono text-[11px] text-cyan-200/85">{opts.subline}</p>
+            </div>
+          </div>
+          <a
+            href={opts.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid={opts.btnTestId}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#00C4B4]/50 bg-gradient-to-r from-[#0A84FF] to-[#00C4B4] px-4 py-2 font-mono text-xs font-bold text-white shadow-[0_0_24px_rgba(10,132,255,0.35)] transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+          >
+            {opts.btnLabel}
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+        <p className="font-mono text-[11px] leading-relaxed text-white/75">
+          {opts.descPrefix}{" "}
+          <code className="rounded bg-black/50 px-1.5 py-0.5 text-[10px] text-cyan-300">
+            {opts.policyCode}
+          </code>
+          {opts.descSuffix}
+        </p>
+      </div>
+    );
+  };
+
   return (
     <section
       dir={dir}
@@ -1019,43 +1344,36 @@ export function DesktopWindowManager({
       aria-modal="false"
       aria-label={title}
       data-testid={`desktop-window-${activeApp}`}
-      className={
-        standalone
-          ? "mx-auto flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#0b0d15]/95 shadow-[0_24px_70px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
-          : "fixed inset-x-4 top-14 bottom-24 z-50 mx-auto flex max-w-4xl flex-col overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#0b0d15]/95 shadow-[0_24px_70px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
-      }
+      className={windowClass}
     >
       {/* Window Title Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/50 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/50 px-4 py-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-300">
-            {activeApp === "terminal" && <Terminal className="h-4 w-4" />}
-            {activeApp === "notes" && <NotebookPen className="h-4 w-4" />}
-            {activeApp === "agents" && <Bot className="h-4 w-4" />}
-            {activeApp === "subdomains" && <Compass className="h-4 w-4" />}
-            {activeApp === "gspace" && <Globe className="h-4 w-4" />}
-            {activeApp === "skills" && <Zap className="h-4 w-4" />}
-            {activeApp === "mcp" && <Cpu className="h-4 w-4" />}
-            {activeApp === "earn" && <Wallet className="h-4 w-4" />}
-            {activeApp === "learn" && <Database className="h-4 w-4" />}
-            {activeApp === "settings" && <Settings className="h-4 w-4" />}
-            {activeApp === "code" && <Code2 className="h-4 w-4" />}
-            {activeApp === "files" && <FolderKanban className="h-4 w-4" />}
-            {activeApp === "automation" && <Workflow className="h-4 w-4" />}
-            {activeApp === "autopilot" && <Rocket className="h-4 w-4" />}
-            {activeApp === "assistant" && <MessageSquare className="h-4 w-4" />}
-            {activeApp === "axiom_reset" && <RefreshCw className="h-4 w-4" />}
+          {inSubdomainPreview && (
+            <button
+              type="button"
+              data-testid="subdomain-back-btn"
+              onClick={() => setSelectedSubdomain(null)}
+              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              {copy.subdomains.backToDirectory}
+            </button>
+          )}
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-cyan-500/10">
+            <SubdomainIcon id={titleIconId} scope="window" className="h-5 w-5" />
           </span>
           <div className="min-w-0">
             <h2 className="truncate font-mono text-xs font-bold text-white">{title}</h2>
             <p className="truncate font-mono text-[10px] text-white/50">{subtitle}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+
+        <div className="flex items-center gap-1.5">
           {standalone && (
             <Link
               href="/"
-              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:bg-white/10"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
               <ArrowLeft className="h-3 w-3" />
               AuraOS Desktop
@@ -1065,7 +1383,7 @@ export function DesktopWindowManager({
             <>
               <a
                 href="/harness"
-                className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/20"
+                className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
                 {copy.openFullPage}
                 <ExternalLink className="h-3 w-3" />
@@ -1074,7 +1392,7 @@ export function DesktopWindowManager({
                 href={resolveSubdomainHref("harness")}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/70 hover:bg-white/10"
+                className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/70 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
                 {copy.openLiveSubdomain}
               </a>
@@ -1084,7 +1402,7 @@ export function DesktopWindowManager({
             <>
               <a
                 href="/memory"
-                className="inline-flex items-center gap-1 rounded-lg border border-purple-400/30 bg-purple-500/10 px-2.5 py-1 font-mono text-[10px] text-purple-200 hover:bg-purple-500/20"
+                className="inline-flex items-center gap-1 rounded-lg border border-purple-400/30 bg-purple-500/10 px-2.5 py-1 font-mono text-[10px] text-purple-200 hover:bg-purple-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
                 {copy.openFullPage}
                 <ExternalLink className="h-3 w-3" />
@@ -1093,18 +1411,18 @@ export function DesktopWindowManager({
                 href={resolveSubdomainHref("memory")}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/70 hover:bg-white/10"
+                className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/70 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
                 {copy.openLiveSubdomain}
               </a>
             </>
           )}
-          {activeApp === "subdomains" && (
+          {activeApp === "subdomains" && !inSubdomainPreview && (
             <a
               href={resolveSubdomainHref("index")}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/20"
+              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
               index.axiomid.app
               <ExternalLink className="h-3 w-3" />
@@ -1115,7 +1433,7 @@ export function DesktopWindowManager({
               href={resolveSubdomainHref("gspace")}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25"
+              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
               gspace.axiomid.app
               <ExternalLink className="h-3 w-3" />
@@ -1124,35 +1442,142 @@ export function DesktopWindowManager({
           {activeApp === "agents" && (
             <a
               href="/dashboard"
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25"
+              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
               {copy.agents.openDashboard}
               <ExternalLink className="h-3 w-3" />
             </a>
           )}
-          {!isCustomCoreApp && (
+          {!isCustomCoreApp && externalAppUrl && (
             <a
-              href={appSpec.href}
-              target={appSpec.href.startsWith("http") ? "_blank" : undefined}
-              rel={appSpec.href.startsWith("http") ? "noopener noreferrer" : undefined}
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25"
+              href={externalAppUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
               {copy.openLiveSubdomain}
               <ExternalLink className="h-3 w-3" />
             </a>
           )}
           {!standalone && (
-            <button
-              type="button"
-              onClick={() => closeApp(activeApp)}
-              aria-label={copy.close}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:bg-white/10 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <>
+              <button
+                type="button"
+                data-testid="window-minimize-btn"
+                onClick={minimizeApp}
+                aria-label={copy.windowChrome.minimize}
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                data-testid="window-maximize-btn"
+                aria-pressed={isMaximized}
+                onClick={() => setIsMaximized((prev) => !prev)}
+                aria-label={isMaximized ? copy.windowChrome.restore : copy.windowChrome.maximize}
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                {isMaximized ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => closeApp(activeApp)}
+                aria-label={copy.close}
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:bg-rose-500/20 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </>
           )}
         </div>
       </div>
+
+      {/* Live Address Bar + 3-Tab Mode Switcher (when viewing live subdomain or web app) */}
+      {(activeTargetUrl || showModeTabs) && (
+        <div
+          data-testid="window-address-bar"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#050811]/95 px-4 py-2 font-mono text-[10px]"
+        >
+          {activeTargetUrl && (
+            <div className="flex flex-1 min-w-[200px] items-center gap-2 rounded-lg border border-white/10 bg-black/60 px-2.5 py-1">
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  activeEmbeddable
+                    ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
+                    : "bg-sky-400 shadow-[0_0_8px_#38bdf8]"
+                }`}
+              />
+              <span className="truncate text-cyan-200/90">{activeTargetUrl}</span>
+              <button
+                type="button"
+                data-testid="copy-url-btn"
+                onClick={() => void handleCopyUrl(activeTargetUrl)}
+                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] text-white/75 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                {copiedUrl ? <Check className="h-2.5 w-2.5 text-emerald-300" /> : <Copy className="h-2.5 w-2.5" />}
+                {copiedUrl ? copy.windowChrome.copied : copy.windowChrome.copyUrl}
+              </button>
+              {activeEmbeddable && (
+                <button
+                  type="button"
+                  data-testid="reload-frame-btn"
+                  onClick={() => bumpFrameKey(inSubdomainPreview ? selectedSubdomain.id : activeApp)}
+                  aria-label={copy.windowChrome.reloadFrame}
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] text-white/75 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                >
+                  <RefreshCw className="h-2.5 w-2.5" />
+                </button>
+              )}
+              <a
+                href={activeTargetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1 rounded border border-cyan-400/25 bg-cyan-500/15 px-1.5 py-0.5 text-[9px] text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+            </div>
+          )}
+
+          {showModeTabs && (
+            <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-black/50 p-0.5" role="tablist" aria-label="Window view mode">
+              {(["live", "mcp", "health"] as const).map((tabKey) => {
+                const selected = activeTab === tabKey;
+                const label =
+                  tabKey === "live"
+                    ? copy.windowChrome.tabLive
+                    : tabKey === "mcp"
+                      ? copy.windowChrome.tabMcp
+                      : copy.windowChrome.tabHealth;
+                return (
+                  <button
+                    key={tabKey}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    data-testid={`window-tab-${tabKey}`}
+                    onClick={() =>
+                      setAppTabs((prev) => ({
+                        ...prev,
+                        [activeApp]: tabKey,
+                      }))
+                    }
+                    className={`rounded-md px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                      selected
+                        ? "bg-cyan-500/25 text-cyan-200 ring-1 ring-cyan-400/40"
+                        : "text-white/60 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Unified Ecosystem & MCP JSON-RPC 2.0 Tool Bar */}
       <div
@@ -1191,7 +1616,7 @@ export function DesktopWindowManager({
                 appSpec.defaultArgs,
               )
             }
-            className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/20 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/20 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           >
             <Play className="h-3 w-3" />
             {mcpCalling ? "MCP Calling…" : `Run MCP: ${appSpec.mcpTool}`}
@@ -1225,7 +1650,7 @@ export function DesktopWindowManager({
               <button
                 type="button"
                 onClick={() => setMcpCallResult(null)}
-                className="rounded border border-white/10 px-2 py-0.5 text-[10px] text-white/60 hover:bg-white/10 hover:text-white"
+                className="rounded border border-white/10 px-2 py-0.5 text-[10px] text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
                 Dismiss
               </button>
@@ -1235,7 +1660,9 @@ export function DesktopWindowManager({
             </pre>
           </div>
         )}
-        {activeApp === "terminal" && (
+
+        {/* Custom Core App: AI Terminal (when on mcp/default workspace) */}
+        {activeApp === "terminal" && activeTab === "mcp" && (
           <>
             <div className="flex flex-wrap gap-1.5">
               {(["help", "status", "truth-check", "evals", "sandbox", "memory", "agents", "clear"] as const).map(
@@ -1245,7 +1672,7 @@ export function DesktopWindowManager({
                     type="button"
                     disabled={terminalRunning}
                     onClick={() => void runTerminalCommand(preset)}
-                    className="rounded-lg border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50"
+                    className="rounded-lg border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                   >
                     {preset}
                   </button>
@@ -1294,7 +1721,7 @@ export function DesktopWindowManager({
               <button
                 type="submit"
                 disabled={terminalRunning}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/20 px-3.5 py-2 font-mono text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/20 px-3.5 py-2 font-mono text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
                 <Play className="h-3.5 w-3.5" />
                 {copy.terminal.run}
@@ -1317,7 +1744,8 @@ export function DesktopWindowManager({
           </>
         )}
 
-        {activeApp === "notes" && (
+        {/* Custom Core App: AI Notes */}
+        {activeApp === "notes" && activeTab === "mcp" && (
           <>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-white/40" />
@@ -1354,7 +1782,7 @@ export function DesktopWindowManager({
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1 rounded-lg border border-purple-400/40 bg-purple-500/20 px-3 py-1.5 font-mono text-xs font-semibold text-purple-200 hover:bg-purple-500/30"
+                  className="inline-flex items-center gap-1 rounded-lg border border-purple-400/40 bg-purple-500/20 px-3 py-1.5 font-mono text-xs font-semibold text-purple-200 hover:bg-purple-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   {copy.notes.addNote}
@@ -1417,7 +1845,7 @@ export function DesktopWindowManager({
                       type="button"
                       onClick={() => handleDeleteNote(note.id)}
                       aria-label={`Delete ${note.title}`}
-                      className="rounded-lg p-1.5 text-white/40 hover:bg-rose-500/15 hover:text-rose-300"
+                      className="rounded-lg p-1.5 text-white/40 hover:bg-rose-500/15 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -1428,6 +1856,7 @@ export function DesktopWindowManager({
           </>
         )}
 
+        {/* Custom Core App: AI Agents */}
         {activeApp === "agents" && (
           <>
             <div className="flex flex-wrap items-center gap-2">
@@ -1435,7 +1864,7 @@ export function DesktopWindowManager({
                 type="button"
                 disabled={probingFleet}
                 onClick={() => void probeFleet()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/20 px-3 py-2 font-mono text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/20 px-3 py-2 font-mono text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
                 <Play className="h-3.5 w-3.5" />
                 {probingFleet ? copy.agents.probing : copy.agents.probeBtn}
@@ -1443,7 +1872,7 @@ export function DesktopWindowManager({
               <button
                 type="button"
                 onClick={() => openApp("terminal")}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs text-white/80 hover:bg-white/10"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
                 <Terminal className="h-3.5 w-3.5" />
                 {copy.agents.launchTerminal}
@@ -1451,14 +1880,14 @@ export function DesktopWindowManager({
               <button
                 type="button"
                 onClick={() => openApp("notes")}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs text-white/80 hover:bg-white/10"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
                 <NotebookPen className="h-3.5 w-3.5" />
                 {copy.agents.launchNotes}
               </button>
               <a
                 href="/dashboard/settings"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs text-white/80 hover:bg-white/10"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
                 {copy.agents.openSettings}
               </a>
@@ -1495,7 +1924,8 @@ export function DesktopWindowManager({
           </>
         )}
 
-        {activeApp === "gspace" && (
+        {/* Custom Core App: PAI Gspace */}
+        {activeApp === "gspace" && activeTab === "mcp" && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -1503,7 +1933,7 @@ export function DesktopWindowManager({
                   type="button"
                   disabled={syncingGspace}
                   onClick={() => void syncGspaceTelemetry()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/20 px-3 py-2 font-mono text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/20 px-3 py-2 font-mono text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${syncingGspace ? "animate-spin" : ""}`} />
                   {syncingGspace ? copy.gspace.syncing : copy.gspace.syncBtn}
@@ -1512,7 +1942,7 @@ export function DesktopWindowManager({
                   href={resolveSubdomainHref("gspace")}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3 py-2 font-mono text-xs text-emerald-200 hover:bg-emerald-500/25"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3 py-2 font-mono text-xs text-emerald-200 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
                 >
                   <Globe className="h-3.5 w-3.5" />
                   {copy.gspace.openPortal}
@@ -1522,7 +1952,7 @@ export function DesktopWindowManager({
                 <button
                   type="button"
                   onClick={() => openApp("terminal")}
-                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:bg-white/10"
+                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
                   <Terminal className="h-3.5 w-3.5" />
                   Harness
@@ -1530,7 +1960,7 @@ export function DesktopWindowManager({
                 <button
                   type="button"
                   onClick={() => openApp("notes")}
-                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:bg-white/10"
+                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
                   <NotebookPen className="h-3.5 w-3.5" />
                   Memory
@@ -1538,9 +1968,9 @@ export function DesktopWindowManager({
                 <button
                   type="button"
                   onClick={() => openApp("subdomains")}
-                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:bg-white/10"
+                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
-                  <Compass className="h-3.5 w-3.5" />
+                  <LayoutGrid className="h-3.5 w-3.5" />
                   Subdomains
                 </button>
               </div>
@@ -1598,29 +2028,87 @@ export function DesktopWindowManager({
           </>
         )}
 
+        {/* Custom Core App: 25-Entry Subdomains Explorer & In-Window Live View */}
         {activeApp === "subdomains" && (
-          <>
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-white/40" />
-                <input
-                  type="search"
-                  value={subdomainQuery}
-                  onChange={(e) => setSubdomainQuery(e.target.value)}
-                  placeholder={copy.subdomains.searchPlaceholder}
-                  aria-label={copy.subdomains.searchPlaceholder}
-                  data-testid="subdomains-search-input"
-                  className="w-full rounded-xl border border-white/15 bg-black/50 pl-9 pr-3 py-2 font-mono text-xs text-white placeholder:text-white/40 focus:border-cyan-400/60 focus:outline-none"
-                />
+          selectedSubdomain ? (
+            <div data-testid={`subdomain-live-view-${selectedSubdomain.id}`} className="space-y-3">
+              {selectedSubdomain.embeddable ? (
+                <div className="overflow-hidden rounded-xl border border-cyan-400/30 bg-black/80 shadow-[0_14px_45px_rgba(0,0,0,0.65)]">
+                  <iframe
+                    key={iframeReloadKeys[selectedSubdomain.id] ?? 0}
+                    src={resolveSubdomainHref(selectedSubdomain.id)}
+                    title={selectedSubdomain.locales[lang].name}
+                    data-testid={`live-app-iframe-${selectedSubdomain.id}`}
+                    loading="lazy"
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                    className="h-[400px] w-full border-0 bg-[#050811]"
+                  />
+                </div>
+              ) : (
+                renderSecureLaunchCard({
+                  testId: `secure-launch-panel-${selectedSubdomain.id}`,
+                  iconId: selectedSubdomain.id,
+                  heading: selectedSubdomain.locales[lang].name,
+                  subline: `${selectedSubdomain.host} · ${selectedSubdomain.locales[lang].tagline}`,
+                  href: resolveSubdomainHref(selectedSubdomain.id),
+                  btnLabel: copy.windowChrome.launchSecureBtn,
+                  descPrefix: copy.axiomReset.descriptionPrefix,
+                  policyCode: selectedSubdomain.id === "reset" ? "X-Frame-Options: SAMEORIGIN" : "X-Frame-Options: DENY / Access",
+                  descSuffix: copy.axiomReset.descriptionSuffix,
+                })
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-white/40" />
+                  <input
+                    type="search"
+                    value={subdomainQuery}
+                    onChange={(e) => setSubdomainQuery(e.target.value)}
+                    placeholder={copy.subdomains.searchPlaceholder}
+                    aria-label={copy.subdomains.searchPlaceholder}
+                    data-testid="subdomains-search-input"
+                    className="w-full rounded-xl border border-white/15 bg-black/50 pl-9 pr-3 py-2 font-mono text-xs text-white placeholder:text-white/40 focus:border-cyan-400/60 focus:outline-none"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="subdomains-pinned-toggle"
+                    aria-pressed={pinnedOnly}
+                    onClick={() => setPinnedOnly((p) => !p)}
+                    className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-2 font-mono text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                      pinnedOnly
+                        ? "border-amber-400/50 bg-amber-500/20 text-amber-200"
+                        : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
+                    }`}
+                  >
+                    <Star className={`h-3 w-3 ${pinnedOnly ? "fill-amber-300" : ""}`} />
+                    {copy.subdomains.pinnedOnly} ({pinnedIds.length})
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="subdomains-probe-all-btn"
+                    disabled={probingHealth}
+                    onClick={() => void runHealthProbe()}
+                    className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-2 font-mono text-[10px] font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                  >
+                    <Activity className="h-3 w-3" />
+                    {probingHealth ? copy.subdomains.probingAll : copy.subdomains.probeAll}
+                  </button>
+                </div>
               </div>
+
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Subdomain categories">
-                {(["all", "workspace", "ai-loop", "identity", "protocol"] as const).map((cat) => (
+                {(["all", "workspace", "ai-loop", "identity", "protocol", "vercel-apps"] as const).map((cat) => (
                   <button
                     key={cat}
                     type="button"
                     data-testid={`subdomain-cat-${cat}`}
                     onClick={() => setSubdomainCategory(cat)}
-                    className={`rounded-lg px-2.5 py-1.5 font-mono text-[10px] transition-colors ${
+                    className={`rounded-lg px-2.5 py-1.5 font-mono text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                       subdomainCategory === cat
                         ? "border border-cyan-400/40 bg-cyan-500/20 text-cyan-200"
                         : "border border-white/10 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white"
@@ -1630,94 +2118,239 @@ export function DesktopWindowManager({
                   </button>
                 ))}
               </div>
-            </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/20 bg-gradient-to-r from-cyan-500/10 via-emerald-500/10 to-amber-500/10 px-3 py-2 font-mono text-[10px]">
-              <span className="flex items-center gap-1.5 text-cyan-200 font-semibold">
-                <LayoutGrid className="h-3.5 w-3.5" />
-                {copy.subdomains.loopTitle}
-              </span>
-              <div className="flex flex-wrap items-center gap-2 text-white/80">
-                <a href="https://learn.axiomid.app" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300 underline decoration-white/25">
-                  learn.axiomid.app
-                </a>
-                <span aria-hidden="true">→</span>
-                <a href="https://earn.axiomid.app" target="_blank" rel="noopener noreferrer" className="hover:text-amber-300 underline decoration-white/25">
-                  earn.axiomid.app
-                </a>
-                <span aria-hidden="true">→</span>
-                <a href="https://skills.axiomid.app" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-300 underline decoration-white/25">
-                  skills.axiomid.app
-                </a>
-              </div>
-            </div>
-
-            {filteredSubdomains.length === 0 ? (
-              <div className="rounded-xl border border-white/10 bg-black/40 p-4 text-center font-mono text-xs text-white/50">
-                {copy.subdomains.empty}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {filteredSubdomains.map((entry) => {
-                  const [gStart, gEnd] = entry.gradient;
-                  const localized = entry.locales[lang];
-                  return (
-                    <div
-                      key={entry.id}
-                      className="group flex flex-col justify-between gap-2 rounded-xl border border-white/10 bg-black/45 p-3 transition-colors hover:border-cyan-400/35"
+              {healthProbes.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/5 px-3 py-2 font-mono text-[10px]">
+                  {healthProbes.map((p) => (
+                    <span
+                      key={p.endpoint}
+                      className={`rounded border px-2 py-0.5 ${
+                        p.ok
+                          ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200"
+                          : "border-rose-400/30 bg-rose-500/15 text-rose-200"
+                      }`}
                     >
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className="rounded-md border border-white/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white"
-                            style={{
-                              background: `linear-gradient(135deg, ${gStart}33 0%, ${gEnd}22 100%)`,
-                            }}
-                          >
-                            {entry.shortTag}
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] text-emerald-300">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                            {copy.subdomains.liveLabel}
-                          </span>
-                        </div>
-                        <h3 className="font-mono text-xs font-bold text-white">{localized.name}</h3>
-                        <p className="font-mono text-[11px] text-white/65 leading-relaxed">{localized.tagline}</p>
-                      </div>
+                      {p.endpoint} · {p.status} ({p.latencyMs}ms)
+                    </span>
+                  ))}
+                </div>
+              )}
 
-                      <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
-                        <span className="truncate font-mono text-[10px] text-cyan-300/80">{entry.host}</span>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {entry.windowApp && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/20 bg-gradient-to-r from-cyan-500/10 via-emerald-500/10 to-amber-500/10 px-3 py-2 font-mono text-[10px]">
+                <span className="flex items-center gap-1.5 text-cyan-200 font-semibold">
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  {copy.subdomains.loopTitle}
+                </span>
+                <div className="flex flex-wrap items-center gap-2 text-white/80">
+                  <a href="https://learn.axiomid.app" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300 underline decoration-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+                    learn.axiomid.app
+                  </a>
+                  <span aria-hidden="true">→</span>
+                  <a href="https://earn.axiomid.app" target="_blank" rel="noopener noreferrer" className="hover:text-amber-300 underline decoration-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+                    earn.axiomid.app
+                  </a>
+                  <span aria-hidden="true">→</span>
+                  <a href="https://skills.axiomid.app" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-300 underline decoration-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
+                    skills.axiomid.app
+                  </a>
+                </div>
+              </div>
+
+              {filteredSubdomains.length === 0 ? (
+                <div className="rounded-xl border border-white/10 bg-black/40 p-4 text-center font-mono text-xs text-white/50">
+                  {copy.subdomains.empty}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {filteredSubdomains.map((entry) => {
+                    const [gStart, gEnd] = entry.gradient;
+                    const localized = entry.locales[lang];
+                    const isPinned = pinnedSet.has(entry.id);
+                    return (
+                      <div
+                        key={entry.id}
+                        data-testid={`subdomain-card-${entry.id}`}
+                        className="group flex flex-col justify-between gap-2.5 rounded-xl border border-white/10 bg-black/45 p-3 transition-colors hover:border-cyan-400/40"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15"
+                                style={{
+                                  background: `linear-gradient(135deg, ${gStart}28 0%, ${gEnd}18 100%)`,
+                                }}
+                              >
+                                <SubdomainIcon id={entry.id} scope="explorer" className="h-5 w-5" />
+                              </span>
+                              <span
+                                className="rounded-md border border-white/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white"
+                                style={{
+                                  background: `linear-gradient(135deg, ${gStart}33 0%, ${gEnd}22 100%)`,
+                                }}
+                              >
+                                {entry.shortTag}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                data-testid={`pin-subdomain-${entry.id}`}
+                                aria-label={isPinned ? copy.subdomains.unpinAction : copy.subdomains.pinAction}
+                                aria-pressed={isPinned}
+                                onClick={() => togglePinSubdomain(entry.id)}
+                                className={`rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                                  isPinned ? "text-amber-300" : "text-white/35 hover:text-amber-200"
+                                }`}
+                              >
+                                <Star className={`h-3.5 w-3.5 ${isPinned ? "fill-amber-300" : ""}`} />
+                              </button>
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] text-emerald-300">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                                {copy.subdomains.liveLabel}
+                              </span>
+                            </div>
+                          </div>
+                          <h3 className="font-mono text-xs font-bold text-white">{localized.name}</h3>
+                          <p className="font-mono text-[11px] text-white/65 leading-relaxed">{localized.tagline}</p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+                          <span className="truncate font-mono text-[10px] text-cyan-300/80">{entry.host}</span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {entry.windowApp && (
+                              <button
+                                type="button"
+                                onClick={() => openApp(entry.windowApp!)}
+                                className="rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                              >
+                                {copy.subdomains.openInOs}
+                              </button>
+                            )}
                             <button
                               type="button"
-                              onClick={() => openApp(entry.windowApp!)}
-                              className="rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25"
+                              data-testid={`open-subdomain-live-${entry.id}`}
+                              onClick={() => setSelectedSubdomain(entry)}
+                              className="rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-2 py-1 font-mono text-[10px] font-semibold text-emerald-200 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
                             >
-                              {copy.subdomains.openInOs}
+                              {copy.subdomains.openLiveView}
                             </button>
-                          )}
-                          <a
-                            href={resolveSubdomainHref(entry.id)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 font-mono text-[10px] text-white/85 hover:bg-white/15"
-                          >
-                            {copy.subdomains.openExternal}
-                          </a>
+                            <a
+                              href={resolveSubdomainHref(entry.id)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 font-mono text-[10px] text-white/85 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                            >
+                              {copy.subdomains.openExternal}
+                            </a>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )
         )}
 
-        {!isCustomCoreApp && (
+        {/* Generic Live View for Embeddable Subdomain / Web Apps (excluding assistant which stays session-preserved below) */}
+        {!isCustomCoreApp &&
+          activeApp !== "assistant" &&
+          activeTab === "live" &&
+          externalAppUrl &&
+          (activeEmbeddable ? (
+            <div className="overflow-hidden rounded-xl border border-cyan-400/30 bg-black/80 shadow-[0_14px_45px_rgba(0,0,0,0.65)]">
+              <iframe
+                key={iframeReloadKeys[activeApp] ?? 0}
+                src={externalAppUrl}
+                title={appSpec.locales[lang].windowTitle}
+                data-testid={`live-app-iframe-${activeApp}`}
+                loading="lazy"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                className="h-[400px] w-full border-0 bg-[#050811]"
+              />
+            </div>
+          ) : (
+            renderSecureLaunchCard({
+              testId: activeApp === "axiom_reset" ? "axiom-reset-panel" : `secure-launch-panel-${activeApp}`,
+              iconId: activeApp,
+              heading: activeApp === "axiom_reset" ? "Axiom RESET | نظام تشغيل الأعمال" : appSpec.locales[lang].name,
+              subline: activeApp === "axiom_reset" ? copy.axiomReset.subtitle : appSpec.locales[lang].subtitle,
+              href: externalAppUrl,
+              btnTestId: activeApp === "axiom_reset" ? "axiom-reset-launch-btn" : undefined,
+              btnLabel: activeApp === "axiom_reset" ? copy.axiomReset.launchBtn : copy.windowChrome.launchSecureBtn,
+              descPrefix: copy.axiomReset.descriptionPrefix,
+              policyCode: "X-Frame-Options: SAMEORIGIN",
+              descSuffix: copy.axiomReset.descriptionSuffix,
+            })
+          ))}
+
+        {/* Edge Health Tab (for any app with live URL) */}
+        {activeTab === "health" && (
+          <div data-testid="edge-health-panel" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/25 bg-black/50 p-3.5">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 font-mono text-xs font-bold text-white">
+                  <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                  <span>{copy.windowChrome.healthTitle}</span>
+                </div>
+                <div className="font-mono text-[10px] text-cyan-300/80">
+                  {activeEmbeddable ? copy.windowChrome.embeddablePolicy : copy.windowChrome.secureTabPolicy}
+                </div>
+              </div>
+              <button
+                type="button"
+                data-testid="run-health-probe-btn"
+                disabled={probingHealth}
+                onClick={() => void runHealthProbe()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/20 px-3 py-1.5 font-mono text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              >
+                <Activity className="h-3.5 w-3.5" />
+                {probingHealth ? copy.windowChrome.probingHealth : copy.windowChrome.runHealthProbe}
+              </button>
+            </div>
+
+            {healthProbes.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {healthProbes.map((p) => (
+                  <div
+                    key={p.endpoint}
+                    className="flex items-center justify-between rounded-xl border border-white/10 bg-black/45 px-3 py-2 font-mono text-[11px]"
+                  >
+                    <span className="text-white/85">{p.endpoint}</span>
+                    <span
+                      className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                        p.ok ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"
+                      }`}
+                    >
+                      HTTP {p.status} · {p.latencyMs}ms
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 font-mono text-[11px] space-y-1">
+                <span className={`inline-block rounded border px-2 py-0.5 text-[10px] font-semibold ${primaryProvider.accentBorder} ${primaryProvider.accentBg} ${primaryProvider.accentText}`}>
+                  {primaryProvider.badge}
+                </span>
+                <div className="text-white/70">{primaryProvider.stackLabel}</div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 font-mono text-[11px] space-y-1">
+                <span className={`inline-block rounded border px-2 py-0.5 text-[10px] font-semibold ${secondaryProvider.accentBorder} ${secondaryProvider.accentBg} ${secondaryProvider.accentText}`}>
+                  {secondaryProvider.badge}
+                </span>
+                <div className="text-white/70">{secondaryProvider.stackLabel}</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MCP Studio Tab (for non-core apps, OR non-core apps when switched to mcp tab) */}
+        {!isCustomCoreApp && activeTab === "mcp" && (
           <div data-testid={`mcp-studio-${activeApp}`} className="space-y-4">
-            {/* MCP Summary & Dual-Ecosystem Architecture Banner */}
             <div className="rounded-xl border border-cyan-400/25 bg-gradient-to-r from-cyan-500/10 via-indigo-500/10 to-emerald-500/10 p-3.5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono text-xs font-bold text-white">
@@ -1740,7 +2373,6 @@ export function DesktopWindowManager({
               </div>
             </div>
 
-            {/* Interactive MCP Tool Actions */}
             <div className="space-y-2">
               <div className="font-mono text-[10px] uppercase tracking-wider text-cyan-300/80">
                 MCP Tool Invocations ({appSpec.mcpServer})
@@ -1781,7 +2413,7 @@ export function DesktopWindowManager({
                             action.sampleArgs,
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/20 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/20 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                       >
                         <Play className="h-3 w-3" />
                         Execute
@@ -1792,7 +2424,6 @@ export function DesktopWindowManager({
               </div>
             </div>
 
-            {/* Ecosystem Architecture Modules (Vercel / Cloudflare / Pi Network / Google) */}
             <div className="space-y-2">
               <div className="font-mono text-[10px] uppercase tracking-wider text-white/55">
                 Ecosystem Integrations (Vercel · Cloudflare · Pi Network · Google)
@@ -1827,7 +2458,6 @@ export function DesktopWindowManager({
               </div>
             </div>
 
-            {/* App-Specific Interactive Control Panels */}
             {activeApp === "settings" && (
               <div className="rounded-xl border border-white/10 bg-black/45 p-3.5 space-y-3">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-cyan-300">
@@ -1848,7 +2478,7 @@ export function DesktopWindowManager({
                           new CustomEvent<string>("aura:wallpaper", { detail: wp.id }),
                         );
                       }}
-                      className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/85 hover:border-cyan-400/40 hover:bg-cyan-500/15"
+                      className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/85 hover:border-cyan-400/40 hover:bg-cyan-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                     >
                       {wp.name}
                     </button>
@@ -1860,7 +2490,7 @@ export function DesktopWindowManager({
                       key={loc}
                       type="button"
                       onClick={() => setLanguage(loc)}
-                      className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] uppercase ${
+                      className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                         lang === loc
                           ? "border-cyan-400/50 bg-cyan-500/20 text-cyan-200"
                           : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
@@ -1870,79 +2500,6 @@ export function DesktopWindowManager({
                     </button>
                   ))}
                 </div>
-              </div>
-            )}
-
-            {activeApp === "axiom_reset" && (
-              <div
-                data-testid="axiom-reset-panel"
-                className="overflow-hidden rounded-xl border border-[#0A84FF]/35 bg-gradient-to-br from-[#0A84FF]/15 via-[#07111f]/95 to-[#00C4B4]/15 p-4 shadow-[0_12px_40px_rgba(10,132,255,0.2)] space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#00C4B4]/40 bg-gradient-to-br from-[#0A84FF] to-[#00C4B4] shadow-[0_0_24px_rgba(10,132,255,0.4)]">
-                      <svg
-                        viewBox="0 0 32 32"
-                        fill="none"
-                        className="h-7 w-7"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="M23.5 11.5A8.5 8.5 0 1 0 24.3 18"
-                          stroke="#ffffff"
-                          strokeOpacity="0.85"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                        />
-                        <path
-                          d="M24.2 7.8v4.1h-4.1"
-                          stroke="#ffffff"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                        <path
-                          d="M12.2 20.5L16 11l3.8 9.5M13.5 17.6h5"
-                          stroke="#ffffff"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-bold text-white">
-                          Axiom RESET | نظام تشغيل الأعمال
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] font-semibold text-emerald-300">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                          {copy.axiomReset.statusReady}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 font-mono text-[11px] text-cyan-200/85">
-                        {copy.axiomReset.subtitle}
-                      </p>
-                    </div>
-                  </div>
-                  <a
-                    href={AXIOM_RESET_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-testid="axiom-reset-launch-btn"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#00C4B4]/50 bg-gradient-to-r from-[#0A84FF] to-[#00C4B4] px-4 py-2 font-mono text-xs font-bold text-white shadow-[0_0_24px_rgba(10,132,255,0.35)] transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
-                  >
-                    {copy.axiomReset.launchBtn}
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                </div>
-                <p className="font-mono text-[11px] leading-relaxed text-white/75">
-                  {copy.axiomReset.descriptionPrefix}{" "}
-                  <code className="rounded bg-black/50 px-1.5 py-0.5 text-[10px] text-cyan-300">
-                    X-Frame-Options: SAMEORIGIN
-                  </code>
-                  {copy.axiomReset.descriptionSuffix}
-                </p>
               </div>
             )}
 
@@ -1962,22 +2519,23 @@ export function DesktopWindowManager({
           </div>
         )}
 
+        {/* Eve AI Assistant Session-Preserving Container */}
         {openApps.includes("assistant") && (
           <div
-            className={activeApp === "assistant" ? "space-y-3" : "hidden"}
-            aria-hidden={activeApp !== "assistant"}
+            className={eveVisible ? "space-y-3" : "hidden"}
+            aria-hidden={!eveVisible}
           >
             <div className="overflow-hidden rounded-xl border border-amber-400/30 bg-black/75 shadow-[0_12px_40px_rgba(0,0,0,0.6)]">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-3 py-2 font-mono text-[10px]">
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" aria-hidden="true" />
                   <span className="font-semibold text-amber-200">{copy.eve.badge}</span>
-                  <span className="text-white/50">eve-pai-agent.vercel.app</span>
+                  <span className="text-white/50">eve.axiomid.app</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setEveFrameKey((k) => k + 1)}
+                    onClick={() => bumpFrameKey("assistant")}
                     className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-white/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                   >
                     <RefreshCw className="h-3 w-3" />
@@ -1995,7 +2553,7 @@ export function DesktopWindowManager({
                 </div>
               </div>
               <iframe
-                key={eveFrameKey}
+                key={iframeReloadKeys.assistant ?? 0}
                 src={EVE_ASSISTANT_URL}
                 title={copy.eve.iframeTitle}
                 data-testid="eve-live-iframe"
@@ -2014,7 +2572,7 @@ export function DesktopWindowManager({
                 void invokeMcpTool("assistant", "context_get", "/mcp.json", {
                   prompt: q,
                   agent: "eve-pai-agent",
-                  domain: "eve-pai-agent.vercel.app",
+                  domain: "eve.axiomid.app",
                 });
               }}
               className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/50 p-2.5"

@@ -142,8 +142,9 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(res.headers.get("Content-Type")).toContain("text/plain");
     const body = await res.text();
     expect(body).toContain("/api/telemetry");
-    expect(body).toContain("https://eve-pai-agent.vercel.app");
-    expect(body).toContain("https://axiom-reset.vercel.app");
+    expect(body).toContain("https://eve.axiomid.app");
+    expect(body).toContain("https://reset.axiomid.app");
+    expect(body).toContain("https://trade.axiomid.app");
   });
 
   it("opens AI Terminal, AI Notes, and AI Agents AuraOS desktop windows when clicked", async () => {
@@ -229,8 +230,8 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(screen.getByRole("link", { name: "AI टर्मिनल" })).toBeInTheDocument();
   });
 
-  it("renders flagship live subdomain desktop icons and interactive Subdomains Explorer in 4 languages", () => {
-    expect(SUBDOMAINS_CATALOG).toHaveLength(16);
+  it("renders 25-entry Subdomains Explorer with Vercel Apps, Favorites pinning, and in-window Live View", () => {
+    expect(SUBDOMAINS_CATALOG).toHaveLength(25);
     for (const entry of SUBDOMAINS_CATALOG) {
       for (const locale of ["en", "ar", "zh", "hi"] as const) {
         expect(entry.locales[locale].name.trim().length).toBeGreaterThan(0);
@@ -276,6 +277,33 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
 
     fireEvent.click(screen.getByRole("link", { name: "Subdomains" }));
     expect(screen.getByTestId("desktop-window-subdomains")).toBeInTheDocument();
+
+    // Filter by Vercel Apps category
+    fireEvent.click(screen.getByTestId("subdomain-cat-vercel-apps"));
+    expect(screen.getByTestId("subdomain-card-trade")).toBeInTheDocument();
+    expect(screen.queryByTestId("subdomain-card-mail")).not.toBeInTheDocument();
+
+    // Pin trade subdomain & test Pinned filter toggle
+    fireEvent.click(screen.getByTestId("pin-subdomain-trade"));
+    fireEvent.click(screen.getByTestId("subdomains-pinned-toggle"));
+    expect(screen.getByTestId("subdomain-card-trade")).toBeInTheDocument();
+
+    // Click Open Live on embeddable non-windowApp subdomain (trade) -> mounts iframe
+    fireEvent.click(screen.getByTestId("open-subdomain-live-trade"));
+    expect(screen.getByTestId("live-app-iframe-trade")).toHaveAttribute(
+      "src",
+      "https://trade.axiomid.app",
+    );
+    expect(screen.getByTestId("window-address-bar")).toHaveTextContent("https://trade.axiomid.app");
+
+    // Back to directory & check non-embeddable docs subdomain renders Branded Secure Launch Panel
+    fireEvent.click(screen.getByTestId("subdomain-back-btn"));
+    fireEvent.click(screen.getByTestId("subdomains-pinned-toggle"));
+    fireEvent.click(screen.getByTestId("subdomain-cat-all"));
+    fireEvent.click(screen.getByTestId("open-subdomain-live-docs"));
+    expect(screen.getByTestId("secure-launch-panel-docs")).toBeInTheDocument();
+    expect(screen.queryByTestId("live-app-iframe-docs")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("subdomain-back-btn"));
 
     fireEvent.change(screen.getByTestId("subdomains-search-input"), {
       target: { value: "gspace.axiomid.app" },
@@ -402,10 +430,16 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
       </>,
     );
 
-    // Click PAI Skills icon -> opens MCP App Studio Window for Skills
+    // Click PAI Skills icon -> opens Live View tab with iframe, plus MCP Studio & Edge Health tabs
     fireEvent.click(screen.getByRole("link", { name: "PAI Skills" }));
     expect(screen.getByTestId("desktop-window-skills")).toBeInTheDocument();
     expect(screen.getByTestId("mcp-app-toolbar")).toHaveTextContent("mcp://pai-skills/registry");
+    expect(screen.getByTestId("live-app-iframe-skills")).toHaveAttribute(
+      "src",
+      "https://skills.axiomid.app",
+    );
+
+    fireEvent.click(screen.getByTestId("window-tab-mcp"));
     expect(screen.getByTestId("mcp-studio-skills")).toBeInTheDocument();
 
     await act(async () => {
@@ -414,21 +448,37 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(screen.getByTestId("mcp-jsonrpc-output")).toHaveTextContent("JSON-RPC 2.0 OK (200)");
     expect(screen.getByTestId("mcp-jsonrpc-output")).toHaveTextContent("pi_kyc_verify");
 
+    fireEvent.click(screen.getByTestId("window-tab-health"));
+    expect(screen.getByTestId("edge-health-panel")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("run-health-probe-btn"));
+    });
+    expect(screen.getByTestId("edge-health-panel")).toHaveTextContent("/api/telemetry");
+
+    // Test Maximize / Minimize chrome controls
+    const maxBtn = screen.getByTestId("window-maximize-btn");
+    expect(maxBtn).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(maxBtn);
+    expect(maxBtn).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByTestId("window-minimize-btn"));
+    expect(screen.queryByTestId("desktop-window-skills")).not.toBeInTheDocument();
+
     // Click AI Code Editor icon -> opens Vercel Sandbox & MCP Tool Studio
     fireEvent.click(screen.getByRole("link", { name: "AI Code Editor" }));
     expect(screen.getByTestId("desktop-window-code")).toBeInTheDocument();
     expect(screen.getByTestId("mcp-code-preview")).toBeInTheDocument();
 
-    // Click AI Assistant icon -> opens Eve PAI Agent live deployment & MCP window
+    // Click AI Assistant icon -> opens Eve PAI Agent live deployment & MCP window (session preserved)
     const assistantLink = screen.getByRole("link", { name: "AI Assistant" });
-    expect(assistantLink).toHaveAttribute("href", "https://eve-pai-agent.vercel.app");
+    expect(assistantLink).toHaveAttribute("href", "https://eve.axiomid.app");
     expect(screen.getByTestId("eve-monogram-svg")).toBeInTheDocument();
     fireEvent.click(assistantLink);
     expect(screen.getByTestId("desktop-window-assistant")).toBeInTheDocument();
     expect(screen.getByTestId("eve-live-iframe")).toHaveAttribute(
       "src",
-      "https://eve-pai-agent.vercel.app",
+      "https://eve.axiomid.app",
     );
+    // Note: Eve AI Assistant renders both the live iframe and the MCP assistant form inside mcp-assistant-form
     fireEvent.change(screen.getByTestId("mcp-assistant-input"), {
       target: { value: "Check Cloudflare & Pi Network MCP readiness" },
     });
@@ -437,16 +487,17 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     });
     expect(screen.getByTestId("mcp-jsonrpc-output")).toHaveTextContent("context_get");
 
-    // Click Axiom Reset icon -> opens Axiom RESET Business OS window & launch panel
+    // Click Axiom Reset icon -> opens Branded Secure Launch Panel (no iframe; X-Frame-Options: SAMEORIGIN)
     const axiomResetLink = screen.getByRole("link", { name: "Axiom Reset" });
-    expect(axiomResetLink).toHaveAttribute("href", "https://axiom-reset.vercel.app");
+    expect(axiomResetLink).toHaveAttribute("href", "https://reset.axiomid.app");
     expect(screen.getByTestId("axiom-reset-icon-svg")).toBeInTheDocument();
     fireEvent.click(axiomResetLink);
     expect(screen.getByTestId("desktop-window-axiom_reset")).toBeInTheDocument();
+    expect(screen.getByTestId("eve-live-iframe")).toBeInTheDocument();
     expect(screen.getByTestId("axiom-reset-panel")).toBeInTheDocument();
     expect(screen.getByTestId("axiom-reset-launch-btn")).toHaveAttribute(
       "href",
-      "https://axiom-reset.vercel.app",
+      "https://reset.axiomid.app",
     );
   });
 });

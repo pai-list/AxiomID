@@ -288,7 +288,7 @@ describe("BrandStrip — self-contained SVG partner icons", () => {
   });
 });
 describe("DesktopIcons — MCP app launcher grid", () => {
-  it("renders all 16 desktop icons as live MCP apps with ecosystem badges", () => {
+  it("renders all 16 desktop icons as live MCP apps and supports Desktop Filter Strip", () => {
     render(
       <DesktopIcons
         labels={{
@@ -307,15 +307,21 @@ describe("DesktopIcons — MCP app launcher grid", () => {
     );
     expect(screen.getByRole("link", { name: "AI Assistant" })).toHaveAttribute(
       "href",
-      "https://eve-pai-agent.vercel.app",
+      "https://eve.axiomid.app",
     );
     expect(screen.getByRole("link", { name: "Axiom Reset" })).toHaveAttribute(
       "href",
-      "https://axiom-reset.vercel.app",
+      "https://reset.axiomid.app",
     );
     expect(screen.getAllByRole("listitem")).toHaveLength(16);
     expect(screen.getAllByText("MCP")).toHaveLength(16);
     expect(screen.queryByText("soon")).not.toBeInTheDocument();
+
+    // Desktop Filter Strip filters and resets cleanly
+    fireEvent.click(screen.getByTestId("desktop-filter-ai-apps"));
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    fireEvent.click(screen.getByTestId("desktop-filter-all"));
+    expect(screen.getAllByRole("listitem")).toHaveLength(16);
   });
 
   it("falls back to the id when a label is missing", () => {
