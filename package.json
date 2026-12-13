@@ -73,13 +73,13 @@
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "jest-location-mock": "^4.0.1",
-    "knip": "^6.50.0",
+    "knip": "^6.51.1",
     "lint-staged": "^16.4.0",
     "prisma": "^6.19.3",
     "tailwindcss": "^4",
     "ts-node": "^10.9.2",
     "typescript": "^5",
-    "undici": "^8.14.0"
+    "undici": "^8.14.1"
   },
   "engines": {
     "node": ">=20.0.0"
