@@ -10,6 +10,8 @@ import { getLevelProgress, getNextLevelXP, TIERS, Tier } from "@/lib/tiers";
 import { createUserDid } from "@/lib/did";
 import { Shield, User, Zap, CheckCircle, AtSign, MessageCircle, Key, Download, AlertTriangle, ArrowLeft, Sparkles } from "lucide-react";
 import { ConnectUserAIModal } from "@/components/os/ConnectUserAIModal";
+import { PiConnectFallbackModal } from "@/components/PiConnectFallbackModal";
+import { checkPiBrowser } from "@/lib/pi-sdk";
 
 interface LedgerEntry {
   id: string;
@@ -37,9 +39,10 @@ const SIDEBAR_TABS: { id: SidebarTab; icon: typeof User; labelKey: string; fallb
 ];
 
 export default function SettingsPage() {
-  const { user, connectWallet, claimAction, refreshUser } = useWallet();
+  const { user, connectWallet, connectDemo, claimAction, refreshUser } = useWallet();
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<SidebarTab>("profile");
+  const [showPiFallback, setShowPiFallback] = useState(false);
 
   // Modal states
   const [activePlatform, setActivePlatform] = useState<"connect_wallet" | "security_circle" | "complete_kyc" | null>(null);
@@ -235,18 +238,46 @@ export default function SettingsPage() {
       : "??";
 
   if (!user) {
+    const handleSettingsConnect = () => {
+      if (typeof window !== "undefined" && !checkPiBrowser()) {
+        setShowPiFallback(true);
+        return;
+      }
+      void connectWallet();
+    };
     return (
-      <div className="bento-card max-w-md w-full mx-auto p-8 text-center backdrop-blur-md" style={{ border: '1px solid var(--card-border)' }}>
-        <div className="text-4xl mb-4"><Shield className="w-8 h-8 text-emerald-400" /></div>
-        <h2 className="text-2xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>{t('settings_sovereign_title')}</h2>
-        <p className="mb-6 text-sm" style={{ color: 'var(--text-secondary)' }}>{t('settings_wallet_prompt')}</p>
-        <button onClick={connectWallet} className="btn-primary w-full py-3">
-          {t('connect_wallet')}
-        </button>
-        <div className="mt-6 text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
-          <Link href="/" className="hover:text-neon-green transition-colors">{t('settings_back_landing')}</Link>
+      <>
+        <div className="bento-card max-w-md w-full mx-auto p-8 text-center backdrop-blur-md" style={{ border: '1px solid var(--card-border)' }}>
+          <div className="text-4xl mb-4 flex justify-center"><Shield className="w-8 h-8 text-emerald-400" /></div>
+          <h2 className="text-2xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>{t('settings_sovereign_title')}</h2>
+          <p className="mb-6 text-sm" style={{ color: 'var(--text-secondary)' }}>{t('settings_wallet_prompt')}</p>
+          <div className="flex flex-col gap-3">
+            <button onClick={handleSettingsConnect} className="btn-primary w-full py-3 text-white">
+              {t('connect_wallet')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void connectDemo();
+              }}
+              className="w-full py-3 rounded-xl border border-cyan-400/40 bg-cyan-500/15 text-xs font-mono font-semibold text-cyan-200 hover:bg-cyan-500/25 transition-colors flex items-center justify-center gap-2"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>EXPLORE DEMO MODE ⚡</span>
+            </button>
+          </div>
+          <div className="mt-6 text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
+            <Link href="/" className="hover:text-neon-green transition-colors">{t('settings_back_landing')}</Link>
+          </div>
         </div>
-      </div>
+        <PiConnectFallbackModal
+          isOpen={showPiFallback}
+          onClose={() => setShowPiFallback(false)}
+          onExploreDemo={() => {
+            void connectDemo();
+          }}
+        />
+      </>
     );
   }
 

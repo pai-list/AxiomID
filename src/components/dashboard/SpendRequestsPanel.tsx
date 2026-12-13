@@ -63,10 +63,16 @@ export function SpendRequestsPanel({ onApprove }: SpendRequestsPanelProps) {
   }, []);
 
   useEffect(() => {
+    const initialTimer = setTimeout(() => {
+      void fetchRequests();
+    }, 0);
     const interval = setInterval(() => {
-      fetchRequests();
+      void fetchRequests();
     }, 10_000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
   }, [fetchRequests]);
 
   const handleApprove = async (request: SpendRequest) => {

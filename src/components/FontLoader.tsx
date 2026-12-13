@@ -13,6 +13,7 @@ const FONT_CONFIGS = {
   },
   ar: {
     families: [
+      { name: "Noto Sans Arabic", weights: [400, 500, 700], display: "swap" },
       { name: "Noto Naskh Arabic", weights: [400, 500, 700], display: "swap" },
       { name: "Cairo", weights: [400, 500, 700], display: "swap" },
       { name: "JetBrains Mono", weights: [400, 500, 700], display: "swap" }
@@ -39,6 +40,7 @@ const FONT_CONFIGS = {
 const FONT_URLS = {
   "Inter": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap",
   "JetBrains Mono": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap",
+  "Noto Sans Arabic": "https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;700&display=swap",
   "Noto Naskh Arabic": "https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;700&display=swap",
   "Cairo": "https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;700&display=swap",
   "Noto Sans SC": "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap",
