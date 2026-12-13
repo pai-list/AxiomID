@@ -1,7 +1,14 @@
 import type { Language } from "@/app/context/language-context";
 import type { DesktopAppId } from "./mcp-apps-catalog";
 
-export type SubdomainCategory = "workspace" | "ai-loop" | "identity" | "protocol";
+export type SubdomainCategory =
+  | "workspace"
+  | "ai-loop"
+  | "identity"
+  | "protocol"
+  | "vercel-apps";
+
+export type SubdomainProvider = "cloudflare" | "vercel" | "pi-network";
 
 export interface SubdomainLocaleText {
   name: string;
@@ -13,6 +20,8 @@ export interface SubdomainEntry {
   host: string;
   href: string;
   category: SubdomainCategory;
+  provider?: SubdomainProvider;
+  embeddable: boolean;
   gradient: readonly [string, string];
   shortTag: string;
   windowApp?: DesktopAppId;
@@ -26,6 +35,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "gspace.axiomid.app",
     href: "https://gspace.axiomid.app",
     category: "workspace",
+    provider: "vercel",
+    embeddable: true,
     gradient: ["#22d3ee", "#6366f1"],
     shortTag: "GWT",
     windowApp: "gspace",
@@ -41,6 +52,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "harness.axiomid.app",
     href: "https://harness.axiomid.app",
     category: "workspace",
+    provider: "cloudflare",
+    embeddable: true,
     gradient: ["#06b6d4", "#8b5cf6"],
     shortTag: "FORGE",
     windowApp: "terminal",
@@ -57,6 +70,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "memory.axiomid.app",
     href: "https://memory.axiomid.app",
     category: "workspace",
+    provider: "cloudflare",
+    embeddable: true,
     gradient: ["#a855f7", "#ec4899"],
     shortTag: "7-LAYER",
     windowApp: "notes",
@@ -69,10 +84,28 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     },
   },
   {
+    id: "docs",
+    host: "docs.axiomid.app",
+    href: "https://docs.axiomid.app",
+    category: "workspace",
+    provider: "cloudflare",
+    embeddable: false,
+    gradient: ["#0ea5e9", "#6366f1"],
+    shortTag: "DOCS",
+    locales: {
+      en: { name: "PAI Docs", tagline: "Official protocol specifications, SOUL charter & SDK references" },
+      ar: { name: "وثائق باي", tagline: "المواصفات الرسمية للبروتوكول وميثاق SOUL ومراجع الـ SDK" },
+      zh: { name: "PAI 文档中心", tagline: "官方协议规范、SOUL 宪章与 SDK 参考文档" },
+      hi: { name: "PAI डॉक्स", tagline: "आधिकारिक प्रोटोकॉल विनिर्देश, SOUL चार्टर और SDK संदर्भ" },
+    },
+  },
+  {
     id: "learn",
     host: "learn.axiomid.app",
     href: "https://learn.axiomid.app",
     category: "ai-loop",
+    provider: "cloudflare",
+    embeddable: true,
     gradient: ["#38bdf8", "#10b981"],
     shortTag: "LEARN",
     windowApp: "learn",
@@ -89,6 +122,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "earn.axiomid.app",
     href: "https://earn.axiomid.app",
     category: "ai-loop",
+    provider: "pi-network",
+    embeddable: true,
     gradient: ["#fbbf24", "#f97316"],
     shortTag: "PI BOUNTY",
     windowApp: "earn",
@@ -105,6 +140,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "skills.axiomid.app",
     href: "https://skills.axiomid.app",
     category: "ai-loop",
+    provider: "cloudflare",
+    embeddable: true,
     gradient: ["#10b981", "#22d3ee"],
     shortTag: "SKILLS",
     windowApp: "skills",
@@ -120,6 +157,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "mcp.axiomid.app",
     href: "https://mcp.axiomid.app",
     category: "protocol",
+    provider: "cloudflare",
+    embeddable: true,
     gradient: ["#8b5cf6", "#06b6d4"],
     shortTag: "MCP",
     windowApp: "mcp",
@@ -135,6 +174,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "openid.axiomid.app",
     href: "https://openid.axiomid.app",
     category: "identity",
+    provider: "pi-network",
+    embeddable: true,
     gradient: ["#34d399", "#059669"],
     shortTag: "DID / VC",
     locales: {
@@ -149,6 +190,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "aip.axiomid.app",
     href: "https://aip.axiomid.app",
     category: "identity",
+    provider: "pi-network",
+    embeddable: true,
     gradient: ["#f43f5e", "#f59e0b"],
     shortTag: "ZERO-KEY",
     protocolStub: true,
@@ -164,6 +207,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "auth.axiomid.app",
     href: "https://auth.axiomid.app",
     category: "identity",
+    provider: "pi-network",
+    embeddable: true,
     gradient: ["#60a5fa", "#3b82f6"],
     shortTag: "OAUTH2",
     protocolStub: true,
@@ -179,6 +224,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "piverify.axiomid.app",
     href: "https://piverify.axiomid.app",
     category: "identity",
+    provider: "pi-network",
+    embeddable: true,
     gradient: ["#f59e0b", "#ec4899"],
     shortTag: "KYC",
     locales: {
@@ -193,8 +240,11 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "ppp.axiomid.app",
     href: "https://ppp.axiomid.app",
     category: "protocol",
+    provider: "cloudflare",
+    embeddable: true,
     gradient: ["#06b6d4", "#14b8a6"],
     shortTag: "WIRE",
+    windowApp: "automation",
     protocolStub: true,
     locales: {
       en: { name: "PPP Connector", tagline: "USB-like universal wire format for plug-and-play agents" },
@@ -208,6 +258,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "node.axiomid.app",
     href: "https://node.axiomid.app",
     category: "protocol",
+    provider: "cloudflare",
+    embeddable: true,
     gradient: ["#818cf8", "#22d3ee"],
     shortTag: "MESH",
     protocolStub: true,
@@ -219,12 +271,31 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     },
   },
   {
+    id: "signaling",
+    host: "signaling.axiomid.app",
+    href: "https://signaling.axiomid.app",
+    category: "protocol",
+    provider: "cloudflare",
+    embeddable: true,
+    gradient: ["#38bdf8", "#f43f5e"],
+    shortTag: "WEBRTC",
+    locales: {
+      en: { name: "ADP Signaling Relay", tagline: "Low-latency peer discovery & WebRTC agent handshake relay" },
+      ar: { name: "مرحل الإشارة ADP", tagline: "مرحل اكتشاف الأقران والمصافحة الفورية عبر WebRTC" },
+      zh: { name: "ADP 信令中继", tagline: "低延迟对等节点发现与 WebRTC 智能体握手中继" },
+      hi: { name: "ADP सिग्नलिंग रिले", tagline: "लो-लेटेंसी पीयर डिस्कवरी और WebRTC एजेंट हैंडशेक रिले" },
+    },
+  },
+  {
     id: "agdp",
     host: "agdp.axiomid.app",
     href: "https://agdp.axiomid.app",
     category: "ai-loop",
+    provider: "pi-network",
+    embeddable: true,
     gradient: ["#10b981", "#fbbf24"],
     shortTag: "COMMERCE",
+    windowApp: "autopilot",
     protocolStub: true,
     locales: {
       en: { name: "AGDP Engine", tagline: "Agentic Gross Domestic Product & autonomous commerce ledger" },
@@ -238,6 +309,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "mail.axiomid.app",
     href: "https://mail.axiomid.app",
     category: "protocol",
+    provider: "cloudflare",
+    embeddable: true,
     gradient: ["#ec4899", "#8b5cf6"],
     shortTag: "EMAIL",
     protocolStub: true,
@@ -253,6 +326,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     host: "index.axiomid.app",
     href: "https://index.axiomid.app",
     category: "workspace",
+    provider: "cloudflare",
+    embeddable: true,
     gradient: ["#38bdf8", "#a855f7"],
     shortTag: "INDEX",
     protocolStub: true,
@@ -263,6 +338,120 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
       hi: { name: "यूनिवर्स इंडेक्स", tagline: "सभी सबडोमेन और प्रोटोकॉल की केंद्रीय निर्देशिका" },
     },
   },
+  {
+    id: "eve",
+    host: "eve.axiomid.app",
+    href: "https://eve.axiomid.app",
+    category: "vercel-apps",
+    provider: "vercel",
+    embeddable: true,
+    gradient: ["#f59e0b", "#a855f7"],
+    shortTag: "EVE AI",
+    windowApp: "assistant",
+    locales: {
+      en: { name: "Eve PAI Agent", tagline: "AuraOS sovereign conversational assistant & Gemini MCP bridge" },
+      ar: { name: "المساعد إيف — Eve", tagline: "المساعد الذكي السيادي في AuraOS وجسر Gemini MCP" },
+      zh: { name: "Eve PAI 智能体", tagline: "AuraOS 主权对话助手与 Gemini MCP 工具桥接" },
+      hi: { name: "Eve PAI एजेंट", tagline: "AuraOS सॉवरेन AI असिस्टेंट और Gemini MCP ब्रिज" },
+    },
+  },
+  {
+    id: "reset",
+    host: "reset.axiomid.app",
+    href: "https://reset.axiomid.app",
+    category: "vercel-apps",
+    provider: "vercel",
+    embeddable: false,
+    gradient: ["#0A84FF", "#00C4B4"],
+    shortTag: "0% FEE",
+    windowApp: "axiom_reset",
+    locales: {
+      en: { name: "Axiom Reset OS", tagline: "0% Commission · 100% Control bilingual Business Operating System" },
+      ar: { name: "أكسيوم ريسيت", tagline: "نظام تشغيل الأعمال الذكي بعمولة 0% وتحكم سيادي 100%" },
+      zh: { name: "Axiom Reset 商业 OS", tagline: "0% 佣金 · 100% 自主控制的双语企业智能体操作系统" },
+      hi: { name: "Axiom Reset OS", tagline: "0% कमीशन · 100% नियंत्रण वाला बिज़नेस ऑपरेटिंग सिस्टम" },
+    },
+  },
+  {
+    id: "site",
+    host: "site.axiomid.app",
+    href: "https://site.axiomid.app",
+    category: "vercel-apps",
+    provider: "vercel",
+    embeddable: true,
+    gradient: ["#22d3ee", "#10b981"],
+    shortTag: "PORTAL",
+    locales: {
+      en: { name: "PAI Website Portal", tagline: "Public PAI Universe showcase, ecosystem mission & live gateways" },
+      ar: { name: "بوابة موقع باي", tagline: "الواجهة التعريفية العامة لمنظومة PAI والخدمات السحابية" },
+      zh: { name: "PAI 官网门户", tagline: "PAI Universe 公共展示站、生态愿景与在线入口" },
+      hi: { name: "PAI वेबसाइट पोर्टल", tagline: "PAI यूनिवर्स का सार्वजनिक शोकेस और इकोसिस्टम पोर्टल" },
+    },
+  },
+  {
+    id: "agency",
+    host: "agency.axiomid.app",
+    href: "https://agency.axiomid.app",
+    category: "vercel-apps",
+    provider: "vercel",
+    embeddable: true,
+    gradient: ["#6366f1", "#ec4899"],
+    shortTag: "SAAAAS",
+    locales: {
+      en: { name: "Axiom Web SaaS Studio", tagline: "SAAAAS autonomous AI engineering studio & client console" },
+      ar: { name: "استوديو Axiom Web", tagline: "منصة الخدمات الذكية المدارة والوكلاء المستقلين للمؤسسات" },
+      zh: { name: "Axiom Web 工作室", tagline: "SAAAAS 自主 AI 智能体工程服务与企业控制台" },
+      hi: { name: "Axiom Web स्टूडियो", tagline: "SAAAAS स्वायत्त AI इंजीनियरिंग स्टूडियो और कंसोल" },
+    },
+  },
+  {
+    id: "trade",
+    host: "trade.axiomid.app",
+    href: "https://trade.axiomid.app",
+    category: "vercel-apps",
+    provider: "vercel",
+    embeddable: true,
+    gradient: ["#10b981", "#8b5cf6"],
+    shortTag: "ALPHA Q",
+    locales: {
+      en: { name: "AlphaQuanTopology", tagline: "Quantum market topology analytics & live trading telemetry" },
+      ar: { name: "لوحة التداول الكمي", tagline: "تحليلات طوبولوجيا الأسواق الكمية وقياس السيولة الحي" },
+      zh: { name: "量化拓扑交易台", tagline: "AlphaQuanTopology 量子市场拓扑分析与交易遥测" },
+      hi: { name: "AlphaQuanTopology", tagline: "क्वांटम मार्केट टोपोलॉजी और लाइव ट्रेडिंग टेलीमेट्री" },
+    },
+  },
+  {
+    id: "travel",
+    host: "travel.axiomid.app",
+    href: "https://travel.axiomid.app",
+    category: "vercel-apps",
+    provider: "vercel",
+    embeddable: true,
+    gradient: ["#0ea5e9", "#fbbf24"],
+    shortTag: "TRAVEL",
+    locales: {
+      en: { name: "Amrikyy Travel Agent", tagline: "Autonomous AI trip architect, flights & itinerary concierge" },
+      ar: { name: "وكيل السفر الذكي", tagline: "مهندس الرحلات السيادي وتخطيط مسارات السفر بالذكاء الاصطناعي" },
+      zh: { name: "Amrikyy 旅行管家", tagline: "自主 AI 行程规划师、航班预订与智能旅行礼宾" },
+      hi: { name: "Amrikyy ट्रैवल एजेंट", tagline: "स्वायत्त AI यात्रा योजनाकार और इटिनरेरी कंसियर्ज" },
+    },
+  },
+  {
+    id: "card",
+    host: "card.axiomid.app",
+    href: "https://card.axiomid.app",
+    category: "vercel-apps",
+    provider: "vercel",
+    embeddable: true,
+    gradient: ["#f43f5e", "#38bdf8"],
+    shortTag: "ID CARD",
+    locales: {
+      en: { name: "Amrikyy Digital ID", tagline: "Interactive sovereign creator card, portfolio & AI agent hub" },
+      ar: { name: "البطاقة الرقمية السيادية", tagline: "البطاقة التفاعلية للمؤسس ومركز الهوية والمشاريع الذكية" },
+      zh: { name: "Amrikyy 数字名片", tagline: "交互式主权创作者数字身份卡与智能体矩阵入口" },
+      hi: { name: "Amrikyy डिजिटल ID", tagline: "इंटरैक्टिव सॉवरेन डिजिटल पहचान कार्ड और प्रोजेक्ट हब" },
+    },
+  },
 ];
 
 export const SUBDOMAIN_CATEGORY_LABELS: Record<
@@ -270,32 +459,36 @@ export const SUBDOMAIN_CATEGORY_LABELS: Record<
   Record<"all" | SubdomainCategory, string>
 > = {
   en: {
-    all: "All (16)",
+    all: "All (25)",
     workspace: "Workspace",
     "ai-loop": "Learn → Earn → Skills",
     identity: "Identity & Auth",
     protocol: "Protocol Mesh",
+    "vercel-apps": "Vercel Apps",
   },
   ar: {
-    all: "الكل (16)",
+    all: "الكل (25)",
     workspace: "مساحة العمل",
     "ai-loop": "تعلّم ← اكسب ← مهارات",
     identity: "الهوية والأمان",
     protocol: "شبكة البروتوكولات",
+    "vercel-apps": "تطبيقات Vercel",
   },
   zh: {
-    all: "全部 (16)",
+    all: "全部 (25)",
     workspace: "工作空间",
     "ai-loop": "学习 → 赚取 → 技能",
     identity: "身份与鉴权",
     protocol: "协议矩阵",
+    "vercel-apps": "Vercel 应用",
   },
   hi: {
-    all: "सभी (16)",
+    all: "सभी (25)",
     workspace: "वर्कस्पेस",
     "ai-loop": "लर्न → अर्न → स्किल्स",
     identity: "पहचान और सुरक्षा",
     protocol: "प्रोटोकॉल मेश",
+    "vercel-apps": "Vercel ऐप्स",
   },
 };
 

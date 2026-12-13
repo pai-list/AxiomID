@@ -288,16 +288,40 @@ describe("BrandStrip — self-contained SVG partner icons", () => {
   });
 });
 describe("DesktopIcons — MCP app launcher grid", () => {
-  it("renders all 15 desktop icons as live MCP apps with ecosystem badges", () => {
-    render(<DesktopIcons labels={{ agents: "Agents", code: "Code", soon: "soon" }} />);
+  it("renders all 16 desktop icons as live MCP apps and supports Desktop Filter Strip", () => {
+    render(
+      <DesktopIcons
+        labels={{
+          agents: "Agents",
+          code: "Code",
+          assistant: "AI Assistant",
+          axiom_reset: "Axiom Reset",
+          soon: "soon",
+        }}
+      />,
+    );
     expect(screen.getByRole("link", { name: "Agents" })).toHaveAttribute("href", "/dashboard");
     expect(screen.getByRole("link", { name: "Code" })).toHaveAttribute(
       "href",
       "https://harness.axiomid.app",
     );
-    expect(screen.getAllByRole("listitem")).toHaveLength(15);
-    expect(screen.getAllByText("MCP")).toHaveLength(15);
+    expect(screen.getByRole("link", { name: "AI Assistant" })).toHaveAttribute(
+      "href",
+      "https://eve.axiomid.app",
+    );
+    expect(screen.getByRole("link", { name: "Axiom Reset" })).toHaveAttribute(
+      "href",
+      "https://reset.axiomid.app",
+    );
+    expect(screen.getAllByRole("listitem")).toHaveLength(16);
+    expect(screen.getAllByText("MCP")).toHaveLength(16);
     expect(screen.queryByText("soon")).not.toBeInTheDocument();
+
+    // Desktop Filter Strip filters and resets cleanly
+    fireEvent.click(screen.getByTestId("desktop-filter-ai-apps"));
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    fireEvent.click(screen.getByTestId("desktop-filter-all"));
+    expect(screen.getAllByRole("listitem")).toHaveLength(16);
   });
 
   it("falls back to the id when a label is missing", () => {
