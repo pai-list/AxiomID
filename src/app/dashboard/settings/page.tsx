@@ -8,7 +8,8 @@ import { useWallet } from "../../context/wallet-context";
 import { useLanguage } from "../../context/language-context";
 import { getLevelProgress, getNextLevelXP, TIERS, Tier } from "@/lib/tiers";
 import { createUserDid } from "@/lib/did";
-import { Shield, User, Zap, CheckCircle, AtSign, MessageCircle, Key, Download, AlertTriangle, ArrowLeft } from "lucide-react";
+import { Shield, User, Zap, CheckCircle, AtSign, MessageCircle, Key, Download, AlertTriangle, ArrowLeft, Sparkles } from "lucide-react";
+import { ConnectUserAIModal } from "@/components/os/ConnectUserAIModal";
 
 interface LedgerEntry {
   id: string;
@@ -25,12 +26,13 @@ interface StatusDetails {
   };
 }
 
-type SidebarTab = "profile" | "accounts" | "ledger" | "settings";
+type SidebarTab = "profile" | "accounts" | "ledger" | "ai" | "settings";
 
-const SIDEBAR_TABS: { id: SidebarTab; icon: typeof User; labelKey: string }[] = [
+const SIDEBAR_TABS: { id: SidebarTab; icon: typeof User; labelKey: string; fallbackLabel?: string }[] = [
   { id: "profile", icon: User, labelKey: "settings_sidebar_profile" },
   { id: "accounts", icon: AtSign, labelKey: "settings_sidebar_accounts" },
   { id: "ledger", icon: Zap, labelKey: "settings_sidebar_ledger" },
+  { id: "ai", icon: Sparkles, labelKey: "settings_sidebar_ai", fallbackLabel: "Free AI (BYOK)" },
   { id: "settings", icon: Shield, labelKey: "settings_sidebar_settings" },
 ];
 
@@ -284,7 +286,7 @@ export default function SettingsPage() {
                     }`}
                   >
                     <TabIcon className={`w-4 h-4 ${isActive ? "text-neon-green" : ""}`} />
-                    {t(tab.labelKey)}
+                    {t(tab.labelKey) !== tab.labelKey ? t(tab.labelKey) : (tab.fallbackLabel ?? t(tab.labelKey))}
                   </button>
                 );
               })}
@@ -510,6 +512,13 @@ export default function SettingsPage() {
                     </table>
                   </div>
                 )}
+              </section>
+            )}
+
+            {/* Free AI (BYOK) Tab */}
+            {activeTab === "ai" && (
+              <section className="space-y-4">
+                <ConnectUserAIModal inline />
               </section>
             )}
 

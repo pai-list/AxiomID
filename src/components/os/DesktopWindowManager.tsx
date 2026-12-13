@@ -41,11 +41,19 @@ import {
 import { APP_GRADIENTS, SubdomainIcon } from "./SubdomainIcons";
 import { AURA_APPS, buildAuraEmbedUrl, isCoreAuraAppId } from "./aura-apps";
 import { AuraAppWindow } from "./AuraAppWindow";
+import { ConnectUserAIModal } from "./ConnectUserAIModal";
 import {
   AuraWindowProvider,
   useOptionalAuraWindows,
   type AuraWindowState,
 } from "./AuraWindowProvider";
+import {
+  AURA_USER_AI_CHANGE_EVENT,
+  USER_AI_PROVIDERS,
+  getUserAIConfig,
+  sendUserAIChat,
+  type UserAIConfig,
+} from "@/lib/ai/user-ai-store";
 
 export type { DesktopAppId };
 
@@ -834,6 +842,29 @@ function DesktopWindowManagerInner({
     envelope: string;
   } | null>(null);
   const [assistantPrompt, setAssistantPrompt] = useState("");
+  const [userAiConfig, setUserAiConfig] = useState<UserAIConfig | null>(() => getUserAIConfig());
+  const [connectAiOpen, setConnectAiOpen] = useState(false);
+  const [eveSending, setEveSending] = useState(false);
+  const [eveRateLimited, setEveRateLimited] = useState<string | null>(null);
+  const [eveMessages, setEveMessages] = useState<
+    Array<{ id: string; role: "user" | "assistant"; content: string; meta?: string }>
+  >([]);
+
+  useEffect(() => {
+    const sync = () => setUserAiConfig(getUserAIConfig());
+    window.addEventListener(AURA_USER_AI_CHANGE_EVENT, sync);
+    return () => window.removeEventListener(AURA_USER_AI_CHANGE_EVENT, sync);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || standalone || !auraCtx) return;
+    const params = new URLSearchParams(window.location.search);
+    const openParam = params.get("open_app");
+    if (openParam && isDesktopAppId(openParam)) {
+      auraCtx.openWindow(openParam);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
 
@@ -2513,12 +2544,77 @@ function DesktopWindowManagerInner({
           </div>
         )}
 
-        {/* Eve AI Assistant Session-Preserving Container */}
+        {/* Eve AI Assistant Session-Preserving Container (User-Pays BYOK $0 server cost) */}
         {activeApp === "assistant" && (
           <div
             className={eveVisible ? "space-y-3" : "hidden"}
             aria-hidden={!eveVisible}
           >
+            {/* User-Pays Free AI Connection Banner */}
+            <div
+              data-testid="eve-user-ai-banner"
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 font-mono text-[11px] ${
+                userAiConfig
+                  ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
+                  : "border-cyan-400/35 bg-cyan-500/10 text-cyan-100"
+              }`}
+            >
+              {userAiConfig ? (
+                <span>
+                  $0 BYOK Active: <strong>{USER_AI_PROVIDERS[userAiConfig.provider].name}</strong> ·{" "}
+                  {userAiConfig.model}
+                </span>
+              ) : (
+                <span>
+                  Connect your free AI (OpenRouter 1-Click, Gemini, or Groq) so Eve runs at $0 server cost.
+                </span>
+              )}
+              <button
+                type="button"
+                data-testid="eve-connect-ai-btn"
+                onClick={() => setConnectAiOpen(true)}
+                className="rounded-lg border border-cyan-400/40 bg-cyan-500/20 px-2.5 py-1 text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/30"
+              >
+                {userAiConfig ? "Switch / Manage AI" : "Connect Free AI"}
+              </button>
+            </div>
+
+            {eveRateLimited && (
+              <div
+                data-testid="eve-rate-limit-banner"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 font-mono text-[11px] text-amber-200"
+              >
+                <span>{eveRateLimited} — switch to another free provider or model in 1 click.</span>
+                <button
+                  type="button"
+                  data-testid="eve-switch-provider-btn"
+                  onClick={() => setConnectAiOpen(true)}
+                  className="rounded-lg border border-amber-300/45 bg-amber-500/25 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-amber-500/35"
+                >
+                  Switch Free Provider
+                </button>
+              </div>
+            )}
+
+            {eveMessages.length > 0 && (
+              <div
+                data-testid="eve-byok-chat-log"
+                className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-white/10 bg-black/65 p-3 font-mono text-[11px]"
+              >
+                {eveMessages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={msg.role === "user" ? "text-cyan-200" : "text-emerald-200"}
+                  >
+                    <span className="font-bold uppercase text-[9px] opacity-75">
+                      {msg.role === "user" ? "You" : `Eve (${msg.meta ?? "BYOK"})`}:{" "}
+                    </span>
+                    <span className="whitespace-pre-wrap">{msg.content}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="overflow-hidden rounded-xl border border-amber-400/30 bg-black/75 shadow-[0_12px_40px_rgba(0,0,0,0.6)]">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-3 py-2 font-mono text-[10px]">
                 <div className="flex items-center gap-2">
@@ -2562,13 +2658,58 @@ function DesktopWindowManagerInner({
               data-testid="mcp-assistant-form"
               onSubmit={(e) => {
                 e.preventDefault();
-                const q = assistantPrompt.trim() || "Synthesize AuraOS MCP ecosystem status";
+                const q = assistantPrompt.trim();
+                if (!q) {
+                  void invokeMcpTool("assistant", "context_get", "/mcp.json", {
+                    prompt: "Synthesize AuraOS MCP ecosystem status",
+                    agent: "eve-pai-agent",
+                    domain: "eve.axiomid.app",
+                  });
+                  return;
+                }
+                const activeCfg = getUserAIConfig();
+                if (!activeCfg) {
+                  setConnectAiOpen(true);
+                  return;
+                }
                 setAssistantPrompt("");
-                void invokeMcpTool("assistant", "context_get", "/mcp.json", {
-                  prompt: q,
-                  agent: "eve-pai-agent",
-                  domain: "eve.axiomid.app",
-                });
+                setEveRateLimited(null);
+                setEveSending(true);
+                const nextHistory = [
+                  ...eveMessages.map((m) => ({ role: m.role, content: m.content })),
+                  { role: "user" as const, content: q },
+                ];
+                setEveMessages((prev) => [
+                  ...prev,
+                  { id: `u-${Date.now()}`, role: "user", content: q },
+                ]);
+                void sendUserAIChat(activeCfg, nextHistory)
+                  .then((res) => {
+                    if (res.ok) {
+                      setEveMessages((prev) => [
+                        ...prev,
+                        {
+                          id: `a-${Date.now()}`,
+                          role: "assistant",
+                          content: res.text,
+                          meta: `${res.model} · ${res.latencyMs}ms`,
+                        },
+                      ]);
+                    } else if (res.rateLimited) {
+                      setEveRateLimited(res.message);
+                    } else {
+                      setEveMessages((prev) => [
+                        ...prev,
+                        {
+                          id: `e-${Date.now()}`,
+                          role: "assistant",
+                          content: `⚠️ ${res.message}`,
+                          meta: "error",
+                        },
+                      ]);
+                    }
+                  })
+                  .finally(() => setEveSending(false));
               }}
               className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/50 p-2.5"
             >
@@ -2582,11 +2723,11 @@ function DesktopWindowManagerInner({
               />
               <button
                 type="submit"
-                disabled={mcpCalling}
+                disabled={mcpCalling || eveSending}
                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/20 px-3 py-1.5 font-mono text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"
               >
                 <Play className="h-3.5 w-3.5" />
-                {copy.eve.mcpSubmit}
+                {eveSending ? "Sending..." : copy.eve.mcpSubmit}
               </button>
             </form>
           </div>
@@ -2671,6 +2812,15 @@ function DesktopWindowManagerInner({
       className="fixed inset-x-0 top-11 bottom-16 pointer-events-none z-30"
     >
       {windowsToRender.map((win) => renderWindow(win))}
+      <ConnectUserAIModal
+        open={connectAiOpen}
+        onClose={() => setConnectAiOpen(false)}
+        onConnected={(cfg) => {
+          setUserAiConfig(cfg);
+          setEveRateLimited(null);
+          if (cfg) setConnectAiOpen(false);
+        }}
+      />
     </div>
   );
 }
