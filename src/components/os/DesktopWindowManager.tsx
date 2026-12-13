@@ -1013,9 +1013,48 @@ function DesktopWindowManagerInner({
       }
 
       if (cmd === "evals") {
-        appendTerminal(
-          copy.terminal.suites.map((s) => ({ kind: "ok" as const, text: `✓ ${s.title}: ${s.desc}` })),
-        );
+        setTerminalRunning(true);
+        try {
+          const res = await fetch("/api/evals", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          });
+          const payload = (await res.json()) as {
+            data?: {
+              score?: number;
+              passed?: number;
+              total?: number;
+              results?: Array<{
+                id: string;
+                url: string;
+                status: number;
+                ok: boolean;
+                latencyMs: number;
+                summary: string;
+              }>;
+            };
+          };
+          const evalData = payload?.data;
+          if (!res.ok || !evalData?.results) {
+            appendTerminal([{ kind: "err", text: `Live evals failed (HTTP ${res.status})` }]);
+            return;
+          }
+          appendTerminal([
+            {
+              kind: evalData.passed === evalData.total ? "ok" : "out",
+              text: `LIVE HARNESS EVALS: ${evalData.score ?? 0}% (${evalData.passed ?? 0}/${evalData.total ?? 0} passed)`,
+            },
+            ...evalData.results.map((r) => ({
+              kind: (r.ok ? "ok" : "err") as "ok" | "err",
+              text: `${r.ok ? "✓" : "✗"} ${r.id} [${r.status}] ${r.latencyMs}ms — ${r.summary}`,
+            })),
+          ]);
+        } catch {
+          appendTerminal([{ kind: "err", text: "Live evals request failed" }]);
+        } finally {
+          setTerminalRunning(false);
+        }
         return;
       }
 
@@ -1092,7 +1131,7 @@ function DesktopWindowManagerInner({
         },
       ]);
     },
-    [appendTerminal, copy.terminal.suites, copy.terminal.welcome, openApp],
+    [appendTerminal, copy.terminal.welcome, openApp],
   );
 
   const filteredNotes = useMemo(() => {
@@ -1111,26 +1150,86 @@ function DesktopWindowManagerInner({
       .filter((entry) => entry.score > 0);
   }, [notes, noteQuery]);
 
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/notes", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: { data?: { notes?: Array<{ id: string; title: string; content: string; tag?: string; createdAt: string }> } } | null) => {
+        if (!alive || !payload?.data?.notes) return;
+        const dbNotes: AiNote[] = payload.data.notes.map((n) => ({
+          id: n.id,
+          layer: (n.tag as AiNote["layer"]) || "L1",
+          title: n.title,
+          content: n.content,
+          updatedAt: n.createdAt.slice(0, 10),
+        }));
+        if (dbNotes.length > 0) {
+          setNotes(dbNotes);
+          saveNotes(dbNotes);
+        }
+      })
+      .catch(() => {
+        // Offline optimistic cache already loaded
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const handleAddNote = useCallback(
-    (e: React.FormEvent) => {
+    async (e: React.FormEvent) => {
       e.preventDefault();
       const title = newTitle.trim();
       const content = newContent.trim();
       if (!title || !content) return;
-      const nextNote: AiNote = {
-        id: `note-${Date.now()}`,
+      const tempId = `note-${Date.now()}`;
+      const optimisticNote: AiNote = {
+        id: tempId,
         layer: newLayer,
         title,
         content,
         updatedAt: new Date().toISOString().slice(0, 10),
       };
       setNotes((prev) => {
-        const updated = [nextNote, ...prev];
+        const updated = [optimisticNote, ...prev];
         saveNotes(updated);
         return updated;
       });
       setNewTitle("");
       setNewContent("");
+
+      try {
+        const res = await fetch("/api/notes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, content, tag: newLayer }),
+        });
+        if (res.ok) {
+          const payload = (await res.json()) as {
+            data?: { note?: { id: string; title: string; content: string; tag?: string; createdAt: string } };
+          };
+          const saved = payload?.data?.note;
+          if (saved) {
+            setNotes((prev) => {
+              const updated = prev.map((item) =>
+                item.id === tempId
+                  ? {
+                      id: saved.id,
+                      layer: (saved.tag as AiNote["layer"]) || newLayer,
+                      title: saved.title,
+                      content: saved.content,
+                      updatedAt: saved.createdAt.slice(0, 10),
+                    }
+                  : item,
+              );
+              saveNotes(updated);
+              return updated;
+            });
+          }
+        }
+      } catch {
+        // Keep optimistic local note when offline
+      }
     },
     [newContent, newLayer, newTitle],
   );
@@ -1141,6 +1240,11 @@ function DesktopWindowManagerInner({
       saveNotes(updated);
       return updated;
     });
+    if (!id.startsWith("note-")) {
+      void fetch(`/api/notes?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {
+        // Ignore network error on optimistic delete
+      });
+    }
   }, []);
 
   const probeFleet = useCallback(async () => {
@@ -1196,7 +1300,34 @@ function DesktopWindowManagerInner({
       const started = Date.now();
       const spec = MCP_APPS_CATALOG[appId];
       try {
-        const res = await fetch(endpoint, { cache: "no-store" });
+        let res: Response;
+        let resolvedEndpoint = endpoint;
+        if (toolName === "agent_fleet_orchestrate") {
+          resolvedEndpoint = "/api/agent/orchestrate";
+          res = await fetch(resolvedEndpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              agentName: String(sampleArgs.agent || "Axiom Fleet"),
+              objective: String(sampleArgs.prompt || "Orchestrate multi-agent verification"),
+              mode: "supervised",
+            }),
+          });
+        } else if (endpoint.includes("mcp.axiomid.app")) {
+          resolvedEndpoint = "https://mcp.axiomid.app/mcp";
+          res = await fetch(resolvedEndpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: `mcp-${appId}-${Date.now()}`,
+              method: toolName === "context_get" ? "tools/list" : "tools/call",
+              params: toolName === "context_get" ? {} : { name: toolName, arguments: sampleArgs },
+            }),
+          });
+        } else {
+          res = await fetch(endpoint, { cache: "no-store" });
+        }
         const latencyMs = Math.max(1, Date.now() - started);
         const text = await res.text();
         let parsedBody: unknown = text.slice(0, 420);
@@ -1223,7 +1354,7 @@ function DesktopWindowManagerInner({
               httpStatus: res.status,
               ok: res.ok,
               latencyMs,
-              endpoint,
+              endpoint: resolvedEndpoint,
               data: parsedBody,
             },
           },
@@ -1233,7 +1364,7 @@ function DesktopWindowManagerInner({
         setMcpCallResult({
           appId,
           toolName,
-          endpoint,
+          endpoint: resolvedEndpoint,
           ok: res.ok,
           status: res.status,
           latencyMs,
@@ -2660,7 +2791,7 @@ function DesktopWindowManagerInner({
                 e.preventDefault();
                 const q = assistantPrompt.trim();
                 if (!q) {
-                  void invokeMcpTool("assistant", "context_get", "/mcp.json", {
+                  void invokeMcpTool("assistant", "context_get", "https://mcp.axiomid.app/mcp", {
                     prompt: "Synthesize AuraOS MCP ecosystem status",
                     agent: "eve-pai-agent",
                     domain: "eve.axiomid.app",
