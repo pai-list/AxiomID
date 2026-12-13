@@ -810,9 +810,10 @@ function DesktopWindowManagerInner({
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [selectedSubdomain, setSelectedSubdomain] = useState<SubdomainEntry | null>(null);
 
-  // Edge health & directory probe state
+  // Edge health & directory probe state (scoped per appId)
   const [probingHealth, setProbingHealth] = useState(false);
-  const [healthProbes, setHealthProbes] = useState<ProbeEntry[]>([]);
+  const [healthProbesByApp, setHealthProbesByApp] = useState<Partial<Record<DesktopAppId, ProbeEntry[]>>>({});
+  const [loadedIframes, setLoadedIframes] = useState<Record<string, boolean>>({});
 
   // Gspace GWT telemetry state
   const [syncingGspace, setSyncingGspace] = useState(false);
@@ -900,6 +901,7 @@ function DesktopWindowManagerInner({
 
   const bumpFrameKey = useCallback((key: string) => {
     setIframeReloadKeys((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));
+    setLoadedIframes((prev) => ({ ...prev, [key]: false }));
   }, []);
 
   const handleCopyUrl = useCallback(async (url: string) => {
@@ -915,7 +917,7 @@ function DesktopWindowManagerInner({
     }
   }, []);
 
-  const runHealthProbe = useCallback(async () => {
+  const runHealthProbe = useCallback(async (appId: DesktopAppId) => {
     setProbingHealth(true);
     try {
       const targets = ["/api/telemetry", "/agent.json", "/mcp.json", "/llms.txt"];
@@ -940,7 +942,7 @@ function DesktopWindowManagerInner({
           }
         }),
       );
-      setHealthProbes(results);
+      setHealthProbesByApp((prev) => ({ ...prev, [appId]: results }));
     } finally {
       setProbingHealth(false);
     }
@@ -1430,6 +1432,10 @@ function DesktopWindowManagerInner({
       </>
     );
 
+    const healthProbes = healthProbesByApp[activeApp] ?? [];
+    const iframeKey = `${activeApp}-${win.reloadKey}-${iframeReloadKeys[activeApp] ?? 0}`;
+    const iframeLoaded = Boolean(loadedIframes[iframeKey]);
+
     const windowBody = (
       <>
 
@@ -1504,10 +1510,10 @@ function DesktopWindowManagerInner({
                         [activeApp]: tabKey,
                       }))
                     }
-                    className={`rounded-md px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                    className={`rounded-md px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/50 ${
                       selected
-                        ? "bg-cyan-500/25 text-cyan-200 ring-1 ring-cyan-400/40"
-                        : "text-white/60 hover:bg-white/10 hover:text-white"
+                        ? "bg-cyan-500/25 text-cyan-200 ring-1 ring-inset ring-cyan-400/50"
+                        : "bg-transparent text-white/60 ring-0 hover:bg-white/10 hover:text-white"
                     }`}
                   >
                     {label}
@@ -1565,7 +1571,13 @@ function DesktopWindowManagerInner({
       </div>
 
       {/* App Body */}
-      <div className="flex-1 overflow-y-auto p-2.5 sm:p-4 space-y-3 sm:space-y-4">
+      <div
+        className={
+          hasIframe
+            ? "flex-1 min-h-0 flex flex-col overflow-hidden p-2 sm:p-3 gap-2"
+            : "flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-4 space-y-3 sm:space-y-4"
+        }
+      >
         {mcpCallResult && mcpCallResult.appId === activeApp && (
           <div
             data-testid="mcp-jsonrpc-output"
@@ -2032,7 +2044,7 @@ function DesktopWindowManagerInner({
                     type="button"
                     data-testid="subdomains-probe-all-btn"
                     disabled={probingHealth}
-                    onClick={() => void runHealthProbe()}
+                    onClick={() => void runHealthProbe(activeApp)}
                     className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-2 font-mono text-[10px] font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
                   >
                     <Activity className="h-3 w-3" />
@@ -2200,9 +2212,9 @@ function DesktopWindowManagerInner({
           activeTab === "live" &&
           externalAppUrl &&
           (activeEmbeddable && embedIframeUrl ? (
-            <div className="flex flex-1 flex-col gap-2">
+            <div className="flex flex-1 min-h-0 flex-col gap-2">
               {activeApp === "gspace" && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/25 bg-black/50 px-3 py-2 font-mono text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/25 bg-black/50 px-3 py-2 font-mono text-[11px] shrink-0">
                   <span className="text-cyan-200">
                     {copy.gspace.attentionLabel}: <strong>{gspaceTelemetry.attention}%</strong> ·{" "}
                     {gspaceTelemetry.consciousness}
@@ -2217,16 +2229,39 @@ function DesktopWindowManagerInner({
                   </button>
                 </div>
               )}
-              <div className="relative flex-1 overflow-hidden rounded-xl border border-cyan-400/30 bg-black/80 shadow-[0_14px_45px_rgba(0,0,0,0.65)]">
+              <div className="relative flex flex-1 min-h-0 flex-col overflow-hidden rounded-xl border border-cyan-400/30 bg-black/80 shadow-[0_14px_45px_rgba(0,0,0,0.65)]">
+                {!iframeLoaded && (
+                  <div
+                    data-testid={`iframe-loading-skeleton-${activeApp}`}
+                    aria-busy="true"
+                    aria-label="Loading portal..."
+                    className="absolute inset-0 z-10 flex flex-col gap-3 bg-[#050811] p-5"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]" />
+                      <span className="font-mono text-xs text-cyan-200/80">
+                        Connecting to {activeTargetUrl}...
+                      </span>
+                    </div>
+                    <div className="h-20 w-full animate-pulse rounded-xl bg-white/[0.05]" />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+                      <div className="animate-pulse rounded-xl bg-white/[0.04]" />
+                      <div className="animate-pulse rounded-xl bg-white/[0.04]" />
+                    </div>
+                  </div>
+                )}
                 <iframe
                   ref={(el) => auraCtx?.registerIframe(activeApp, el)}
-                  key={`${win.reloadKey}-${iframeReloadKeys[activeApp] ?? 0}`}
+                  key={iframeKey}
                   src={embedIframeUrl}
                   title={appSpec.locales[lang].windowTitle}
                   data-testid={`live-app-iframe-${activeApp}`}
                   loading="lazy"
+                  onLoad={() =>
+                    setLoadedIframes((prev) => ({ ...prev, [iframeKey]: true }))
+                  }
                   sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                  className="h-full min-h-[calc(100dvh-230px)] md:min-h-[400px] w-full border-0 bg-[#050811]"
+                  className="w-full h-full flex-1 border-0 bg-[#050811]"
                 />
               </div>
             </div>
@@ -2262,7 +2297,7 @@ function DesktopWindowManagerInner({
                 type="button"
                 data-testid="run-health-probe-btn"
                 disabled={probingHealth}
-                onClick={() => void runHealthProbe()}
+                onClick={() => void runHealthProbe(activeApp)}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/20 px-3 py-1.5 font-mono text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
               >
                 <Activity className="h-3.5 w-3.5" />

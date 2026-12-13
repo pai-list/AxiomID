@@ -187,6 +187,45 @@ describe("AuraAppWindow — macOS traffic lights, Split View, safe bounds & task
     expect(skillsWin.className).toContain("max-md:!h-full");
   });
 
+  it("renders full-height Live View iframe with loading skeleton, isolates Edge Health per app, and suppresses desktop tooltips when a window is open", async () => {
+    renderAuraDesktop();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Tooltip exists before any window opens
+    expect(screen.getByTestId("desktop-tooltip-skills")).toBeInTheDocument();
+
+    // Open PAI Skills -> tooltip suppressed, full-height iframe + skeleton rendered
+    fireEvent.click(screen.getByRole("link", { name: "PAI Skills" }));
+    expect(screen.queryByTestId("desktop-tooltip-skills")).not.toBeInTheDocument();
+
+    const iframe = screen.getByTestId("live-app-iframe-skills");
+    expect(iframe.className).toContain("w-full");
+    expect(iframe.className).toContain("h-full");
+    expect(iframe.className).toContain("flex-1");
+
+    expect(screen.getByTestId("iframe-loading-skeleton-skills")).toBeInTheDocument();
+    fireEvent.load(iframe);
+    expect(screen.queryByTestId("iframe-loading-skeleton-skills")).not.toBeInTheDocument();
+
+    // Probe Edge Health on PAI Skills
+    fireEvent.click(screen.getByTestId("window-tab-health"));
+    expect(screen.getByTestId("window-tab-health")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("window-tab-mcp")).toHaveAttribute("aria-selected", "false");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("run-health-probe-btn"));
+    });
+    expect(screen.getByTestId("edge-health-panel")).toHaveTextContent("/api/telemetry");
+
+    // Open MCP Gateway -> its Edge Health panel is isolated (no stale probe results from PAI Skills)
+    fireEvent.click(screen.getByRole("link", { name: "MCP Gateway" }));
+    const mcpTabs = screen.getAllByTestId("window-tab-health");
+    fireEvent.click(mcpTabs[mcpTabs.length - 1]);
+    const panels = screen.getAllByTestId("edge-health-panel");
+    expect(panels[panels.length - 1]).not.toHaveTextContent("/api/telemetry");
+  });
+
   it("opens app in Aura OS when receiving AURA_OPEN_APP postMessage from trusted *.axiomid.app origin", async () => {
     renderAuraDesktop();
     await act(async () => {

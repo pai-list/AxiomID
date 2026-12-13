@@ -94,6 +94,7 @@ type Props = {
 export function DesktopIcons({ labels }: Props) {
   const { t, language } = useLanguage();
   const auraWindows = useOptionalAuraWindows();
+  const hasOpenWindow = Boolean(auraWindows?.windows.some((w) => !w.minimized));
   const lang: Language = language === "ar" || language === "zh" || language === "hi" ? language : "en";
   const [filterCategory, setFilterCategory] = useState<DesktopFilterCategory>("all");
 
@@ -233,28 +234,31 @@ export function DesktopIcons({ labels }: Props) {
                 </span>
               </a>
 
-              {/* Floating Hover / Focus Metadata Card (desktop only so taps on mobile never leave stuck overlays) */}
-              <div
-                aria-hidden="true"
-                className="hidden md:block pointer-events-none absolute left-1/2 top-full z-30 mt-1.5 w-48 -translate-x-1/2 rounded-xl border border-cyan-400/30 bg-[#070b14]/95 p-2.5 opacity-0 shadow-[0_14px_34px_rgba(0,0,0,0.75)] backdrop-blur-2xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:opacity-100"
-              >
-                <div className="flex items-center justify-between gap-1.5 font-mono text-[9px]">
-                  <span
-                    className={`rounded border px-1.5 py-0.5 font-semibold ${provider.accentBorder} ${provider.accentBg} ${provider.accentText}`}
-                  >
-                    {provider.shortBadge}
-                  </span>
-                  <span className="rounded border border-cyan-400/25 bg-cyan-500/15 px-1.5 py-0.5 font-bold uppercase text-cyan-200">
-                    MCP
-                  </span>
+              {/* Floating Hover / Focus Metadata Card (desktop only, suppressed when an in-OS window is open) */}
+              {!hasOpenWindow && (
+                <div
+                  aria-hidden="true"
+                  data-testid={`desktop-tooltip-${id}`}
+                  className="hidden md:block pointer-events-none absolute left-1/2 top-full z-30 mt-1.5 w-48 -translate-x-1/2 rounded-xl border border-cyan-400/30 bg-[#070b14]/95 p-2.5 opacity-0 shadow-[0_14px_34px_rgba(0,0,0,0.75)] backdrop-blur-2xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                >
+                  <div className="flex items-center justify-between gap-1.5 font-mono text-[9px]">
+                    <span
+                      className={`rounded border px-1.5 py-0.5 font-semibold ${provider.accentBorder} ${provider.accentBg} ${provider.accentText}`}
+                    >
+                      {provider.shortBadge}
+                    </span>
+                    <span className="rounded border border-cyan-400/25 bg-cyan-500/15 px-1.5 py-0.5 font-bold uppercase text-cyan-200">
+                      MCP
+                    </span>
+                  </div>
+                  <div className="mt-1.5 truncate font-mono text-[9px] text-cyan-300/90">
+                    {hostHint}
+                  </div>
+                  <div className="mt-0.5 truncate font-mono text-[8px] text-white/55">
+                    tool: {appSpec.mcpTool}
+                  </div>
                 </div>
-                <div className="mt-1.5 truncate font-mono text-[9px] text-cyan-300/90">
-                  {hostHint}
-                </div>
-                <div className="mt-0.5 truncate font-mono text-[8px] text-white/55">
-                  tool: {appSpec.mcpTool}
-                </div>
-              </div>
+              )}
             </div>
           );
         })}
