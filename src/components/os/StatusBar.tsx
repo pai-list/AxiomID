@@ -70,27 +70,27 @@ export function StatusBar() {
   return (
     <header
       suppressHydrationWarning
-      className="fixed top-0 left-0 right-0 z-50 px-4 py-2 pointer-events-none"
+      className="fixed top-0 left-0 right-0 z-50 h-11 px-2.5 sm:px-4 flex items-center pointer-events-none"
       dir={dir}
       role="banner"
       aria-label={t("aura_os")}
     >
-      <div className="mx-auto max-w-5xl flex items-center justify-between pointer-events-auto">
-        <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded bg-cyan-400/20 text-cyan-400 text-[10px] font-mono font-bold">
+      <div className="mx-auto w-full max-w-5xl flex items-center justify-between gap-2 pointer-events-auto">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-cyan-400/20 text-cyan-400 text-[10px] font-mono font-bold">
             ◉
           </span>
-          <span suppressHydrationWarning className="text-[11px] font-mono text-white/80">{t("aura_os")}</span>
+          <span suppressHydrationWarning className="max-[380px]:hidden text-[11px] font-mono text-white/80 truncate">{t("aura_os")}</span>
           <span
             suppressHydrationWarning
-            className={`flex h-4 px-2 items-center rounded-full text-[9px] font-mono font-medium ${
+            className={`flex h-4 px-1.5 sm:px-2 items-center rounded-full text-[9px] font-mono font-medium shrink-0 ${
               health === "ok" ? "bg-emerald-400/20 text-emerald-400" : "bg-amber-400/20 text-amber-400"
             }`}
           >
             {health === "ok" ? t("live") : t("degraded")}
           </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <button
             type="button"
             data-testid="theme-switcher-btn"
@@ -110,7 +110,7 @@ export function StatusBar() {
             <span suppressHydrationWarning className="hidden sm:inline">{theme.name}</span>
           </button>
           <div
-            className="flex items-center gap-1 rounded-md border border-white/10 bg-black/40 px-1.5 py-0.5 backdrop-blur-md"
+            className="flex items-center gap-0.5 sm:gap-1 rounded-md border border-white/10 bg-black/40 px-1 sm:px-1.5 py-0.5 backdrop-blur-md"
             role="group"
             aria-label="Language selector"
           >
@@ -122,7 +122,7 @@ export function StatusBar() {
                 onClick={() => setLanguage(code)}
                 aria-pressed={language === code}
                 aria-label={`Switch language to ${code.toUpperCase()}`}
-                className={`rounded px-2 py-1 text-[10px] font-mono transition-colors ${
+                className={`rounded px-1.5 sm:px-2 py-0.5 sm:py-1 text-[9px] sm:text-[10px] font-mono transition-colors ${
                   language === code
                     ? "bg-cyan-400/25 text-cyan-200 font-semibold"
                     : "text-white/60 hover:bg-white/10 hover:text-white"

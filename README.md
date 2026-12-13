@@ -41,14 +41,14 @@
 ## AuraOS Desktop Capabilities
 
 - **5 Procedural Canvas Themes (`src/lib/wallpapers.ts`)**: `aurora`, `deep-space`, `neon-grid`, `ocean`, and `axiom-void`, complete with reactive ambient orbs, constellation particle links, right-click/`Shift+F10` wallpaper picker, and a top `StatusBar` theme switcher button.
-- **Native Interactive OS Windows (`src/components/os/DesktopWindowManager.tsx`)**:
-  - **AI Agents** (`/dashboard` + endpoint health probes across `/agent.json`, `/llms.txt`, `/mcp.json`, `/api/telemetry`)
-  - **PAI Gspace** (`https://gspace.axiomid.app` + live `/api/telemetry` GWT sync and 7-layer broadcast panel)
-  - **AI Notes** (`/memory` + local bitemporal 7-layer notes)
-  - **AI Terminal** (`/harness` + command shell: `help`, `status`, `truth-check`, `evals`, `sandbox`, `memory`, `agents`, `gspace`, `clear`)
-  - **Subdomains Explorer** — searchable, categorized directory of **16 live `*.axiomid.app` portals**
-  - **Cyber Defense Center (`SecurityCenter.tsx`)** — 4-team simulation and desktop notification feed
-- **Planned Desktop Tiles (`Soon` badge)**: `AI Code Editor`, `AI File Manager`, `AI Automation`, `AI Autopilot`, and `AI Assistant` are UI placeholders that trigger an informational toast until implemented.
+- **Unified macOS + Split-View Window Manager (`AuraWindowProvider.tsx`, `AuraAppWindow.tsx`, `aura-apps.ts`)**:
+  - **4 Native OS Modals**: `AI Agents` (`/dashboard` + endpoint health probes), `AI Notes` (`/memory` + local bitemporal 7-layer notes), `AI Terminal` (`/harness` + command shell), and `Subdomains` (searchable, categorized directory of **25 live `*.axiomid.app` portals**).
+  - **6 `?embed=aura` In-OS Iframe Windows**: `PAI Gspace`, `PAI Skills`, `MCP Gateway`, `PAI Earn`, `PAI Learn`, and `Settings` (`/dashboard/settings?embed=aura`) open inside draggable windows with `Cmd/Ctrl+Click` preserved for new-tab opening.
+  - **macOS & Split-View Chrome**: Red/Yellow/Green traffic-light controls (Close unmount, Minimize via CSS `hidden` preserving iframe state, Maximize), `Split Left (50%)`, `Split Right (50%)`, `Reload`, `Open in new tab (↗)`, transparent unfocused/drag iframe shield, and safe viewport bounds (`top-11 bottom-16`) below `StatusBar`/`Cyber Ops` and above `DesktopTaskbar`.
+  - **Mobile-First Responsive UX**: 4-column scrollable Springboard icon grid on `< 768px`, zero-overflow mobile Dock & `StatusBar`, and full-screen safe-area touch windows.
+  - **`useAuraEmbedMode` (`src/hooks/useAuraEmbedMode.ts`)**: Hides duplicate navbars when `?embed=aura` or embedded in an iframe, syncs `EN/AR/ZH/HI` via `AURA_LANG_CHANGE`, and supports `AURA_OPEN_APP` `postMessage` navigation.
+- **16 Live Desktop Apps (`mcp-apps-catalog.ts`)**: All 16 desktop icons are wired live (including `AI Code Editor`, `AI File Manager`, `AI Automation`, `AI Autopilot`, `Eve AI Assistant` at `eve.axiomid.app`, and `Axiom Reset` at `reset.axiomid.app`) with MCP Studio & Edge Health tabs.
+- **Cyber Defense Center (`SecurityCenter.tsx`)**: 4-team simulation (`Red Team`, `Black Hat`, `Blue Team`, `Red Hat`) and desktop notification feed.
 
 ## App Router Pages & Endpoints (Verified on Disk)
 

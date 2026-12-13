@@ -183,11 +183,14 @@ export function DesktopTaskbar() {
   const meshLaunchers = SUBDOMAINS_CATALOG.filter((entry) => LAUNCHER_SUBDOMAIN_IDS.has(entry.id));
 
   return (
-    <div ref={launcherRef} className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2">
+    <div
+      ref={launcherRef}
+      className="fixed bottom-2 sm:bottom-4 left-1/2 z-50 -translate-x-1/2 w-[calc(100vw-1rem)] sm:w-auto max-w-[calc(100vw-1rem)] pb-[env(safe-area-inset-bottom)]"
+    >
       {/* App Launcher popup */}
       {launcherOpen && (
         <div
-          className="absolute bottom-20 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,580px)] space-y-3 p-3.5 rounded-2xl bg-[#0d0d16]/95 backdrop-blur-2xl border border-cyan-400/30 shadow-[0_0_50px_rgba(0,240,255,0.25)] animate-in fade-in zoom-in-95 duration-150"
+          className="absolute bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100vw-1rem)] sm:w-[min(92vw,580px)] max-h-[65dvh] overflow-y-auto space-y-3 p-3 sm:p-3.5 rounded-2xl bg-[#0d0d16]/95 backdrop-blur-2xl border border-cyan-400/30 shadow-[0_0_50px_rgba(0,240,255,0.25)] animate-in fade-in zoom-in-95 duration-150"
           role="menu"
           aria-label="PAI Ecosystem Launchers"
         >
@@ -271,9 +274,10 @@ export function DesktopTaskbar() {
         </div>
       )}
 
-      {/* Taskbar Bar */}
+      {/* Taskbar Bar — responsive mobile dock without horizontal overflow */}
       <div
-        className="flex items-center gap-3 rounded-3xl border-2 border-cyan-400/30 bg-[#0f0f1a]/95 px-4 py-2 shadow-[0_0_40px_rgba(0,255,255,0.3)] backdrop-blur-2xl"
+        data-testid="desktop-taskbar-bar"
+        className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1.5 sm:gap-3 rounded-2xl sm:rounded-3xl border border-cyan-400/30 sm:border-2 bg-[#0f0f1a]/95 px-2 sm:px-4 py-1.5 sm:py-2 shadow-[0_0_40px_rgba(0,255,255,0.3)] backdrop-blur-2xl"
         role="navigation"
         aria-label={t("aura_os")}
       >
@@ -288,19 +292,19 @@ export function DesktopTaskbar() {
               setLauncherOpen(false);
             }
           }}
-          className="relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400/20 to-cyan-400/10 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          className="relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 cursor-pointer items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-br from-cyan-400/20 to-cyan-400/10 transition-transform active:scale-95 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           aria-label="Aura App Launcher"
           aria-expanded={launcherOpen}
         >
-          <svg viewBox="0 0 24 24" className="h-6 w-6 fill-cyan-400/20 text-cyan-400" aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-5 w-5 sm:h-6 sm:w-6 fill-cyan-400/20 text-cyan-400" aria-hidden="true">
             <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
           </svg>
-          <svg viewBox="0 0 24 24" className="absolute h-4 w-4 text-cyan-400" aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="absolute h-3.5 w-3.5 sm:h-4 sm:w-4 text-cyan-400" aria-hidden="true">
             <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
           </svg>
         </div>
 
-        <div className="h-10 w-px bg-white/30" aria-hidden="true" />
+        <div className="hidden sm:block h-10 w-px bg-white/30 shrink-0" aria-hidden="true" />
         {(() => {
           const openIds = auraWindows
             ? auraWindows.windows.map((w) => w.id)
@@ -313,11 +317,19 @@ export function DesktopTaskbar() {
           );
 
           if (openIds.length === 0) {
-            return <span className="px-4 text-xs text-slate-400">{t("desktop_no_apps")}</span>;
+            return (
+              <span className="flex-1 sm:flex-initial truncate px-1.5 sm:px-4 text-[11px] sm:text-xs text-slate-400">
+                {t("desktop_no_apps")}
+              </span>
+            );
           }
 
           return (
-            <div className="flex items-center gap-1.5 px-1" role="tablist" aria-label="Open apps">
+            <div
+              className="flex flex-1 min-w-0 sm:flex-initial items-center gap-1.5 overflow-x-auto px-0.5 sm:px-1"
+              role="tablist"
+              aria-label="Open apps"
+            >
               {openIds.map((appId) => {
                 const titleKey = APP_TITLE_KEYS[appId] ?? appId;
                 const translatedTitle = t(titleKey);
@@ -354,7 +366,7 @@ export function DesktopTaskbar() {
                         handleActivate();
                       }
                     }}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                    className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 sm:px-2.5 py-1.5 font-mono text-[10px] sm:text-[11px] whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                       isActive
                         ? "border border-cyan-400/45 bg-cyan-400/20 text-cyan-200 shadow-[0_0_16px_rgba(34,211,238,0.2)]"
                         : isMinimized
@@ -363,10 +375,10 @@ export function DesktopTaskbar() {
                     }`}
                   >
                     <SubdomainIcon id={appId} scope="taskbar" className="h-3.5 w-3.5 shrink-0" />
-                    <span>{label}</span>
+                    <span className="max-w-[84px] sm:max-w-none truncate">{label}</span>
                     <span
                       aria-hidden="true"
-                      className={`h-1.5 w-1.5 rounded-full ${
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                         isActive
                           ? "bg-cyan-300 shadow-[0_0_8px_#67e8f9]"
                           : isMinimized
@@ -380,9 +392,9 @@ export function DesktopTaskbar() {
             </div>
           );
         })()}
-        <div className="h-10 w-px bg-white/30" aria-hidden="true" />
+        <div className="hidden sm:block h-10 w-px bg-white/30 shrink-0" aria-hidden="true" />
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div
             tabIndex={0}
             aria-label="Cycle display language"
@@ -400,30 +412,30 @@ export function DesktopTaskbar() {
                 setLanguage(next);
               }
             }}
-            className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-white/5 px-2.5 text-xs font-mono uppercase text-white/75 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="flex h-9 sm:h-10 cursor-pointer items-center gap-1 sm:gap-1.5 rounded-xl bg-white/5 px-2 sm:px-2.5 text-[11px] sm:text-xs font-mono uppercase text-white/75 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           >
             <Globe className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
             <span>{(language || "en").toUpperCase()}</span>
           </div>
-          <div className="flex h-10 items-center gap-2 rounded-xl bg-cyan-400/10 px-3 transition-colors hover:bg-cyan-400/20">
-            <svg viewBox="0 0 24 24" className="h-4 w-4 text-cyan-400" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <div className="hidden xs:flex sm:flex h-9 sm:h-10 items-center gap-1.5 sm:gap-2 rounded-xl bg-cyan-400/10 px-2 sm:px-3 transition-colors hover:bg-cyan-400/20">
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-cyan-400 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <rect width="16" height="16" x="4" y="4" rx="2" />
               <rect width="6" height="6" x="9" y="9" rx="1" />
               <path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2" />
             </svg>
-            <span className="text-xs font-medium text-cyan-400">{t("desktop_cpu")} {cpu ?? "…"}</span>
+            <span className="text-[11px] sm:text-xs font-medium text-cyan-400 whitespace-nowrap">{t("desktop_cpu")} {cpu ?? "…"}</span>
           </div>
         </div>
 
-        <div className="h-10 w-px bg-white/30" aria-hidden="true" />
+        <div className="hidden sm:block h-10 w-px bg-white/30 shrink-0" aria-hidden="true" />
 
         <button
           type="button"
           aria-label="System time"
-          className="flex flex-col items-center justify-center rounded-xl bg-gradient-to-br from-violet-400/10 to-violet-400/5 px-4 py-1 transition-colors hover:from-violet-400/20 hover:to-violet-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          className="flex shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-br from-violet-400/10 to-violet-400/5 px-2.5 sm:px-4 py-1 transition-colors hover:from-violet-400/20 hover:to-violet-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
         >
-          <span className="text-sm font-bold text-violet-400">{now.split(",")[1]?.trim() ?? ""}</span>
-          <span className="text-[10px] text-slate-500">{now.split(",")[0]}</span>
+          <span className="text-xs sm:text-sm font-bold text-violet-400 whitespace-nowrap">{now.split(",")[1]?.trim() ?? ""}</span>
+          <span className="text-[9px] sm:text-[10px] text-slate-500 whitespace-nowrap">{now.split(",")[0]}</span>
         </button>
       </div>
     </div>

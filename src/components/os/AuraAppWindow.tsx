@@ -157,18 +157,18 @@ export function AuraAppWindow({
           : "border-white/15 shadow-[0_18px_50px_rgba(0,0,0,0.75)]"
       } ${minimized ? "hidden" : ""}`}
     >
-      {/* macOS + Split-View Title Bar */}
+      {/* macOS + Split-View Title Bar — touch-friendly hit targets on mobile */}
       <div
         onMouseDown={handleDragStart}
         onDoubleClick={onToggleMaximize}
-        className={`flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/55 px-3.5 py-2 select-none ${
+        className={`flex items-center justify-between gap-2 border-b border-white/10 bg-black/55 px-2.5 sm:px-3.5 py-2 select-none ${
           mode === "normal" ? "cursor-grab active:cursor-grabbing" : ""
         }`}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          {/* macOS Traffic-Light Buttons */}
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+          {/* macOS Traffic-Light Buttons (enlarged touch hit targets on mobile) */}
           <div
-            className="flex items-center gap-1.5 shrink-0"
+            className="flex items-center gap-2 md:gap-1.5 shrink-0"
             role="group"
             aria-label="Window traffic lights"
           >
@@ -178,7 +178,7 @@ export function AuraAppWindow({
               onClick={onClose}
               aria-label="Close window"
               title="Close"
-              className="group flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#FF5F56] ring-1 ring-black/25 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+              className="group flex h-5 w-5 md:h-3.5 md:w-3.5 items-center justify-center rounded-full bg-[#FF5F56] ring-1 ring-black/25 transition-transform active:scale-90 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
             >
               <span className="sr-only">Close</span>
             </button>
@@ -188,7 +188,7 @@ export function AuraAppWindow({
               onClick={onMinimize}
               aria-label="Minimize window"
               title="Minimize"
-              className="group flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#FFBD2E] ring-1 ring-black/25 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              className="group flex h-5 w-5 md:h-3.5 md:w-3.5 items-center justify-center rounded-full bg-[#FFBD2E] ring-1 ring-black/25 transition-transform active:scale-90 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
             >
               <span className="sr-only">Minimize</span>
             </button>
@@ -199,7 +199,7 @@ export function AuraAppWindow({
               onClick={onToggleMaximize}
               aria-label={mode === "maximized" ? "Restore window size" : "Maximize window"}
               title={mode === "maximized" ? "Restore" : "Maximize"}
-              className="group flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#27C93F] ring-1 ring-black/25 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+              className="hidden md:flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#27C93F] ring-1 ring-black/25 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
             >
               <span className="sr-only">{mode === "maximized" ? "Restore" : "Maximize"}</span>
             </button>
@@ -214,7 +214,7 @@ export function AuraAppWindow({
           <div className="min-w-0">
             <h2 className="truncate font-mono text-xs font-bold text-white">{title}</h2>
             {subtitle && (
-              <p className="truncate font-mono text-[10px] text-white/50">{subtitle}</p>
+              <p className="hidden sm:block truncate font-mono text-[10px] text-white/50">{subtitle}</p>
             )}
           </div>
         </div>
@@ -262,7 +262,7 @@ export function AuraAppWindow({
               onClick={onReload}
               aria-label="Reload window"
               title="Reload"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className="inline-flex h-8 w-8 md:h-7 md:w-7 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </button>
@@ -276,10 +276,10 @@ export function AuraAppWindow({
               data-testid={`window-external-${appId}`}
               aria-label="Open in new tab"
               title="Open in new tab (↗)"
-              className="inline-flex h-7 items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className="inline-flex h-8 md:h-7 items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
               <span className="hidden sm:inline">↗</span>
-              <ExternalLink className="h-3 w-3" />
+              <ExternalLink className="h-3.5 w-3.5 md:h-3 md:w-3" />
             </a>
           )}
         </div>

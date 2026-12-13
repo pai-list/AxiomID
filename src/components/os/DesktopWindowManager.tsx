@@ -1433,14 +1433,14 @@ function DesktopWindowManagerInner({
     const windowBody = (
       <>
 
-      {/* Live Address Bar + 3-Tab Mode Switcher (when viewing live subdomain or web app) */}
+      {/* Live Address Bar + 3-Tab Mode Switcher (compact single-row scrollable on mobile) */}
       {(activeTargetUrl || showModeTabs) && (
         <div
           data-testid="window-address-bar"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#050811]/95 px-4 py-2 font-mono text-[10px]"
+          className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 border-b border-white/10 bg-[#050811]/95 px-2.5 sm:px-4 py-1.5 sm:py-2 font-mono text-[10px]"
         >
           {activeTargetUrl && (
-            <div className="flex flex-1 min-w-[200px] items-center gap-2 rounded-lg border border-white/10 bg-black/60 px-2.5 py-1">
+            <div className="flex flex-1 min-w-0 sm:min-w-[200px] items-center gap-1.5 sm:gap-2 rounded-lg border border-white/10 bg-black/60 px-2 sm:px-2.5 py-1">
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 shrink-0 rounded-full ${
@@ -1519,12 +1519,12 @@ function DesktopWindowManagerInner({
         </div>
       )}
 
-      {/* Unified Ecosystem & MCP JSON-RPC 2.0 Tool Bar */}
+      {/* Unified Ecosystem & MCP JSON-RPC 2.0 Tool Bar (single-row horizontal scroll on mobile) */}
       <div
         data-testid="mcp-app-toolbar"
-        className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#070a12]/90 px-4 py-2 font-mono text-[10px]"
+        className="flex items-center justify-between gap-2 overflow-x-auto border-b border-white/10 bg-[#070a12]/90 px-2.5 sm:px-4 py-1.5 sm:py-2 font-mono text-[10px]"
       >
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 shrink-0">
           <span
             className={`rounded-md border px-2 py-0.5 font-semibold ${primaryProvider.accentBorder} ${primaryProvider.accentBg} ${primaryProvider.accentText}`}
           >
@@ -1565,7 +1565,7 @@ function DesktopWindowManagerInner({
       </div>
 
       {/* App Body */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto p-2.5 sm:p-4 space-y-3 sm:space-y-4">
         {mcpCallResult && mcpCallResult.appId === activeApp && (
           <div
             data-testid="mcp-jsonrpc-output"
@@ -2226,7 +2226,7 @@ function DesktopWindowManagerInner({
                   data-testid={`live-app-iframe-${activeApp}`}
                   loading="lazy"
                   sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                  className="h-full min-h-[400px] w-full border-0 bg-[#050811]"
+                  className="h-full min-h-[calc(100dvh-230px)] md:min-h-[400px] w-full border-0 bg-[#050811]"
                 />
               </div>
             </div>

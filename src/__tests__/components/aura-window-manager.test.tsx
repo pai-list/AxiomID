@@ -164,6 +164,29 @@ describe("AuraAppWindow — macOS traffic lights, Split View, safe bounds & task
     expect(cyberAside.className).toContain("z-50");
   });
 
+  it("renders mobile-first responsive classes on Springboard icon grid, taskbar, and full-screen safe-area windows", async () => {
+    renderAuraDesktop();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // 4-column Springboard grid on mobile, desktop column-wrap on md+
+    const iconGrid = screen.getByTestId("desktop-icon-grid");
+    expect(iconGrid.className).toContain("grid-cols-4");
+    expect(iconGrid.className).toContain("md:flex");
+
+    // Taskbar fits mobile viewport without horizontal overflow
+    const taskbarBar = screen.getByTestId("desktop-taskbar-bar");
+    expect(taskbarBar.className).toContain("w-full");
+
+    // Mobile windows expand full-screen inside safe area (< 768px)
+    fireEvent.click(screen.getByRole("link", { name: "PAI Skills" }));
+    const skillsWin = screen.getByTestId("desktop-window-skills");
+    expect(skillsWin.className).toContain("max-md:!inset-0");
+    expect(skillsWin.className).toContain("max-md:!w-full");
+    expect(skillsWin.className).toContain("max-md:!h-full");
+  });
+
   it("opens app in Aura OS when receiving AURA_OPEN_APP postMessage from trusted *.axiomid.app origin", async () => {
     renderAuraDesktop();
     await act(async () => {
