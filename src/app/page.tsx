@@ -5,6 +5,7 @@ import { DesktopCanvas } from "@/components/os/DesktopCanvas";
 import { DesktopIcons } from "@/components/os/DesktopIcons";
 import { DesktopTaskbar } from "@/components/os/DesktopTaskbar";
 import { DesktopWindowManager } from "@/components/os/DesktopWindowManager";
+import { AuraWindowProvider } from "@/components/os/AuraWindowProvider";
 import { StatusBar } from "@/components/os/StatusBar";
 import { BrandStrip } from "@/components/os/BrandStrip";
 import { WallpaperMenu } from "@/components/os/WallpaperMenu";
@@ -64,28 +65,33 @@ export default async function Home() {
   const labels = Object.fromEntries(LABEL_KEYS.map((k) => [k, t(`desktop_${k}`)]));
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#040814]" id="main-content" role="main">
-      {/* Ambient theme-reactive canvas + constellation orbs + micro-grid */}
-      <DesktopCanvas />
+    <AuraWindowProvider>
+      <main className="relative h-[100dvh] w-screen overflow-hidden bg-[#040814]" id="main-content" role="main">
+        {/* Ambient theme-reactive canvas + constellation orbs + micro-grid */}
+        <DesktopCanvas />
 
-      {/* Top status bar */}
-      <StatusBar />
+        {/* Top status bar */}
+        <StatusBar />
 
-      {/* Desktop icon grid */}
-      <div className="absolute left-6 top-14 z-10">
-        <DesktopIcons labels={labels} />
-      </div>
+        {/* Desktop icon grid — scrollable 4-col Springboard on mobile, column grid on desktop */}
+        <div
+          data-testid="desktop-icons-container"
+          className="absolute inset-x-0 top-[82px] bottom-[80px] z-10 overflow-y-auto px-3 pb-6 md:inset-x-auto md:bottom-auto md:left-6 md:top-14 md:overflow-visible md:px-0 md:pb-0"
+        >
+          <DesktopIcons labels={labels} />
+        </div>
 
-      {/* Taskbar */}
-      <DesktopTaskbar />
+        {/* Taskbar */}
+        <DesktopTaskbar />
 
-      <DesktopWindowManager />
+        <DesktopWindowManager />
 
-      <SecurityCenter />
+        <SecurityCenter />
 
-      <BrandStrip />
+        <BrandStrip />
 
-      <WallpaperMenu />
-    </main>
+        <WallpaperMenu />
+      </main>
+    </AuraWindowProvider>
   );
 }

@@ -493,14 +493,14 @@ export function SecurityCenter() {
       suppressHydrationWarning
       dir={dir}
       aria-label={copy.panelTitle}
-      className="fixed right-4 top-12 z-40 flex flex-col items-end gap-2"
+      className="fixed right-2.5 top-11 sm:right-4 sm:top-12 z-50 flex flex-col items-end gap-2"
     >
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="AuraOS Cyber Defense & Notifications"
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-full border border-cyan-400/30 bg-[#0d0d16]/90 px-3 py-1.5 text-xs font-mono text-white shadow-[0_0_24px_rgba(0,240,255,0.18)] backdrop-blur-xl transition-all hover:border-cyan-400/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        className="flex items-center gap-1.5 sm:gap-2 rounded-full border border-cyan-400/30 bg-[#0d0d16]/90 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-mono text-white shadow-[0_0_24px_rgba(0,240,255,0.18)] backdrop-blur-xl transition-all hover:border-cyan-400/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
       >
         {anyFailure ? (
           <ShieldAlert className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
@@ -511,7 +511,7 @@ export function SecurityCenter() {
         )}
         <span className="text-cyan-300">{copy.pillLabel}</span>
         <span
-          className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+          className={`hidden sm:inline rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
             probes.length === 0
               ? "bg-white/10 text-slate-300"
               : anyFailure
@@ -536,7 +536,7 @@ export function SecurityCenter() {
         <div
           role="dialog"
           aria-label="AuraOS Cyber Defense Center"
-          className="w-[min(92vw,30rem)] max-h-[75vh] overflow-y-auto rounded-2xl border border-cyan-400/30 bg-[#0b0e18]/95 p-4 text-white shadow-[0_0_50px_rgba(0,240,255,0.2)] backdrop-blur-2xl"
+          className="w-[calc(100vw-1.25rem)] sm:w-[min(92vw,30rem)] max-h-[70dvh] sm:max-h-[75vh] overflow-y-auto rounded-2xl border border-cyan-400/30 bg-[#0b0e18]/95 p-3.5 sm:p-4 text-white shadow-[0_0_50px_rgba(0,240,255,0.2)] backdrop-blur-2xl"
         >
           <div className="mb-3 flex items-start justify-between gap-2 border-b border-white/10 pb-3">
             <div>

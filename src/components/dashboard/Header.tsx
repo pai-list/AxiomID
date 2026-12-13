@@ -38,10 +38,10 @@ export function Header({ pathname, navItems }: HeaderProps) {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Link href="/" className="flex items-center gap-2 shrink-0 group">
-              <span className="text-lg sm:text-xl font-bold text-neon-green font-mono transition-colors group-hover:text-emerald-400">
+              <span className="text-lg sm:text-xl font-bold text-emerald-400 font-mono transition-colors group-hover:text-emerald-300">
                 AXIOM
               </span>
-              <span className="text-lg sm:text-xl font-bold text-surface font-mono transition-colors group-hover:text-white">
+              <span className="text-lg sm:text-xl font-bold text-white font-mono transition-colors group-hover:text-zinc-100">
                 ID
               </span>
             </Link>
@@ -62,8 +62,8 @@ export function Header({ pathname, navItems }: HeaderProps) {
                 href={href}
 className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-mono transition-colors duration-200 ${
                    pathname === href
-                     ? "text-neon-green bg-neon-green/10 shadow-[0_0_12px_rgba(34,197,94,0.05)] border border-neon-green/20"
-                     : "text-subtle hover:text-surface hover:bg-glass border border-transparent"
+                     ? "text-emerald-300 bg-emerald-500/15 shadow-[0_0_12px_rgba(34,197,94,0.08)] border border-emerald-400/30"
+                     : "text-zinc-200 hover:text-white hover:bg-white/10 border border-transparent"
                  }`}
               >
                 <Icon className="w-3.5 h-3.5" />

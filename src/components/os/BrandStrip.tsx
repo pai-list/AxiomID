@@ -37,7 +37,7 @@ export function BrandStrip() {
   return (
     <footer
       suppressHydrationWarning
-      className="fixed bottom-24 left-1/2 -translate-x-1/2 sm:bottom-4 sm:left-auto sm:right-6 sm:translate-x-0 z-40 px-3 py-1.5 pointer-events-none"
+      className="hidden md:block fixed bottom-4 right-6 z-20 px-3 py-1.5 pointer-events-none"
       dir={dir}
       role="contentinfo"
       aria-label={t("technology_partners")}

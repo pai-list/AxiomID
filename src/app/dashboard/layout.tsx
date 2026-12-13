@@ -9,6 +9,7 @@ import { useLanguage } from "../context/language-context";
 import type { Route } from "next";
 import { Fingerprint, Settings } from "lucide-react";
 import { Header } from "@/components/dashboard/Header";
+import { useAuraEmbedMode } from "@/hooks/useAuraEmbedMode";
 
 interface NavItem {
   href: Route;
@@ -29,15 +30,16 @@ const NAV_ITEMS: NavItem[] = [
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { t } = useLanguage();
+  const { isEmbedded } = useAuraEmbedMode();
 
   return (
-    <main className="min-h-screen bg-grid">
+    <main className="min-h-screen bg-grid" data-aura-embedded={isEmbedded ? "true" : "false"}>
       <div className="scanline" />
       <ErrorBanner />
 
-      <Header pathname={pathname} navItems={NAV_ITEMS} />
+      {!isEmbedded && <Header pathname={pathname} navItems={NAV_ITEMS} />}
 
-      <div className="max-w-7xl mx-auto px-4 py-8 pb-24 animate-in">
+      <div className={`max-w-7xl mx-auto px-4 ${isEmbedded ? "py-4 pb-8" : "py-8 pb-24"} animate-in`}>
         <ErrorBoundary>
           <Suspense fallback={
             <div className="animate-pulse space-y-4 p-8">
@@ -51,25 +53,27 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </ErrorBoundary>
       </div>
 
-      {/* Mobile bottom navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 backdrop-blur-md border-t" style={{ background: 'color-mix(in srgb, var(--bg-card) 95%, transparent)', borderColor: 'var(--card-border)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="flex items-center justify-around py-2 px-2">
-          {NAV_ITEMS.map(({ href, labelKey, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg text-[10px] font-mono transition-all ${
-                pathname === href
-                  ? "text-neon-green"
-                  : "text-faint hover:text-subtle"
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              {t(labelKey)}
-            </Link>
-          ))}
-        </div>
-      </nav>
+      {/* Mobile bottom navigation (hidden when embedded in Aura OS) */}
+      {!isEmbedded && (
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 backdrop-blur-md border-t" style={{ background: 'color-mix(in srgb, var(--bg-card) 95%, transparent)', borderColor: 'var(--card-border)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+          <div className="flex items-center justify-around py-2 px-2">
+            {NAV_ITEMS.map(({ href, labelKey, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg text-[10px] font-mono transition-all ${
+                  pathname === href
+                    ? "text-neon-green"
+                    : "text-faint hover:text-subtle"
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                {t(labelKey)}
+              </Link>
+            ))}
+          </div>
+        </nav>
+      )}
     </main>
   );
 }

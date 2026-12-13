@@ -15,8 +15,8 @@ export function PiPaymentTestCard() {
     setLoading(true);
     setReceipt(null);
     try {
-      // 1 Pi test payment for App Studio Step 10
-      const memo = "App Studio Step 10 Test Payment";
+      // 1 Pi live settlement verification payment
+      const memo = "AxiomID Live Pi Settlement Test";
       const txid = await createPiPayment(1, memo, { purpose: "test_payment" });
       setReceipt(txid);
       toast.success(t("payment_test_success"));
