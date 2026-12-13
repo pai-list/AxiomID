@@ -478,14 +478,14 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
       "src",
       "https://eve.axiomid.app",
     );
-    // Note: Eve AI Assistant renders both the live iframe and the MCP assistant form inside mcp-assistant-form
+    // Submitting Eve's chat without a BYOK key prompts the user with the Connect Free AI modal
     fireEvent.change(screen.getByTestId("mcp-assistant-input"), {
       target: { value: "Check Cloudflare & Pi Network MCP readiness" },
     });
     await act(async () => {
       fireEvent.submit(screen.getByTestId("mcp-assistant-form"));
     });
-    expect(screen.getByTestId("mcp-jsonrpc-output")).toHaveTextContent("context_get");
+    expect(screen.getByTestId("connect-user-ai-panel")).toBeInTheDocument();
 
     // Click Axiom Reset icon -> opens Branded Secure Launch Panel (no iframe; X-Frame-Options: SAMEORIGIN)
     const axiomResetLink = screen.getByRole("link", { name: "Axiom Reset" });

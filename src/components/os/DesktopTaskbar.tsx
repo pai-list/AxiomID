@@ -140,27 +140,36 @@ export function DesktopTaskbar() {
 
   useEffect(() => {
     let alive = true;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
 
-    fetch("/api/telemetry", { cache: "no-store", signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => {
+    const measureEdge = async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      const start = typeof performance !== "undefined" ? performance.now() : Date.now();
+
+      try {
+        const res = await fetch("/api/telemetry", { cache: "no-store", signal: controller.signal });
         clearTimeout(timer);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        await res.json().catch(() => null);
+        const end = typeof performance !== "undefined" ? performance.now() : Date.now();
+        const ms = Math.max(1, Math.round(end - start));
         if (alive) {
-          const attention = d?.globalWorkspace?.attention;
-          setCpu(attention != null ? `${attention}%` : "98%");
+          setCpu(`${ms}ms`);
         }
-      })
-      .catch(() => {
+      } catch {
         clearTimeout(timer);
-        if (alive) setCpu("—");
-      });
+        if (alive) setCpu("OFFLINE");
+      }
+    };
+
+    void measureEdge();
+    const intervalId = setInterval(() => {
+      void measureEdge();
+    }, 15000);
 
     return () => {
       alive = false;
-      clearTimeout(timer);
-      controller.abort();
+      clearInterval(intervalId);
     };
   }, []);
 
@@ -306,15 +315,17 @@ export function DesktopTaskbar() {
 
         <div className="hidden sm:block h-10 w-px bg-white/30 shrink-0" aria-hidden="true" />
         {(() => {
-          const openIds = auraWindows
-            ? auraWindows.windows.map((w) => w.id)
-            : windowState.openApps;
-          const activeId = auraWindows ? auraWindows.activeWindowId : windowState.activeApp;
-          const minimizedSet = new Set(
-            auraWindows
-              ? auraWindows.windows.filter((w) => w.minimized).map((w) => w.id)
-              : windowState.minimizedApps,
+          const openIds = Array.from(
+            new Set([
+              ...(auraWindows ? auraWindows.windows.map((w) => w.id) : []),
+              ...windowState.openApps,
+            ]),
           );
+          const activeId = auraWindows?.activeWindowId ?? windowState.activeApp;
+          const minimizedSet = new Set([
+            ...(auraWindows ? auraWindows.windows.filter((w) => w.minimized).map((w) => w.id) : []),
+            ...windowState.minimizedApps,
+          ]);
 
           if (openIds.length === 0) {
             return (
@@ -417,13 +428,11 @@ export function DesktopTaskbar() {
             <Globe className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
             <span>{(language || "en").toUpperCase()}</span>
           </div>
-          <div className="hidden xs:flex sm:flex h-9 sm:h-10 items-center gap-1.5 sm:gap-2 rounded-xl bg-cyan-400/10 px-2 sm:px-3 transition-colors hover:bg-cyan-400/20">
-            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-cyan-400 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <rect width="16" height="16" x="4" y="4" rx="2" />
-              <rect width="6" height="6" x="9" y="9" rx="1" />
-              <path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2" />
-            </svg>
-            <span className="text-[11px] sm:text-xs font-medium text-cyan-400 whitespace-nowrap">{t("desktop_cpu")} {cpu ?? "…"}</span>
+          <div className="hidden xs:flex sm:flex h-9 sm:h-10 items-center gap-1.5 sm:gap-2 rounded-xl bg-emerald-400/10 border border-emerald-400/20 px-2 sm:px-3 transition-colors hover:bg-emerald-400/20">
+            <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${cpu === "OFFLINE" ? "bg-rose-400" : "bg-emerald-400 animate-pulse"}`} aria-hidden="true" />
+            <span className="text-[11px] sm:text-xs font-mono font-medium text-emerald-300 whitespace-nowrap">
+              {cpu === "OFFLINE" ? "EDGE OFFLINE" : `EDGE ${cpu ?? "…"} · LIVE`}
+            </span>
           </div>
         </div>
 

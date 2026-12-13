@@ -460,6 +460,9 @@ body {
   color: var(--text-primary);
   font-family:
     var(--font-geist-sans),
+    "Noto Sans Arabic",
+    "Noto Sans Devanagari",
+    "Noto Sans SC",
     system-ui,
     -apple-system,
     sans-serif;

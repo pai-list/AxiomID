@@ -191,6 +191,7 @@ export default async function RootLayout({
          <Toaster
            theme="dark"
            position="bottom-right"
+           offset={{ bottom: 80, right: 16 }}
            toastOptions={{
              style: {
                background: "rgba(255,255,255,0.05)",
