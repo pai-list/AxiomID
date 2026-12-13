@@ -327,11 +327,11 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(screen.getByRole("tab", { name: "AI Terminal" })).toHaveAttribute("aria-selected", "true");
 
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByTestId("desktop-window-terminal")).not.toBeInTheDocument();
+    expect(screen.getByTestId("desktop-window-terminal")).toHaveClass("hidden");
     expect(screen.getByRole("tab", { name: "AI Terminal" })).toHaveAttribute("aria-selected", "false");
 
     fireEvent.click(screen.getByRole("tab", { name: "AI Terminal" }));
-    expect(screen.getByTestId("desktop-window-terminal")).toBeInTheDocument();
+    expect(screen.getByTestId("desktop-window-terminal")).not.toHaveClass("hidden");
   });
 
   it("opens PAI Gspace natively from desktop icon and switches themes via StatusBar button", async () => {
@@ -372,11 +372,11 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     });
 
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByTestId("desktop-window-gspace")).not.toBeInTheDocument();
+    expect(screen.getByTestId("desktop-window-gspace")).toHaveClass("hidden");
     expect(screen.getByRole("tab", { name: "PAI Gspace" })).toHaveAttribute("aria-selected", "false");
 
     fireEvent.click(screen.getByRole("tab", { name: "PAI Gspace" }));
-    expect(screen.getByTestId("desktop-window-gspace")).toBeInTheDocument();
+    expect(screen.getByTestId("desktop-window-gspace")).not.toHaveClass("hidden");
 
     const themeBtn = screen.getByTestId("theme-switcher-btn");
     expect(themeBtn).toHaveTextContent("Aurora");
@@ -436,7 +436,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(screen.getByTestId("mcp-app-toolbar")).toHaveTextContent("mcp://pai-skills/registry");
     expect(screen.getByTestId("live-app-iframe-skills")).toHaveAttribute(
       "src",
-      "https://skills.axiomid.app",
+      "https://skills.axiomid.app?embed=aura",
     );
 
     fireEvent.click(screen.getByTestId("window-tab-mcp"));
@@ -455,13 +455,13 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     });
     expect(screen.getByTestId("edge-health-panel")).toHaveTextContent("/api/telemetry");
 
-    // Test Maximize / Minimize chrome controls
+    // Test Maximize / Minimize chrome controls (minimize hides via CSS `hidden` without unmounting)
     const maxBtn = screen.getByTestId("window-maximize-btn");
     expect(maxBtn).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(maxBtn);
     expect(maxBtn).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByTestId("window-minimize-btn"));
-    expect(screen.queryByTestId("desktop-window-skills")).not.toBeInTheDocument();
+    expect(screen.getByTestId("desktop-window-skills")).toHaveClass("hidden");
 
     // Click AI Code Editor icon -> opens Vercel Sandbox & MCP Tool Studio
     fireEvent.click(screen.getByRole("link", { name: "AI Code Editor" }));

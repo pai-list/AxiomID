@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import { BUS_EVENTS, emit } from "./agent-bus";
+import { useOptionalAuraWindows } from "./AuraWindowProvider";
 import {
   AXIOM_RESET_URL,
   DESKTOP_APP_IDS,
@@ -92,6 +93,7 @@ type Props = {
 
 export function DesktopIcons({ labels }: Props) {
   const { t, language } = useLanguage();
+  const auraWindows = useOptionalAuraWindows();
   const lang: Language = language === "ar" || language === "zh" || language === "hi" ? language : "en";
   const [filterCategory, setFilterCategory] = useState<DesktopFilterCategory>("all");
 
@@ -199,7 +201,11 @@ export function DesktopIcons({ labels }: Props) {
                 onClick={(e) => {
                   if (WINDOW_APPS.has(id) && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
                     e.preventDefault();
-                    emit(BUS_EVENTS.openApp, id);
+                    if (auraWindows) {
+                      auraWindows.openWindow(id);
+                    } else {
+                      emit(BUS_EVENTS.openApp, id);
+                    }
                   }
                 }}
                 className="flex flex-col items-center gap-2 rounded-xl text-cyan-400 transition-transform duration-200 group-hover:scale-105 group-hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"

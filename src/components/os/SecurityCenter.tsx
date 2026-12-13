@@ -493,7 +493,7 @@ export function SecurityCenter() {
       suppressHydrationWarning
       dir={dir}
       aria-label={copy.panelTitle}
-      className="fixed right-4 top-12 z-40 flex flex-col items-end gap-2"
+      className="fixed right-4 top-12 z-50 flex flex-col items-end gap-2"
     >
       <button
         type="button"

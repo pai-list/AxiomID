@@ -15,6 +15,7 @@ import {
   Terminal,
 } from "lucide-react";
 import { BUS_EVENTS, emit, on } from "./agent-bus";
+import { useOptionalAuraWindows } from "./AuraWindowProvider";
 import {
   AXIOM_RESET_URL,
   EVE_ASSISTANT_URL,
@@ -92,23 +93,33 @@ const DATE_LOCALES: Record<Language, string> = {
 
 export function DesktopTaskbar() {
   const { t, language, setLanguage } = useLanguage();
+  const auraWindows = useOptionalAuraWindows();
   const [now, setNow] = useState("");
   const [cpu, setCpu] = useState<string | null>(null);
   const [launcherOpen, setLauncherOpen] = useState(false);
-  const [windowState, setWindowState] = useState<{ openApps: string[]; activeApp: string | null }>({
+  const [windowState, setWindowState] = useState<{
+    openApps: string[];
+    activeApp: string | null;
+    minimizedApps: string[];
+  }>({
     openApps: [],
     activeApp: null,
+    minimizedApps: [],
   });
   const launcherRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    return on<{ openApps?: string[]; activeApp?: string | null }>(BUS_EVENTS.windowState, (payload) => {
-      if (!payload) return;
-      setWindowState({
-        openApps: Array.isArray(payload.openApps) ? payload.openApps : [],
-        activeApp: payload.activeApp ?? null,
-      });
-    });
+    return on<{ openApps?: string[]; activeApp?: string | null; minimizedApps?: string[] }>(
+      BUS_EVENTS.windowState,
+      (payload) => {
+        if (!payload) return;
+        setWindowState({
+          openApps: Array.isArray(payload.openApps) ? payload.openApps : [],
+          activeApp: payload.activeApp ?? null,
+          minimizedApps: Array.isArray(payload.minimizedApps) ? payload.minimizedApps : [],
+        });
+      },
+    );
   }, []);
 
   useEffect(() => {
@@ -194,13 +205,17 @@ export function DesktopTaskbar() {
                   href={href}
                   target={href.startsWith("http") ? "_blank" : undefined}
                   rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
-                  onClick={(e) => {
-                    setLauncherOpen(false);
-                    if (app && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                      e.preventDefault();
-                      emit(BUS_EVENTS.openApp, app);
-                    }
-                  }}
+                    onClick={(e) => {
+                      setLauncherOpen(false);
+                      if (app && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                        e.preventDefault();
+                        if (auraWindows) {
+                          auraWindows.openWindow(app);
+                        } else {
+                          emit(BUS_EVENTS.openApp, app);
+                        }
+                      }
+                    }}
                   className="group relative flex flex-col items-center gap-1.5 p-2 rounded-xl transition-all hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
                   <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-400/10 group-hover:bg-cyan-400/20 group-hover:scale-105 transition-all text-cyan-400">
@@ -286,48 +301,85 @@ export function DesktopTaskbar() {
         </div>
 
         <div className="h-10 w-px bg-white/30" aria-hidden="true" />
-        {windowState.openApps.length === 0 ? (
-          <span className="px-4 text-xs text-slate-400">{t("desktop_no_apps")}</span>
-        ) : (
-          <div className="flex items-center gap-1.5 px-1" role="tablist" aria-label="Open apps">
-            {windowState.openApps.map((appId) => {
-              const titleKey = APP_TITLE_KEYS[appId] ?? appId;
-              const translatedTitle = t(titleKey);
-              const catalogName = isDesktopAppId(appId)
-                ? MCP_APPS_CATALOG[appId].locales[lang].name
-                : undefined;
-              const fallback =
-                appId === "subdomains"
-                  ? sectionLabels.subdomainsTab
-                  : (catalogName ?? appId);
-              const label = translatedTitle !== titleKey ? translatedTitle : fallback;
-              const isActive = windowState.activeApp === appId;
-              return (
-                <div
-                  key={appId}
-                  role="tab"
-                  tabIndex={0}
-                  aria-selected={isActive}
-                  onClick={() => emit(BUS_EVENTS.openApp, appId)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      emit(BUS_EVENTS.openApp, appId);
-                    }
-                  }}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                    isActive
-                      ? "border border-cyan-400/40 bg-cyan-400/20 text-cyan-200"
-                      : "border border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
-                  }`}
-                >
-                  <SubdomainIcon id={appId} scope="taskbar" className="h-3.5 w-3.5 shrink-0" />
-                  <span>{label}</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        {(() => {
+          const openIds = auraWindows
+            ? auraWindows.windows.map((w) => w.id)
+            : windowState.openApps;
+          const activeId = auraWindows ? auraWindows.activeWindowId : windowState.activeApp;
+          const minimizedSet = new Set(
+            auraWindows
+              ? auraWindows.windows.filter((w) => w.minimized).map((w) => w.id)
+              : windowState.minimizedApps,
+          );
+
+          if (openIds.length === 0) {
+            return <span className="px-4 text-xs text-slate-400">{t("desktop_no_apps")}</span>;
+          }
+
+          return (
+            <div className="flex items-center gap-1.5 px-1" role="tablist" aria-label="Open apps">
+              {openIds.map((appId) => {
+                const titleKey = APP_TITLE_KEYS[appId] ?? appId;
+                const translatedTitle = t(titleKey);
+                const catalogName = isDesktopAppId(appId)
+                  ? MCP_APPS_CATALOG[appId].locales[lang].name
+                  : undefined;
+                const fallback =
+                  appId === "subdomains"
+                    ? sectionLabels.subdomainsTab
+                    : (catalogName ?? appId);
+                const label = translatedTitle !== titleKey ? translatedTitle : fallback;
+                const isMinimized = minimizedSet.has(appId);
+                const isActive = activeId === appId && !isMinimized;
+                const handleActivate = () => {
+                  if (auraWindows && isDesktopAppId(appId)) {
+                    auraWindows.toggleWindowFromTaskbar(appId);
+                  } else {
+                    emit(BUS_EVENTS.openApp, appId);
+                  }
+                };
+
+                return (
+                  <div
+                    key={appId}
+                    role="tab"
+                    tabIndex={0}
+                    aria-selected={isActive}
+                    data-testid={`taskbar-pill-${appId}`}
+                    data-minimized={isMinimized ? "true" : "false"}
+                    onClick={handleActivate}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleActivate();
+                      }
+                    }}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                      isActive
+                        ? "border border-cyan-400/45 bg-cyan-400/20 text-cyan-200 shadow-[0_0_16px_rgba(34,211,238,0.2)]"
+                        : isMinimized
+                          ? "border border-amber-400/25 bg-white/[0.04] text-white/60 hover:bg-white/10"
+                          : "border border-white/10 bg-white/5 text-white/75 hover:bg-white/10"
+                    }`}
+                  >
+                    <SubdomainIcon id={appId} scope="taskbar" className="h-3.5 w-3.5 shrink-0" />
+                    <span>{label}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isActive
+                          ? "bg-cyan-300 shadow-[0_0_8px_#67e8f9]"
+                          : isMinimized
+                            ? "bg-amber-400/80"
+                            : "bg-white/40"
+                      }`}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
         <div className="h-10 w-px bg-white/30" aria-hidden="true" />
 
         <div className="flex items-center gap-2">

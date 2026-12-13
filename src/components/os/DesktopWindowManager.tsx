@@ -11,9 +11,6 @@ import {
   ExternalLink,
   Globe,
   LayoutGrid,
-  Maximize2,
-  Minimize2,
-  Minus,
   NotebookPen,
   Play,
   Plus,
@@ -23,11 +20,10 @@ import {
   Star,
   Terminal,
   Trash2,
-  X,
 } from "lucide-react";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import { WALLPAPERS, WALLPAPER_STORAGE_KEY } from "@/lib/wallpapers";
-import { BUS_EVENTS, emit, on } from "./agent-bus";
+import { BUS_EVENTS, on } from "./agent-bus";
 import {
   ECOSYSTEM_PROVIDERS,
   EVE_ASSISTANT_URL,
@@ -43,6 +39,13 @@ import {
   type SubdomainEntry,
 } from "./subdomains-catalog";
 import { APP_GRADIENTS, SubdomainIcon } from "./SubdomainIcons";
+import { AURA_APPS, buildAuraEmbedUrl, isCoreAuraAppId } from "./aura-apps";
+import { AuraAppWindow } from "./AuraAppWindow";
+import {
+  AuraWindowProvider,
+  useOptionalAuraWindows,
+  type AuraWindowState,
+} from "./AuraWindowProvider";
 
 export type { DesktopAppId };
 
@@ -682,10 +685,12 @@ const DEFAULT_NOTES: AiNote[] = [
 const DEFAULT_LIVE_APPS = new Set<DesktopAppId>([
   "assistant",
   "axiom_reset",
+  "gspace",
   "skills",
   "mcp",
   "earn",
   "learn",
+  "settings",
   "automation",
   "autopilot",
 ]);
@@ -740,7 +745,22 @@ function isKnownDesktopAppId(value: unknown): value is DesktopAppId {
   return typeof value === "string" && isDesktopAppId(value);
 }
 
-export function DesktopWindowManager({
+export function DesktopWindowManager(props: {
+  initialApp?: DesktopAppId | null;
+  standalone?: boolean;
+} = {}) {
+  const existingCtx = useOptionalAuraWindows();
+  if (!existingCtx && !props.standalone) {
+    return (
+      <AuraWindowProvider>
+        <DesktopWindowManagerInner {...props} />
+      </AuraWindowProvider>
+    );
+  }
+  return <DesktopWindowManagerInner {...props} />;
+}
+
+function DesktopWindowManagerInner({
   initialApp = null,
   standalone = false,
 }: {
@@ -748,18 +768,22 @@ export function DesktopWindowManager({
   standalone?: boolean;
 } = {}) {
   const { language, setLanguage } = useLanguage();
+  const auraCtx = useOptionalAuraWindows();
   const lang: Language = language in COPY ? language : "en";
   const copy = COPY[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
 
-  const [openApps, setOpenApps] = useState<DesktopAppId[]>(() =>
-    initialApp ? [initialApp] : [],
-  );
-  const [activeApp, setActiveApp] = useState<DesktopAppId | null>(initialApp);
-  const [isMaximized, setIsMaximized] = useState(false);
+  const [standaloneApp, setStandaloneApp] = useState<DesktopAppId | null>(initialApp);
   const [appTabs, setAppTabs] = useState<Partial<Record<DesktopAppId, WindowTab>>>({});
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [iframeReloadKeys, setIframeReloadKeys] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (initialApp && auraCtx && !standalone) {
+      auraCtx.openWindow(initialApp);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Terminal state
   const [commandInput, setCommandInput] = useState("");
@@ -829,51 +853,42 @@ export function DesktopWindowManager({
     });
   }, [lang, pinnedOnly, pinnedSet, subdomainCategory, subdomainQuery]);
 
-  useEffect(() => {
-    emit(BUS_EVENTS.windowState, { openApps, activeApp });
-  }, [openApps, activeApp]);
+  const openApp = useCallback(
+    (id: DesktopAppId) => {
+      setAppTabs((prev) => (prev[id] ? prev : { ...prev, [id]: getDefaultWindowTab(id) }));
+      if (id !== "subdomains") {
+        setSelectedSubdomain(null);
+      }
+      if (standalone) {
+        setStandaloneApp(id);
+      } else {
+        auraCtx?.openWindow(id);
+      }
+    },
+    [auraCtx, standalone],
+  );
 
-  const openApp = useCallback((id: DesktopAppId) => {
-    setOpenApps((prev) => (prev.includes(id) ? prev : [...prev, id]));
-    setAppTabs((prev) => (prev[id] ? prev : { ...prev, [id]: getDefaultWindowTab(id) }));
-    if (id !== "subdomains") {
-      setSelectedSubdomain(null);
-    }
-    setActiveApp(id);
-  }, []);
-
   useEffect(() => {
+    if (!standalone) return;
     return on<unknown>(BUS_EVENTS.openApp, (payload) => {
       if (!isKnownDesktopAppId(payload)) return;
       openApp(payload);
     });
-  }, [openApp]);
+  }, [openApp, standalone]);
 
-  useEffect(() => {
-    if (!activeApp || standalone) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setActiveApp(null);
+  const closeApp = useCallback(
+    (id: DesktopAppId) => {
+      if (id === "subdomains") {
+        setSelectedSubdomain(null);
       }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [activeApp, standalone]);
-
-  const minimizeApp = useCallback(() => {
-    setActiveApp(null);
-  }, []);
-
-  const closeApp = useCallback((id: DesktopAppId) => {
-    if (id === "subdomains") {
-      setSelectedSubdomain(null);
-    }
-    setOpenApps((prev) => {
-      const next = prev.filter((item) => item !== id);
-      setActiveApp((current) => (current === id ? next[next.length - 1] ?? null : current));
-      return next;
-    });
-  }, []);
+      if (standalone) {
+        setStandaloneApp(null);
+      } else {
+        auraCtx?.closeWindow(id);
+      }
+    },
+    [auraCtx, standalone],
+  );
 
   const togglePinSubdomain = useCallback((id: string) => {
     setPinnedIds((prev) => {
@@ -1218,65 +1233,22 @@ export function DesktopWindowManager({
     [],
   );
 
-  if (!activeApp) return null;
+  const windowsToRender: AuraWindowState[] = standalone
+    ? standaloneApp
+      ? [
+          {
+            id: standaloneApp,
+            mode: "normal",
+            minimized: false,
+            zIndex: 20,
+            reloadKey: iframeReloadKeys[standaloneApp] ?? 0,
+            position: { x: 0, y: 0 },
+          },
+        ]
+      : []
+    : (auraCtx?.windows ?? []);
 
-  const appSpec = MCP_APPS_CATALOG[activeApp];
-  const primaryProvider = ECOSYSTEM_PROVIDERS[appSpec.primaryEcosystem];
-  const secondaryProvider = ECOSYSTEM_PROVIDERS[appSpec.secondaryEcosystem];
-  const isCustomCoreApp =
-    activeApp === "terminal" ||
-    activeApp === "notes" ||
-    activeApp === "agents" ||
-    activeApp === "subdomains" ||
-    activeApp === "gspace";
-
-  const activeTab: WindowTab = appTabs[activeApp] ?? getDefaultWindowTab(activeApp);
-  const inSubdomainPreview = activeApp === "subdomains" && selectedSubdomain !== null;
-  const externalAppUrl = appSpec.href.startsWith("http") ? appSpec.href : null;
-  const activeTargetUrl = inSubdomainPreview
-    ? resolveSubdomainHref(selectedSubdomain.id)
-    : externalAppUrl;
-  const activeEmbeddable = inSubdomainPreview
-    ? selectedSubdomain.embeddable
-    : appSpec.embeddable !== false;
-  const showModeTabs = Boolean(externalAppUrl) && activeApp !== "subdomains";
-  const eveVisible = activeApp === "assistant" && activeTab === "live";
-
-  const title = inSubdomainPreview
-    ? selectedSubdomain.locales[lang].name
-    : activeApp === "terminal"
-      ? copy.terminal.title
-      : activeApp === "notes"
-        ? copy.notes.title
-        : activeApp === "subdomains"
-          ? copy.subdomains.title
-          : activeApp === "gspace"
-            ? copy.gspace.title
-            : activeApp === "agents"
-              ? copy.agents.title
-              : appSpec.locales[lang].windowTitle;
-
-  const subtitle = inSubdomainPreview
-    ? `${selectedSubdomain.host} · ${selectedSubdomain.locales[lang].tagline}`
-    : activeApp === "terminal"
-      ? copy.terminal.subtitle
-      : activeApp === "notes"
-        ? copy.notes.subtitle
-        : activeApp === "subdomains"
-          ? copy.subdomains.subtitle
-          : activeApp === "gspace"
-            ? copy.gspace.subtitle
-            : activeApp === "agents"
-              ? copy.agents.subtitle
-              : appSpec.locales[lang].subtitle;
-
-  const titleIconId = inSubdomainPreview ? selectedSubdomain.id : activeApp;
-
-  const windowClass = standalone
-    ? "mx-auto flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#0b0d15]/95 shadow-[0_24px_70px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
-    : isMaximized
-      ? "fixed inset-2 top-12 bottom-20 z-50 flex flex-col overflow-hidden rounded-2xl border border-cyan-400/40 bg-[#0b0d15]/95 shadow-[0_24px_80px_rgba(0,0,0,0.9)] backdrop-blur-2xl"
-      : "fixed inset-x-4 top-14 bottom-24 z-50 mx-auto flex max-w-4xl flex-col overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#0b0d15]/95 shadow-[0_24px_70px_rgba(0,0,0,0.85)] backdrop-blur-2xl";
+  if (windowsToRender.length === 0) return null;
 
   const renderSecureLaunchCard = (opts: {
     testId: string;
@@ -1337,161 +1309,129 @@ export function DesktopWindowManager({
     );
   };
 
-  return (
-    <section
-      dir={dir}
-      role={standalone ? "region" : "dialog"}
-      aria-modal="false"
-      aria-label={title}
-      data-testid={`desktop-window-${activeApp}`}
-      className={windowClass}
-    >
-      {/* Window Title Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/50 px-4 py-2.5">
-        <div className="flex items-center gap-2.5 min-w-0">
-          {inSubdomainPreview && (
-            <button
-              type="button"
-              data-testid="subdomain-back-btn"
-              onClick={() => setSelectedSubdomain(null)}
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              {copy.subdomains.backToDirectory}
-            </button>
-          )}
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-cyan-500/10">
-            <SubdomainIcon id={titleIconId} scope="window" className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="truncate font-mono text-xs font-bold text-white">{title}</h2>
-            <p className="truncate font-mono text-[10px] text-white/50">{subtitle}</p>
-          </div>
-        </div>
+  const renderWindow = (win: AuraWindowState) => {
+    const activeApp = win.id;
+    const isActive = standalone ? true : auraCtx?.activeWindowId === activeApp && !win.minimized;
+    const appSpec = MCP_APPS_CATALOG[activeApp];
+    const primaryProvider = ECOSYSTEM_PROVIDERS[appSpec.primaryEcosystem];
+    const secondaryProvider = ECOSYSTEM_PROVIDERS[appSpec.secondaryEcosystem];
+    const coreApp = isCoreAuraAppId(activeApp) ? AURA_APPS[activeApp] : null;
+    const isIframeCoreApp = coreApp?.kind === "iframe";
 
-        <div className="flex items-center gap-1.5">
-          {standalone && (
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              AuraOS Desktop
-            </Link>
-          )}
-          {activeApp === "terminal" && !standalone && (
-            <>
-              <a
-                href="/harness"
-                className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                {copy.openFullPage}
-                <ExternalLink className="h-3 w-3" />
-              </a>
-              <a
-                href={resolveSubdomainHref("harness")}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/70 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                {copy.openLiveSubdomain}
-              </a>
-            </>
-          )}
-          {activeApp === "notes" && !standalone && (
-            <>
-              <a
-                href="/memory"
-                className="inline-flex items-center gap-1 rounded-lg border border-purple-400/30 bg-purple-500/10 px-2.5 py-1 font-mono text-[10px] text-purple-200 hover:bg-purple-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                {copy.openFullPage}
-                <ExternalLink className="h-3 w-3" />
-              </a>
-              <a
-                href={resolveSubdomainHref("memory")}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/70 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                {copy.openLiveSubdomain}
-              </a>
-            </>
-          )}
-          {activeApp === "subdomains" && !inSubdomainPreview && (
-            <a
-              href={resolveSubdomainHref("index")}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-            >
-              index.axiomid.app
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          )}
-          {activeApp === "gspace" && (
-            <a
-              href={resolveSubdomainHref("gspace")}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-            >
-              gspace.axiomid.app
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          )}
-          {activeApp === "agents" && (
-            <a
-              href="/dashboard"
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-            >
-              {copy.agents.openDashboard}
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          )}
-          {!isCustomCoreApp && externalAppUrl && (
-            <a
-              href={externalAppUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-            >
-              {copy.openLiveSubdomain}
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          )}
-          {!standalone && (
-            <>
-              <button
-                type="button"
-                data-testid="window-minimize-btn"
-                onClick={minimizeApp}
-                aria-label={copy.windowChrome.minimize}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                data-testid="window-maximize-btn"
-                aria-pressed={isMaximized}
-                onClick={() => setIsMaximized((prev) => !prev)}
-                aria-label={isMaximized ? copy.windowChrome.restore : copy.windowChrome.maximize}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                {isMaximized ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => closeApp(activeApp)}
-                aria-label={copy.close}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:bg-rose-500/20 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+    // The 4 native modals stay native; the 6 navigating icons (gspace, skills, mcp, earn, learn, settings) open as iframe windows
+    const isCustomCoreApp =
+      activeApp === "terminal" ||
+      activeApp === "notes" ||
+      activeApp === "agents" ||
+      activeApp === "subdomains";
+
+    const activeTab: WindowTab = appTabs[activeApp] ?? getDefaultWindowTab(activeApp);
+    const inSubdomainPreview = activeApp === "subdomains" && selectedSubdomain !== null;
+    const externalAppUrl = isIframeCoreApp
+      ? coreApp.href
+      : appSpec.href.startsWith("http")
+        ? appSpec.href
+        : null;
+    const embedIframeUrl = isIframeCoreApp
+      ? (coreApp.embedUrl ?? buildAuraEmbedUrl(coreApp.href))
+      : externalAppUrl && appSpec.embeddable !== false
+        ? buildAuraEmbedUrl(externalAppUrl)
+        : null;
+    const activeTargetUrl = inSubdomainPreview
+      ? resolveSubdomainHref(selectedSubdomain.id)
+      : externalAppUrl;
+    const activeEmbeddable = inSubdomainPreview
+      ? selectedSubdomain.embeddable
+      : isIframeCoreApp || appSpec.embeddable !== false;
+    const showModeTabs = Boolean(externalAppUrl) && activeApp !== "subdomains";
+    const eveVisible = activeApp === "assistant" && activeTab === "live";
+    const hasIframe =
+      activeTab === "live" &&
+      activeEmbeddable &&
+      (Boolean(embedIframeUrl) || activeApp === "assistant");
+
+    const title = inSubdomainPreview
+      ? selectedSubdomain.locales[lang].name
+      : activeApp === "terminal"
+        ? copy.terminal.title
+        : activeApp === "notes"
+          ? copy.notes.title
+          : activeApp === "subdomains"
+            ? copy.subdomains.title
+            : activeApp === "gspace"
+              ? copy.gspace.title
+              : activeApp === "agents"
+                ? copy.agents.title
+                : appSpec.locales[lang].windowTitle;
+
+    const subtitle = inSubdomainPreview
+      ? `${selectedSubdomain.host} · ${selectedSubdomain.locales[lang].tagline}`
+      : activeApp === "terminal"
+        ? copy.terminal.subtitle
+        : activeApp === "notes"
+          ? copy.notes.subtitle
+          : activeApp === "subdomains"
+            ? copy.subdomains.subtitle
+            : activeApp === "gspace"
+              ? copy.gspace.subtitle
+              : activeApp === "agents"
+                ? copy.agents.subtitle
+                : appSpec.locales[lang].subtitle;
+
+    const titleIconId = inSubdomainPreview ? selectedSubdomain.id : activeApp;
+
+    const headerLeftExtra = inSubdomainPreview ? (
+      <button
+        type="button"
+        data-testid="subdomain-back-btn"
+        onClick={() => setSelectedSubdomain(null)}
+        className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+      >
+        <ArrowLeft className="h-3 w-3" />
+        {copy.subdomains.backToDirectory}
+      </button>
+    ) : null;
+
+    const headerRightExtra = (
+      <>
+        {standalone && (
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            AuraOS Desktop
+          </Link>
+        )}
+        {activeApp === "terminal" && !standalone && (
+          <a
+            href="/harness"
+            className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          >
+            {copy.openFullPage}
+          </a>
+        )}
+        {activeApp === "notes" && !standalone && (
+          <a
+            href="/memory"
+            className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-purple-400/30 bg-purple-500/10 px-2 py-1 font-mono text-[10px] text-purple-200 hover:bg-purple-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          >
+            {copy.openFullPage}
+          </a>
+        )}
+        {activeApp === "agents" && (
+          <a
+            href="/dashboard"
+            className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          >
+            {copy.agents.openDashboard}
+          </a>
+        )}
+      </>
+    );
+
+    const windowBody = (
+      <>
 
       {/* Live Address Bar + 3-Tab Mode Switcher (when viewing live subdomain or web app) */}
       {(activeTargetUrl || showModeTabs) && (
@@ -2254,22 +2194,41 @@ export function DesktopWindowManager({
           )
         )}
 
-        {/* Generic Live View for Embeddable Subdomain / Web Apps (excluding assistant which stays session-preserved below) */}
+        {/* Generic Live View for Embeddable Subdomain / Web Apps (including the 6 ?embed=aura iframe portals) */}
         {!isCustomCoreApp &&
           activeApp !== "assistant" &&
           activeTab === "live" &&
           externalAppUrl &&
-          (activeEmbeddable ? (
-            <div className="overflow-hidden rounded-xl border border-cyan-400/30 bg-black/80 shadow-[0_14px_45px_rgba(0,0,0,0.65)]">
-              <iframe
-                key={iframeReloadKeys[activeApp] ?? 0}
-                src={externalAppUrl}
-                title={appSpec.locales[lang].windowTitle}
-                data-testid={`live-app-iframe-${activeApp}`}
-                loading="lazy"
-                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                className="h-[400px] w-full border-0 bg-[#050811]"
-              />
+          (activeEmbeddable && embedIframeUrl ? (
+            <div className="flex flex-1 flex-col gap-2">
+              {activeApp === "gspace" && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/25 bg-black/50 px-3 py-2 font-mono text-[11px]">
+                  <span className="text-cyan-200">
+                    {copy.gspace.attentionLabel}: <strong>{gspaceTelemetry.attention}%</strong> ·{" "}
+                    {gspaceTelemetry.consciousness}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={syncingGspace}
+                    onClick={() => void syncGspaceTelemetry()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/20 px-2.5 py-1 text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50"
+                  >
+                    {syncingGspace ? copy.gspace.syncing : copy.gspace.syncBtn}
+                  </button>
+                </div>
+              )}
+              <div className="relative flex-1 overflow-hidden rounded-xl border border-cyan-400/30 bg-black/80 shadow-[0_14px_45px_rgba(0,0,0,0.65)]">
+                <iframe
+                  ref={(el) => auraCtx?.registerIframe(activeApp, el)}
+                  key={`${win.reloadKey}-${iframeReloadKeys[activeApp] ?? 0}`}
+                  src={embedIframeUrl}
+                  title={appSpec.locales[lang].windowTitle}
+                  data-testid={`live-app-iframe-${activeApp}`}
+                  loading="lazy"
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                  className="h-full min-h-[400px] w-full border-0 bg-[#050811]"
+                />
+              </div>
             </div>
           ) : (
             renderSecureLaunchCard({
@@ -2520,7 +2479,7 @@ export function DesktopWindowManager({
         )}
 
         {/* Eve AI Assistant Session-Preserving Container */}
-        {openApps.includes("assistant") && (
+        {activeApp === "assistant" && (
           <div
             className={eveVisible ? "space-y-3" : "hidden"}
             aria-hidden={!eveVisible}
@@ -2553,7 +2512,8 @@ export function DesktopWindowManager({
                 </div>
               </div>
               <iframe
-                key={iframeReloadKeys.assistant ?? 0}
+                ref={(el) => auraCtx?.registerIframe("assistant", el)}
+                key={`${win.reloadKey}-${iframeReloadKeys.assistant ?? 0}`}
                 src={EVE_ASSISTANT_URL}
                 title={copy.eve.iframeTitle}
                 data-testid="eve-live-iframe"
@@ -2597,6 +2557,85 @@ export function DesktopWindowManager({
           </div>
         )}
       </div>
-    </section>
+      </>
+    );
+
+    if (standalone) {
+      return (
+        <section
+          key={activeApp}
+          dir={dir}
+          role="region"
+          aria-label={title}
+          data-testid={`desktop-window-${activeApp}`}
+          className="mx-auto flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#0b0d15]/95 shadow-[0_24px_70px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/50 px-4 py-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {headerLeftExtra}
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-cyan-500/10">
+                <SubdomainIcon id={titleIconId} scope="window" className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="truncate font-mono text-xs font-bold text-white">{title}</h2>
+                <p className="truncate font-mono text-[10px] text-white/50">{subtitle}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">{headerRightExtra}</div>
+          </div>
+          {windowBody}
+        </section>
+      );
+    }
+
+    return (
+      <AuraAppWindow
+        key={activeApp}
+        appId={activeApp}
+        iconId={titleIconId}
+        title={title}
+        subtitle={subtitle}
+        dir={dir}
+        mode={win.mode}
+        minimized={win.minimized}
+        isActive={isActive}
+        zIndex={win.zIndex}
+        position={win.position}
+        externalUrl={activeTargetUrl}
+        hasIframe={hasIframe}
+        headerLeftExtra={headerLeftExtra}
+        headerRightExtra={headerRightExtra}
+        onFocus={() => auraCtx?.focusWindow(activeApp)}
+        onClose={() => closeApp(activeApp)}
+        onMinimize={() => auraCtx?.minimizeWindow(activeApp)}
+        onToggleMaximize={() => auraCtx?.toggleMaximize(activeApp)}
+        onSplitLeft={() => auraCtx?.snapWindow(activeApp, "split-left")}
+        onSplitRight={() => auraCtx?.snapWindow(activeApp, "split-right")}
+        onReload={
+          hasIframe
+            ? () => {
+                auraCtx?.reloadWindow(activeApp);
+                bumpFrameKey(inSubdomainPreview ? selectedSubdomain.id : activeApp);
+              }
+            : undefined
+        }
+        onPositionChange={(x, y) => auraCtx?.updateWindowPosition(activeApp, x, y)}
+      >
+        {windowBody}
+      </AuraAppWindow>
+    );
+  };
+
+  if (standalone) {
+    return renderWindow(windowsToRender[0]);
+  }
+
+  return (
+    <div
+      data-testid="aura-window-stage"
+      className="fixed inset-x-0 top-11 bottom-16 pointer-events-none z-30"
+    >
+      {windowsToRender.map((win) => renderWindow(win))}
+    </div>
   );
 }
