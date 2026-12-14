@@ -1,5 +1,6 @@
 import { logger } from '@/lib/logger';
 import { NextRequest } from 'next/server';
+import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { apiError, apiSuccess, rateLimitHeaders } from '@/lib/errors';
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limiter';
@@ -7,12 +8,20 @@ import { getClientIp } from '@/lib/ip';
 import { SlugParamSchema } from '@/lib/validators';
 import { requireAuth } from '@/lib/auth-middleware';
 
+const SkillPayBodySchema = z.object({
+  paymentId: z.string().trim().min(1).max(200).optional(),
+});
+
 /**
  * POST /api/skills/[slug]/pay — Verify Pi payment for a paid skill.
  * Returns 402 Payment Required if skill has a price and payment is not verified.
  *
- * x402 pattern: client pays via Pi SDK, then calls this endpoint with the payment ID
- * to verify and grant access.
+ * Security boundary:
+ * - Enforces payment ownership (`userId: auth.user.id`).
+ * - Enforces unconsumed RELEASED payment (`consumedByInstallationId: null`).
+ * - Enforces `amount >= skill.pricePi`.
+ * - Requires valid JSON metadata explicitly matching `skillId` or `skillSlug`
+ *   (and rejects any mismatch on either field).
  */
 export async function POST(
   request: NextRequest,
@@ -40,7 +49,12 @@ export async function POST(
     return apiError('VALIDATION_ERROR', 'Invalid JSON body');
   }
 
-  const { paymentId } = body as { paymentId?: string };
+  const parsedBody = SkillPayBodySchema.safeParse(body);
+  if (!parsedBody.success) {
+    return apiError('VALIDATION_ERROR', parsedBody.error.issues[0].message, parsedBody.error.issues);
+  }
+
+  const { paymentId } = parsedBody.data;
 
   try {
     const skill = await prisma.skill.findUnique({ where: { slug } });
@@ -64,33 +78,58 @@ export async function POST(
       }, 402);
     }
 
-    // Verify payment exists and is valid
+    // Verify payment belongs to authenticated user, is RELEASED, and has not been consumed.
     const payment = await prisma.piPayment.findFirst({
       where: {
-        paymentId: paymentId,
+        paymentId,
+        userId: auth.user.id,
         status: 'RELEASED',
+        consumedByInstallationId: null,
       },
     });
 
     if (!payment) {
-      return apiError('PAYMENT_VERIFICATION_FAILED', 'Invalid or incomplete payment');
+      return apiError('PAYMENT_VERIFICATION_FAILED', 'Invalid, already consumed, or incomplete payment');
     }
 
-    // Check if payment metadata references this skill
-    if (payment.metadata) {
-      try {
-        const meta = JSON.parse(payment.metadata);
-        if (meta.skillSlug && meta.skillSlug !== slug) {
-          return apiError('PAYMENT_MISMATCH', 'Payment is for a different skill');
-        }
-      } catch {
-        // metadata isn't JSON — skip cross-skill check
+    // Verify paid amount covers the skill's price.
+    if (payment.amount < skill.pricePi) {
+      return apiError('PAYMENT_INVALID', 'Payment amount is less than required skill price');
+    }
+
+    // Require valid JSON metadata explicitly bound to this skill (by skillId or skillSlug).
+    if (!payment.metadata) {
+      return apiError('PAYMENT_MISMATCH', 'Payment metadata is missing skill binding');
+    }
+
+    let meta: Record<string, unknown>;
+    try {
+      const parsedMeta: unknown = JSON.parse(payment.metadata);
+      if (typeof parsedMeta !== 'object' || parsedMeta === null || Array.isArray(parsedMeta)) {
+        return apiError('PAYMENT_MISMATCH', 'Invalid payment metadata format');
       }
+      meta = parsedMeta as Record<string, unknown>;
+    } catch {
+      return apiError('PAYMENT_MISMATCH', 'Corrupted payment metadata');
+    }
+
+    const metaSkillId = typeof meta.skillId === 'string' ? meta.skillId : undefined;
+    const metaSkillSlug = typeof meta.skillSlug === 'string' ? meta.skillSlug : undefined;
+
+    if (metaSkillId && metaSkillId !== skill.id) {
+      return apiError('PAYMENT_MISMATCH', 'Payment is for a different skill');
+    }
+    if (metaSkillSlug && metaSkillSlug !== skill.slug) {
+      return apiError('PAYMENT_MISMATCH', 'Payment is for a different skill');
+    }
+    if (!metaSkillId && !metaSkillSlug) {
+      return apiError('PAYMENT_MISMATCH', 'Payment metadata does not reference this skill');
     }
 
     return apiSuccess({
       access: 'granted',
       paymentId: payment.id,
+      skillId: skill.id,
       skillSlug: slug,
     });
   } catch (error) {

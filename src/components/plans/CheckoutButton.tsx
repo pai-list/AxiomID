@@ -13,9 +13,14 @@ export function CheckoutButton({ plan }: { plan: Plan }) {
   const checkout = async () => {
     setState("pending");
     try {
-      const res = await fetch(`/api/plans/checkout?plan=${plan}`, { method: "POST" });
-      const body = (await res.json()) as { message?: string };
-      if (!res.ok) throw new Error(body.message ?? "checkout failed");
+      const token =
+        typeof window !== "undefined" ? window.localStorage.getItem("pi_access_token") : null;
+      const init: RequestInit = token
+        ? { method: "POST", headers: { Authorization: `Bearer ${token}` } }
+        : { method: "POST" };
+      const res = await fetch(`/api/plans/checkout?plan=${plan}`, init);
+      const body = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) throw new Error(body.message ?? body.error ?? "checkout failed");
       setMessage(body.message ?? t("plan_provision_pending"));
       setState("ok");
     } catch (err) {

@@ -127,11 +127,53 @@ export interface AnchorResult {
 }
 
 /**
+ * Submits a client-signed Stellar XDR anchor transaction without ever touching
+ * a user's raw Stellar secret key on the server (Zero Raw Keys Policy).
+ *
+ * Verifies:
+ * 1. The XDR decodes to a valid Stellar Transaction on the active network.
+ * 2. The transaction carries at least one cryptographic signature.
+ * 3. The transaction's text memo matches the canonical SHA-256 hash prefix of `signedVc`.
+ */
+export async function submitSignedAnchorXdr(
+  signedVc: Record<string, unknown>,
+  signedXdr: string,
+): Promise<AnchorResult> {
+  const passphrase = getNetworkPassphrase();
+  const parsedTx = StellarSdk.TransactionBuilder.fromXDR(signedXdr, passphrase);
+
+  if (!(parsedTx instanceof StellarSdk.Transaction)) {
+    throw new Error("Expected a standard Stellar Transaction XDR");
+  }
+  if (!parsedTx.signatures || parsedTx.signatures.length === 0) {
+    throw new Error("Stellar transaction must be signed client-side before submission");
+  }
+
+  const vcHash = computeVcHash(signedVc);
+  const expectedMemo = vcHash.slice(0, 28);
+  const actualMemo =
+    parsedTx.memo.type === "text" && typeof parsedTx.memo.value === "string"
+      ? parsedTx.memo.value
+      : "";
+
+  if (actualMemo !== expectedMemo) {
+    throw new Error("Transaction memo does not match Verifiable Credential hash");
+  }
+
+  const { stellarTxId } = await submitAnchorTransaction(parsedTx);
+
+  return {
+    txHash: vcHash,
+    stellarTxId,
+    memo: expectedMemo,
+    timestamp: new Date().toISOString(),
+  };
+}
+
+/**
  * Anchors a signed VC on the Stellar blockchain.
- * 1. Computes the VC hash
- * 2. Builds a transaction with the hash as memo
- * 3. Signs with the user's secret key
- * 4. Submits to Horizon
+ * @deprecated Violates Zero Raw Keys Policy if called server-side. Prefer
+ * `buildAnchorTransaction` (prepare unsigned XDR) + client signing + `submitSignedAnchorXdr`.
  */
 export async function anchorVcHash(
   signedVc: Record<string, unknown>,

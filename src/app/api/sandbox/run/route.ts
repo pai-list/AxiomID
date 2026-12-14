@@ -4,7 +4,7 @@ import { apiError, apiSuccess, rateLimitHeaders } from "@/lib/errors";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limiter";
 import { getClientIp } from "@/lib/ip";
 import { requireAuth } from "@/lib/auth-middleware";
-import { scanScript } from "@/lib/sandbox/ast-scanner";
+import { scanCommandArgs } from "@/lib/sandbox/ast-scanner";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -56,8 +56,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const combinedInput = [command, ...args].join(" ");
-  const scan = scanScript(combinedInput);
+  const scan = scanCommandArgs(command, args);
   if (!scan.allowed) {
     return apiError("FORBIDDEN", `Sandbox execution blocked: ${scan.reason}`);
   }
@@ -67,8 +66,12 @@ export async function POST(request: NextRequest) {
 
   try {
     const { Sandbox } = await import("@vercel/sandbox");
+    // Defense-in-depth: never inject platform AI Gateway credentials into
+    // user-supplied sandbox executions, enforce deny-all egress networking,
+    // and bound execution lifetime to 15 seconds.
     sandbox = await Sandbox.create({
-      credentials: { aiGateway: true },
+      networkPolicy: "deny-all",
+      timeout: 15_000,
     });
 
     const result = await sandbox.runCommand(command, args);
@@ -82,6 +85,7 @@ export async function POST(request: NextRequest) {
       stderr,
       durationMs: Math.max(1, Date.now() - startedAt),
       zeroRawKeys: true,
+      networkIsolated: true,
     });
   } catch (error) {
     logger.error("[SANDBOX-RUN] Execution error:", error);
