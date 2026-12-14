@@ -4,6 +4,7 @@ import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limiter";
 import { getClientIp } from "@/lib/ip";
 import { logger } from "@/lib/logger";
 import { requireAuth } from "@/lib/auth-middleware";
+import { createPiDid } from "@/lib/did";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
         name: parsed.data.name || "My Agent",
         description: parsed.data.description || null,
         status: "INACTIVE",
-        did: user.did ? `${user.did}:agent` : `did:axiom:pi:${user.piUsername || user.piUid || user.id}:agent`,
+        did: user.did ? `${user.did}:agent` : `${createPiDid(user.piUid || user.id)}:agent`,
       },
     });
 

@@ -71,7 +71,7 @@ curl -X POST https://axiomid.app/api/oauth2/token \\
 ## DID Format
 
 \`\`\`
-did:axiom:axiomid.app:pi:{uid}
+did:axiom:pi:<uid>
 \`\`\`
 
 ## Scopes

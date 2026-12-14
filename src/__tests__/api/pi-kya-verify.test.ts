@@ -51,7 +51,7 @@ jest.mock('@/lib/prisma', () => ({
     stamp: { findUnique: jest.fn().mockResolvedValue(null) },
     action: { create: jest.fn(), findFirst: jest.fn().mockResolvedValue({ hash: 'prev-hash' }) },
     xpLedger: { create: jest.fn(), count: jest.fn().mockResolvedValue(0) },
-    $transaction: jest.fn(async (fn: any) => fn({
+    $transaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn({
       stamp: {
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({}),
@@ -66,6 +66,7 @@ jest.mock('@/lib/prisma', () => ({
   },
 }));
 
+import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/pi/kya/verify/route';
 import { requireAuth } from '@/lib/auth-middleware';
 import { verifyKycServerSide } from '@/lib/pi-kyc';
@@ -81,11 +82,11 @@ const mockComputeTrust = computeTrustScore as jest.Mock;
 const mockCheckRateLimit = checkRateLimit as jest.Mock;
 
 function mockPostRequest(body: unknown) {
-  return new Request('http://localhost/api/pi/kya/verify', {
+  return new NextRequest('http://localhost/api/pi/kya/verify', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: typeof body === 'string' ? body : JSON.stringify(body),
-  }) as any;
+  });
 }
 
 describe('POST /api/pi/kya/verify', () => {
@@ -287,7 +288,7 @@ describe('POST /api/pi/kya/verify — idempotency (existing stamp)', () => {
     const existingStamp = { id: 'stamp-1', type: 'complete_kyc', userId: 'user-1' };
     const stampCreateMock = jest.fn();
 
-    (prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn: any) =>
+    (prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn: (tx: unknown) => unknown) =>
       fn({
         stamp: {
           findUnique: jest.fn().mockResolvedValue(existingStamp),
@@ -346,7 +347,6 @@ describe('POST /api/pi/kya/verify — idempotency (existing stamp)', () => {
 // ---------------------------------------------------------------------------
 
 describe('POST /api/pi/kya/verify — action hash-chain (PR change)', () => {
-  let capturedTx: any;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -370,7 +370,7 @@ describe('POST /api/pi/kya/verify — action hash-chain (PR change)', () => {
   it('uses GENESIS_HASH as parentHash when no prior action exists', async () => {
     const { calculateActionHash, GENESIS_HASH } = jest.requireMock('@/lib/trust-chain');
 
-    (prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn: any) =>
+    (prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn: (tx: unknown) => unknown) =>
       fn({
         stamp: {
           findUnique: jest.fn().mockResolvedValue(null),
@@ -398,7 +398,7 @@ describe('POST /api/pi/kya/verify — action hash-chain (PR change)', () => {
     const { calculateActionHash } = jest.requireMock('@/lib/trust-chain');
     const previousHash = 'b'.repeat(64);
 
-    (prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn: any) =>
+    (prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn: (tx: unknown) => unknown) =>
       fn({
         stamp: {
           findUnique: jest.fn().mockResolvedValue(null),
@@ -425,7 +425,7 @@ describe('POST /api/pi/kya/verify — action hash-chain (PR change)', () => {
   it('stores the computed hash and parentHash when creating an action record', async () => {
     const actionCreateMock = jest.fn().mockResolvedValue({});
 
-    (prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn: any) =>
+    (prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn: (tx: unknown) => unknown) =>
       fn({
         stamp: {
           findUnique: jest.fn().mockResolvedValue(null),
@@ -484,7 +484,7 @@ describe('POST /api/pi/kya/verify — tier recalculation (PR change)', () => {
 
     const userUpdateMock = jest.fn().mockResolvedValue({ xp: 200 });
 
-    (prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn: any) =>
+    (prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn: (tx: unknown) => unknown) =>
       fn({
         stamp: {
           findUnique: jest.fn().mockResolvedValue(null),
@@ -521,7 +521,7 @@ describe('POST /api/pi/kya/verify — tier recalculation (PR change)', () => {
 
     const userUpdateMock = jest.fn().mockResolvedValue({ xp: 300 });
 
-    (prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn: any) =>
+    (prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn: (tx: unknown) => unknown) =>
       fn({
         stamp: {
           findUnique: jest.fn().mockResolvedValue(null),
@@ -543,5 +543,54 @@ describe('POST /api/pi/kya/verify — tier recalculation (PR change)', () => {
     // Two updates only: KYC status write + XP increment. No tier update since
     // calculateTier(300) = 'Citizen' = same as user.tier.
     expect(userUpdateMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does NOT mark user VERIFIED when only a Pi Testnet RELEASED payment exists', async () => {
+    mockVerifyKyc.mockResolvedValue({
+      uid: 'pi-123',
+      kycVerified: false,
+      walletAddress: null,
+      username: 'testuser',
+    });
+    mockVerifyWithPiVerify.mockResolvedValue({ verified: false, uid: 'pi-123', provider: 'pi_verify' });
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: 'user-1',
+      xp: 0,
+      tier: 'Visitor',
+      stamps: [],
+      payments: [{ id: 'pay-test', network: 'Pi Testnet' }],
+      lastActive: null,
+    });
+
+    const req = mockPostRequest({ accessToken: 'valid-token' });
+    const res = await POST(req);
+    const data = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(data.kycStatus).toBe('PENDING');
+  });
+
+  it('marks user VERIFIED when a Pi Network (Mainnet) RELEASED payment exists', async () => {
+    mockVerifyKyc.mockResolvedValue({
+      uid: 'pi-123',
+      kycVerified: false,
+      walletAddress: null,
+      username: 'testuser',
+    });
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: 'user-1',
+      xp: 0,
+      tier: 'Visitor',
+      stamps: [],
+      payments: [{ id: 'pay-main', network: 'Pi Network' }],
+      lastActive: null,
+    });
+
+    const req = mockPostRequest({ accessToken: 'valid-token' });
+    const res = await POST(req);
+    const data = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(data.kycStatus).toBe('VERIFIED');
   });
 });

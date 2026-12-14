@@ -201,9 +201,10 @@ async function handleToolCall(
     }
 
     case "did_create": {
-      const piUsername = args.piUsername as string;
-      const did = `did:axiom:axiomid.app:pi:${encodeURIComponent(piUsername)}`;
-      return { did, piUsername, trustScore: (args.trustLevel as number) || 0.1, created: new Date().toISOString() };
+      const piUid = (args.piUid as string | undefined) || (args.piUsername as string);
+      const piUsername = args.piUsername as string | undefined;
+      const did = `did:axiom:pi:${encodeURIComponent(piUid)}`;
+      return { did, piUid, piUsername, trustScore: (args.trustLevel as number) || 0.1, created: new Date().toISOString() };
     }
 
     case "trust_score": {

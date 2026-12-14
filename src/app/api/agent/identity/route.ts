@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import crypto from "crypto";
 import { apiError, apiSuccess, rateLimitHeaders } from "@/lib/errors";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limiter";
 import { getClientIp } from "@/lib/ip";
@@ -7,17 +6,8 @@ import { logger } from "@/lib/logger";
 import { AgentIdentitySchema } from "@/lib/validators";
 import { createIdentityAssertion, verifyPiTokenWithJwks } from "@/lib/auth-tokens";
 import { createClaimToken } from "@/lib/claim-ceremony";
+import { createPiDid, deriveDid } from "@/lib/did";
 import { prisma } from "@/lib/prisma";
-
-/**
- * Derives a deterministic DID from an assertion string.
- *
- * @returns A DID string with the format `did:axiom:user:` followed by the first 16 hex characters of the UTF-8-encoded assertion.
- */
-function deriveDid(assertion: string): string {
-  const hash = crypto.createHash("sha256").update(assertion).digest("hex").slice(0, 16);
-  return `did:axiom:user:${hash}`;
-}
 
 /**
  * Processes an agent identity request and returns either a scoped identity assertion or a claim token.
@@ -57,7 +47,7 @@ export async function POST(request: NextRequest) {
           where: { piUid: payload.sub },
           select: { did: true },
         });
-        did = dbUser?.did || "did:axiom:axiomid.app:pi:" + payload.sub;
+        did = dbUser?.did || createPiDid(payload.sub);
       } catch (err) {
         if (process.env.NODE_ENV !== "production") {
           logger.warn("[AGENT-IDENTITY] Pi JWKS verification failed, falling back to deterministic DID for dev");

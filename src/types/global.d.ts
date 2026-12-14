@@ -42,22 +42,45 @@ declare global {
     onError: (error: Error, payment?: PiPaymentDTO) => void;
   }
 
+  type PiAdType = "interstitial" | "rewarded";
+
+  interface PiIsAdReadyResponse {
+    type: PiAdType;
+    ready: boolean;
+  }
+
+  interface PiRequestAdResponse {
+    type: PiAdType;
+    result: "AD_LOADED" | "AD_FAILED_TO_LOAD" | "AD_NOT_AVAILABLE" | "ADS_NOT_SUPPORTED";
+  }
+
+  interface PiShowAdResponse {
+    type?: PiAdType;
+    result:
+      | "AD_REWARDED"
+      | "AD_CLOSED"
+      | "AD_DISPLAY_ERROR"
+      | "AD_NETWORK_ERROR"
+      | "AD_NOT_AVAILABLE"
+      | "ADS_NOT_SUPPORTED"
+      | "USER_UNAUTHENTICATED"
+      | "AD_ERROR";
+    adId?: string;
+  }
+
   interface PiAdsInstance {
-    isAdReady: (adType: "interstitial" | "rewarded") => Promise<boolean>;
-    requestAd: (adType: "interstitial" | "rewarded") => Promise<void>;
-    showAd: (adType: "interstitial" | "rewarded") => Promise<{
-      result: "AD_REWARDED" | "AD_CLOSED" | "AD_ERROR";
-      adId?: string;
-    }>;
+    isAdReady: (adType: PiAdType) => Promise<PiIsAdReadyResponse | boolean>;
+    requestAd: (adType: PiAdType) => Promise<PiRequestAdResponse | void>;
+    showAd: (adType: PiAdType) => Promise<PiShowAdResponse>;
   }
 
   interface PiNativeFeatures {
-    openShareDialog: (data: {
+    openShareDialog?: (data: {
       title: string;
       text: string;
       url: string;
     }) => Promise<void>;
-    openConsentDialog: (data: {
+    openConsentDialog?: (data: {
       header: string;
       description: string;
       consentItems: { label: string; value: boolean }[];
@@ -84,7 +107,12 @@ declare global {
       },
       callbacks: PiPaymentCallbacks
     ) => Promise<PiPaymentDTO>;
-    nativeFeature: PiNativeFeatures;
+    /** Official Pi SDK v2 native share sheet: Pi.openShareDialog(title, message) */
+    openShareDialog?: (title: string, message: string) => void | Promise<void>;
+    /** Official Pi SDK v2 capability probe: returns supported feature identifiers */
+    nativeFeaturesList?: () => Promise<string[]>;
+    /** Legacy optional shape retained solely for backwards compatibility with older mocks */
+    nativeFeature?: PiNativeFeatures;
     Ads: PiAdsInstance;
   }
 

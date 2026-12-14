@@ -23,7 +23,7 @@ describe('resolveDid', () => {
       did: 'did:axiom:pi:1',
       piUid: 'pi-uid-1',
       kycStatus: 'VERIFIED',
-    } as any);
+    } as never);
     const result = await resolveDid('did:axiom:pi:1');
     expect(result).toEqual({
       id: 'user-1',
@@ -49,7 +49,7 @@ describe('resolveDid', () => {
       did: null,
       piUid: 'pi-uid-2',
       kycStatus: 'PENDING',
-    } as any);
+    } as never);
     const result = await resolveDid('did:axiom:pi:2');
     expect(result).toBeNull();
   });
@@ -60,7 +60,7 @@ describe('resolveDid', () => {
       did: 'did:axiom:pi:3',
       piUid: null,
       kycStatus: 'VERIFIED',
-    } as any);
+    } as never);
     const result = await resolveDid('did:axiom:pi:3');
     expect(result).toEqual({
       id: 'user-3',
@@ -68,5 +68,25 @@ describe('resolveDid', () => {
       piUid: null,
       kycStatus: 'VERIFIED',
     });
+  });
+
+  it('resolves legacy did:axiom:axiomid.app:pi:<uid> via canonical fallback', async () => {
+    mockPrisma.user.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: 'user-legacy',
+        did: 'did:axiom:pi:uid-77',
+        piUid: 'uid-77',
+        kycStatus: 'VERIFIED',
+      } as never);
+
+    const result = await resolveDid('did:axiom:axiomid.app:pi:uid-77');
+    expect(result).toEqual({
+      id: 'user-legacy',
+      did: 'did:axiom:pi:uid-77',
+      piUid: 'uid-77',
+      kycStatus: 'VERIFIED',
+    });
+    expect(mockPrisma.user.findFirst).toHaveBeenCalledTimes(2);
   });
 });

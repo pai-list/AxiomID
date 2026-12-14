@@ -1,4 +1,4 @@
-import { createUserDid, createIssuerDid, createPiDid, deriveDid } from '@/lib/did';
+import { createUserDid, createIssuerDid, createPiDid, deriveDid, parsePiDid, normalizePiDid } from '@/lib/did';
 import crypto from 'crypto';
 
 describe('DID Utils', () => {
@@ -61,6 +61,32 @@ describe('DID Utils', () => {
     it('handles an assertion with no payload segment gracefully', () => {
       const emptyHash = crypto.createHash('sha256').update('').digest('hex').slice(0, 16);
       expect(deriveDid('onlyheader')).toBe(`did:axiom:pi:${emptyHash}`);
+    });
+  });
+
+  describe('parsePiDid & normalizePiDid', () => {
+    it('parses canonical did:axiom:pi:<uid>', () => {
+      expect(parsePiDid('did:axiom:pi:uid-42')).toEqual({
+        canonicalDid: 'did:axiom:pi:uid-42',
+        identifier: 'uid-42',
+        isLegacy: false,
+      });
+    });
+
+    it('parses and normalizes legacy did:axiom:axiomid.app:pi:<uid>', () => {
+      expect(parsePiDid('did:axiom:axiomid.app:pi:uid%2042')).toEqual({
+        canonicalDid: 'did:axiom:pi:uid%2042',
+        identifier: 'uid 42',
+        isLegacy: true,
+      });
+      expect(normalizePiDid('did:axiom:axiomid.app:pi:uid-99')).toBe('did:axiom:pi:uid-99');
+    });
+
+    it('returns null for non-Pi DIDs or fragments', () => {
+      expect(parsePiDid('did:axiom:issuer')).toBeNull();
+      expect(parsePiDid('did:axiom:pi:uid-1#key-1')).toBeNull();
+      expect(parsePiDid('did:axiom:pi:uid-1:agent')).toBeNull();
+      expect(normalizePiDid('did:axiom:issuer')).toBe('did:axiom:issuer');
     });
   });
 });

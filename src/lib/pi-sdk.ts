@@ -477,69 +477,124 @@ export async function runWalletTest(pushLog?: (msg: string) => void): Promise<vo
   }
 }
 
+function readStoredPiToken(): string | null {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage.getItem("pi_access_token") : null;
+  } catch {
+    return null;
+  }
+}
+
+function extractApiErrorMessage(body: unknown, fallback: string): string {
+  if (typeof body === "object" && body !== null) {
+    const rec = body as Record<string, unknown>;
+    if (typeof rec.message === "string" && rec.message.trim().length > 0) return rec.message;
+    if (typeof rec.error === "string" && rec.error.trim().length > 0) return rec.error;
+  }
+  return fallback;
+}
+
 export async function createPiPayment(amount: number, memo: string, metadata?: Record<string, unknown>): Promise<string> {
   assertPiSdkLoaded();
-  const token = typeof localStorage !== "undefined" ? localStorage.getItem("pi_access_token") : null;
+  const token = readStoredPiToken();
 
   return new Promise((resolve, reject) => {
-    window.Pi!.createPayment({
-      amount,
-      memo,
-      metadata: metadata || {},
-    }, {
-      onReadyForServerApproval: async (paymentId: string) => {
-        const headers: Record<string, string> = { "Content-Type": "application/json" };
-        if (token) headers["Authorization"] = `Bearer ${token}`;
-        const response = await fetch("/api/pi/payment/approve", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ paymentId }),
-        });
-        if (!response.ok) {
-          const error = await response.json().catch(() => ({}));
-          const msg = (error as { error?: string }).error || response.statusText;
-          logger.error("[Pi Payment] Server approval failed:", msg);
-          throw new PiSdkError(PiSdkErrorCode.GENERIC_ERROR, `Server approval failed: ${msg}`);
+    let settled = false;
+    const resolveOnce = (value: string) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    const rejectOnce = (err: PiSdkError) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
+    try {
+      window.Pi!.createPayment(
+        {
+          amount,
+          memo,
+          metadata: metadata || {},
+        },
+        {
+          onReadyForServerApproval: async (paymentId: string) => {
+            try {
+              const headers: Record<string, string> = { "Content-Type": "application/json" };
+              if (token) headers["Authorization"] = `Bearer ${token}`;
+              const response = await fetch("/api/pi/payment/approve", {
+                method: "POST",
+                headers,
+                body: JSON.stringify({ paymentId }),
+              });
+              if (!response.ok) {
+                const body: unknown = await response.json().catch(() => ({}));
+                const msg = extractApiErrorMessage(body, response.statusText || `HTTP ${response.status}`);
+                logger.error("[Pi Payment] Server approval failed:", msg);
+                rejectOnce(new PiSdkError(PiSdkErrorCode.GENERIC_ERROR, `Server approval failed: ${msg}`));
+              }
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : String(err);
+              logger.error("[Pi Payment] Server approval error:", err);
+              rejectOnce(new PiSdkError(PiSdkErrorCode.GENERIC_ERROR, `Server approval error: ${msg}`, err));
+            }
+          },
+          onReadyForServerCompletion: async (paymentId: string, txid: string) => {
+            try {
+              const headers: Record<string, string> = { "Content-Type": "application/json" };
+              if (token) headers["Authorization"] = `Bearer ${token}`;
+              const response = await fetch("/api/pi/payment/complete", {
+                method: "POST",
+                headers,
+                body: JSON.stringify({ paymentId, txid }),
+              });
+              if (!response.ok) {
+                const body: unknown = await response.json().catch(() => ({}));
+                const msg = extractApiErrorMessage(body, response.statusText || `HTTP ${response.status}`);
+                logger.error("[Pi Payment] Server completion failed:", body);
+                rejectOnce(new PiSdkError(PiSdkErrorCode.GENERIC_ERROR, `Server completion failed: ${msg}`));
+                return;
+              }
+            } catch (err) {
+              logger.error("[Pi Payment] Server completion error:", err);
+              rejectOnce(
+                new PiSdkError(
+                  PiSdkErrorCode.GENERIC_ERROR,
+                  `Server completion error: ${err instanceof Error ? err.message : String(err)}`,
+                  err
+                )
+              );
+              return;
+            }
+            resolveOnce(txid);
+          },
+          onError: (error: Error) => {
+            logger.error("[Pi Payment] Error:", error);
+            rejectOnce(
+              new PiSdkError(
+                PiSdkErrorCode.GENERIC_ERROR,
+                `Payment failed: ${error.message}`,
+                error
+              )
+            );
+          },
+          onCancel: () => {
+            logger.info("[Pi Payment] Payment cancelled by user");
+            rejectOnce(
+              new PiSdkError(
+                PiSdkErrorCode.GENERIC_ERROR,
+                "Payment cancelled by user"
+              )
+            );
+          },
         }
-      },
-      onReadyForServerCompletion: async (paymentId: string, txid: string) => {
-        try {
-          const headers: Record<string, string> = { "Content-Type": "application/json" };
-          if (token) headers["Authorization"] = `Bearer ${token}`;
-          const response = await fetch("/api/pi/payment/complete", {
-            method: "POST",
-            headers,
-            body: JSON.stringify({ paymentId, txid }),
-          });
-          if (!response.ok) {
-            const error = await response.json();
-            logger.error("[Pi Payment] Server completion failed:", error);
-            reject(new PiSdkError(PiSdkErrorCode.GENERIC_ERROR, `Server completion failed: ${error?.message || response.statusText}`));
-            return;
-          }
-        } catch (err) {
-          logger.error("[Pi Payment] Server completion error:", err);
-          reject(new PiSdkError(PiSdkErrorCode.GENERIC_ERROR, `Server completion error: ${err instanceof Error ? err.message : String(err)}`));
-          return;
-        }
-        resolve(txid);
-      },
-      onError: (error: Error) => {
-        logger.error("[Pi Payment] Error:", error);
-        reject(new PiSdkError(
-          PiSdkErrorCode.GENERIC_ERROR,
-          `Payment failed: ${error.message}`,
-          error
-        ));
-      },
-      onCancel: () => {
-        logger.info("[Pi Payment] Payment cancelled by user");
-        reject(new PiSdkError(
-          PiSdkErrorCode.GENERIC_ERROR,
-          "Payment cancelled by user"
-        ));
-      },
-    });
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logger.error("[Pi Payment] createPayment invocation failed:", err);
+      rejectOnce(new PiSdkError(PiSdkErrorCode.GENERIC_ERROR, `Payment failed: ${msg}`, err));
+    }
   });
 }
 
@@ -548,16 +603,40 @@ export async function showRewardedAd(pushLog?: (msg: string) => void): Promise<{
   try {
     if (typeof window !== "undefined" && typeof window.Pi?.Ads?.showAd === "function") {
       pushLog?.("Initializing rewarded ad request...");
-      
-      const isReady = await window.Pi.Ads.isAdReady("rewarded");
+
+      if (typeof window.Pi.nativeFeaturesList === "function") {
+        const supportedFeatures = await window.Pi.nativeFeaturesList().catch(() => null);
+        if (Array.isArray(supportedFeatures) && !supportedFeatures.includes("ad_network")) {
+          throw new PiSdkError(
+            PiSdkErrorCode.SDK_NOT_AVAILABLE,
+            "Pi Ad Network is not supported in this Pi Browser version"
+          );
+        }
+      }
+
+      // Pi SDK v2 returns `{ type: "rewarded", ready: boolean }` (while older mocks may return boolean).
+      const readyResult = await window.Pi.Ads.isAdReady("rewarded");
+      const isReady = typeof readyResult === "boolean" ? readyResult : Boolean(readyResult?.ready);
+
       if (!isReady) {
         pushLog?.("Ad not cached. Requesting ad load...");
-        await window.Pi.Ads.requestAd("rewarded");
+        const requestResult = await window.Pi.Ads.requestAd("rewarded");
+        if (
+          requestResult &&
+          typeof requestResult === "object" &&
+          "result" in requestResult &&
+          requestResult.result !== "AD_LOADED"
+        ) {
+          throw new PiSdkError(
+            PiSdkErrorCode.GENERIC_ERROR,
+            `Rewarded ad could not be loaded: ${requestResult.result}`
+          );
+        }
       }
 
       pushLog?.("Displaying rewarded ad...");
       const response = await window.Pi.Ads.showAd("rewarded");
-      
+
       if (response.result === "AD_REWARDED") {
         pushLog?.(`Ad watched successfully! adId: ${response.adId || "none"}`);
         return { success: true, adId: response.adId };
@@ -565,7 +644,10 @@ export async function showRewardedAd(pushLog?: (msg: string) => void): Promise<{
         pushLog?.("Ad was closed before completion.");
         return { success: false };
       } else {
-        throw new Error("Ad playback error occurred");
+        throw new PiSdkError(
+          PiSdkErrorCode.GENERIC_ERROR,
+          `Ad playback error occurred: ${response.result}`
+        );
       }
     }
     throw new PiSdkError(
