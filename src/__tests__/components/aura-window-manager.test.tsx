@@ -247,6 +247,52 @@ describe("AuraAppWindow — macOS traffic lights, Split View, safe bounds & task
       "https://learn.axiomid.app?embed=aura",
     );
   });
+
+  it("provides macOS Sequoia friendly UX: tile popover on green hover, corner resize handle, friendly launch splash, desktop running dot, and Dock Show Desktop / Quick Close", async () => {
+    renderAuraDesktop();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // No running dot or Show Desktop button before any window opens
+    expect(screen.queryByTestId("desktop-running-dot-skills")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("dock-minimize-all-btn")).not.toBeInTheDocument();
+
+    // Click PAI Skills icon -> shows running dot + friendly launch splash + corner resize handle + bottom MCP status bar
+    fireEvent.click(screen.getByRole("link", { name: "PAI Skills" }));
+    expect(screen.getByTestId("desktop-running-dot-skills")).toBeInTheDocument();
+
+    const splash = screen.getByTestId("iframe-loading-skeleton-skills");
+    expect(splash).toHaveTextContent(/Opening/i);
+    expect(splash).toHaveTextContent(/Open in New Tab/i);
+
+    expect(screen.getByTestId("window-resize-handle-skills")).toBeInTheDocument();
+    expect(screen.getByTestId("mcp-app-toolbar")).toBeInTheDocument();
+
+    // Hover green maximize button -> opens macOS Tile Popover after 220ms delay and snaps window left
+    const greenBtn = screen.getByTestId("window-maximize-btn");
+    fireEvent.mouseEnter(greenBtn.parentElement!);
+    const tileMenu = await screen.findByTestId("window-tile-menu-skills");
+    expect(tileMenu).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Tile Left" }));
+    expect(screen.getByTestId("desktop-window-skills")).toHaveAttribute("data-window-mode", "split-left");
+    // Corner resize handle is hidden outside floating mode
+    expect(screen.queryByTestId("window-resize-handle-skills")).not.toBeInTheDocument();
+
+    // Open a second app and click Dock "Show Desktop" -> minimizes all open windows
+    fireEvent.click(screen.getByRole("link", { name: "Settings" }));
+    const minimizeAllBtn = screen.getByTestId("dock-minimize-all-btn");
+    fireEvent.click(minimizeAllBtn);
+    expect(screen.getByTestId("desktop-window-skills")).toHaveClass("hidden");
+    expect(screen.getByTestId("desktop-window-settings")).toHaveClass("hidden");
+    // Show Desktop button disappears when no window is visible
+    expect(screen.queryByTestId("dock-minimize-all-btn")).not.toBeInTheDocument();
+
+    // Close directly from Dock quick-close button -> unmounts window & removes desktop running dot
+    fireEvent.click(screen.getByTestId("taskbar-close-skills"));
+    expect(screen.queryByTestId("desktop-window-skills")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("desktop-running-dot-skills")).not.toBeInTheDocument();
+  });
 });
 
 describe("useAuraEmbedMode", () => {

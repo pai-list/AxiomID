@@ -22,6 +22,7 @@ export interface AuraWindowState {
   zIndex: number;
   reloadKey: number;
   position: { x: number; y: number };
+  size?: { width: number; height: number };
 }
 
 export interface AuraWindowContextValue {
@@ -30,13 +31,16 @@ export interface AuraWindowContextValue {
   openWindow: (id: DesktopAppId, mode?: AuraWindowMode) => void;
   closeWindow: (id: DesktopAppId) => void;
   minimizeWindow: (id: DesktopAppId) => void;
+  minimizeAllWindows: () => void;
   restoreWindow: (id: DesktopAppId) => void;
   toggleWindowFromTaskbar: (id: DesktopAppId) => void;
   toggleMaximize: (id: DesktopAppId) => void;
   snapWindow: (id: DesktopAppId, side: "split-left" | "split-right") => void;
+  centerWindow: (id: DesktopAppId) => void;
   focusWindow: (id: DesktopAppId) => void;
   reloadWindow: (id: DesktopAppId) => void;
   updateWindowPosition: (id: DesktopAppId, x: number, y: number) => void;
+  updateWindowSize: (id: DesktopAppId, width: number, height: number) => void;
   registerIframe: (id: DesktopAppId, el: HTMLIFrameElement | null) => void;
 }
 
@@ -135,6 +139,11 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
     });
   }, []);
 
+  const minimizeAllWindows = useCallback(() => {
+    setWindows((prev) => prev.map((w) => ({ ...w, minimized: true })));
+    setActiveWindowId(null);
+  }, []);
+
   const restoreWindow = useCallback(
     (id: DesktopAppId) => {
       const z = nextZ();
@@ -215,6 +224,28 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
     [nextZ],
   );
 
+  const centerWindow = useCallback(
+    (id: DesktopAppId) => {
+      const z = nextZ();
+      setWindows((prev) =>
+        prev.map((w) =>
+          w.id === id
+            ? {
+                ...w,
+                minimized: false,
+                zIndex: z,
+                mode: "normal",
+                position: { x: 0, y: 0 },
+                size: undefined,
+              }
+            : w,
+        ),
+      );
+      setActiveWindowId(id);
+    },
+    [nextZ],
+  );
+
   const reloadWindow = useCallback((id: DesktopAppId) => {
     setWindows((prev) =>
       prev.map((w) => (w.id === id ? { ...w, reloadKey: w.reloadKey + 1 } : w)),
@@ -224,6 +255,12 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
   const updateWindowPosition = useCallback((id: DesktopAppId, x: number, y: number) => {
     setWindows((prev) =>
       prev.map((w) => (w.id === id ? { ...w, position: { x, y } } : w)),
+    );
+  }, []);
+
+  const updateWindowSize = useCallback((id: DesktopAppId, width: number, height: number) => {
+    setWindows((prev) =>
+      prev.map((w) => (w.id === id ? { ...w, size: { width, height } } : w)),
     );
   }, []);
 
@@ -309,13 +346,16 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
       openWindow,
       closeWindow,
       minimizeWindow,
+      minimizeAllWindows,
       restoreWindow,
       toggleWindowFromTaskbar,
       toggleMaximize,
       snapWindow,
+      centerWindow,
       focusWindow,
       reloadWindow,
       updateWindowPosition,
+      updateWindowSize,
       registerIframe,
     }),
     [
@@ -324,13 +364,16 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
       openWindow,
       closeWindow,
       minimizeWindow,
+      minimizeAllWindows,
       restoreWindow,
       toggleWindowFromTaskbar,
       toggleMaximize,
       snapWindow,
+      centerWindow,
       focusWindow,
       reloadWindow,
       updateWindowPosition,
+      updateWindowSize,
       registerIframe,
     ],
   );
