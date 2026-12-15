@@ -248,7 +248,7 @@ describe("POST /api/agent/identity - Pi JWT verification", () => {
 
       expect(res.status).toBe(200);
       expect(data.identity_assertion).toBe("mock-jwt-token");
-      expect(data.did).toContain("did:axiom:user:");
+      expect(data.did).toContain("did:axiom:pi:");
     } finally {
       process.env.NODE_ENV = originalEnv;
     }
@@ -266,7 +266,21 @@ describe("POST /api/agent/identity - Pi JWT verification", () => {
     const data = await res.json();
 
     expect(res.status).toBe(200);
-    expect(data.did).toContain("did:axiom:user:");
+    expect(data.did).toContain("did:axiom:pi:");
+  });
+
+  it("mints canonical did:axiom:pi:<uid> when DB user has no stored DID", async () => {
+    mockVerifyPiToken.mockResolvedValue({ sub: "pi-uid-canonical-42" });
+    mockFindUnique.mockResolvedValue(null);
+    mockCreateAssertion.mockResolvedValue("mock-jwt-token");
+
+    const req = mockPostRequest({ type: "identity_assertion", assertion: "valid-pi-jwt" });
+    const res = await POST(req);
+    const data = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(data.did).toBe("did:axiom:pi:pi-uid-canonical-42");
+    expect(mockCreateAssertion).toHaveBeenCalledWith("did:axiom:pi:pi-uid-canonical-42", ["api.read", "api.write"]);
   });
 
   it("derives the same fallback DID for the same assertion (deterministic)", async () => {

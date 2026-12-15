@@ -77,7 +77,17 @@ export default function PiSignInCallbackPage() {
         localStorage.removeItem("axiomid_info_modal");
 
         if (!cancelled) {
-          window.location.assign("/dashboard");
+          let returnTo = "/dashboard";
+          try {
+            const saved = sessionStorage.getItem("pi_oauth_return_to");
+            sessionStorage.removeItem("pi_oauth_return_to");
+            if (saved && saved.startsWith("/") && !saved.startsWith("//")) {
+              returnTo = saved;
+            }
+          } catch {
+            // Fall back to /dashboard
+          }
+          window.location.assign(returnTo);
         }
       } catch (e) {
         if (!cancelled) {

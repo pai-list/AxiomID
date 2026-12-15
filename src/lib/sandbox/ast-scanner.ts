@@ -68,6 +68,97 @@ const FORBIDDEN_TOKENS = new Set([
   "system",
 ]);
 
+/**
+ * O(n) single-pass comment, quote, and template-literal stripper (zero regex backtracking).
+ * Preserves `${...}` template interpolation bodies so hidden code inside them is still scanned.
+ */
+function stripCommentsAndStringsLinear(code: string): string {
+  const out: string[] = [];
+  let i = 0;
+  const len = code.length;
+
+  while (i < len) {
+    const ch = code[i];
+    const next = code[i + 1];
+
+    // Block comment /* ... */
+    if (ch === "/" && next === "*") {
+      const end = code.indexOf("*/", i + 2);
+      out.push(" ");
+      i = end === -1 ? len : end + 2;
+      continue;
+    }
+
+    // Single-line comment // ... or Python # ...
+    if ((ch === "/" && next === "/") || ch === "#") {
+      const nl = code.indexOf("\n", i + 1);
+      out.push(" ");
+      i = nl === -1 ? len : nl + 1;
+      continue;
+    }
+
+    // Quoted string '...' or "..."
+    if (ch === '"' || ch === "'") {
+      out.push(" ");
+      i += 1;
+      while (i < len) {
+        if (code[i] === "\\") {
+          i += 2;
+          continue;
+        }
+        if (code[i] === ch) {
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      continue;
+    }
+
+    // Template literal `...` — strip static text, keep `${...}` expressions
+    if (ch === "`") {
+      out.push(" ");
+      i += 1;
+      while (i < len) {
+        if (code[i] === "\\") {
+          i += 2;
+          continue;
+        }
+        if (code[i] === "`") {
+          i += 1;
+          break;
+        }
+        if (code[i] === "$" && code[i + 1] === "{") {
+          i += 2;
+          let depth = 1;
+          out.push(" ");
+          while (i < len && depth > 0) {
+            if (code[i] === "{") depth += 1;
+            else if (code[i] === "}") {
+              depth -= 1;
+              if (depth === 0) {
+                i += 1;
+                break;
+              }
+            }
+            out.push(code[i]);
+            i += 1;
+          }
+          out.push(" ");
+          continue;
+        }
+        i += 1;
+      }
+      continue;
+    }
+
+    out.push(ch);
+    i += 1;
+  }
+
+  return out.join("");
+}
+
 export function scanScript(code: string): { allowed: boolean; reason?: string } {
   // Raw pre-scan catches sensitive paths and escape gadgets hidden in string literals.
   for (const { pattern, label } of FORBIDDEN_RAW_PATTERNS) {
@@ -76,24 +167,7 @@ export function scanScript(code: string): { allowed: boolean; reason?: string } 
     }
   }
 
-  // Strip comments: single-line (JS & Python) and multi-line
-  let clean = code
-    .replace(/\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\//g, " ")
-    .replace(/\/\/[^\n]*/g, " ");
-
-  // Strip string literals to prevent false positives inside comments/strings.
-  // Matches double-quoted and single-quoted literals.
-  clean = clean.replace(/"(\\.|[^"\\])*"|'(\\.|[^'\\])*'/g, " ");
-
-  // Strip ONLY the static (non-interpolated) portions of template literals so
-  // that code inside `${ ... }` interpolations is still scanned.
-  clean = clean.replace(/`(\\.|\$\{[^}]*\}|[^`\\$]|\$(?!\{))*`/g, (match) => {
-    const interpolations = match.match(/\$\{[^}]*\}/g) || [];
-    return " " + interpolations.map((expr) => expr.slice(2, -1)).join(" ") + " ";
-  });
-
-  // Strip regular expression literals
-  clean = clean.replace(/\/(\\.|[^\/\\\n])+\/[gimy]*/g, " ");
+  const clean = stripCommentsAndStringsLinear(code);
 
   // Extract all JS/Python identifiers
   const words = clean.match(/[a-zA-Z_$][a-zA-Z0-9_$]*/g) || [];
@@ -122,7 +196,8 @@ const FORBIDDEN_INTERPRETER_FLAGS = new Set([
 ]);
 
 /**
- * Scans interpreter flags and every individual command argument before sandbox execution.
+ * Scans interpreter flags (before positional program / `--` boundary) and every
+ * individual command argument before sandbox execution.
  */
 export function scanCommandArgs(
   command: string,
@@ -133,13 +208,19 @@ export function scanCommandArgs(
     return { allowed: false, reason: "Command payload exceeds maximum 8KB limit" };
   }
 
+  const isInterpreter = command === "node" || command === "python3";
+  let pastFlagBoundary = false;
+
   for (const arg of args) {
-    const flagName = arg.split("=")[0];
-    if (
-      (command === "node" || command === "python3") &&
-      FORBIDDEN_INTERPRETER_FLAGS.has(flagName)
-    ) {
-      return { allowed: false, reason: `Blocked forbidden interpreter flag: "${flagName}"` };
+    if (isInterpreter && !pastFlagBoundary) {
+      if (arg === "--" || !arg.startsWith("-")) {
+        pastFlagBoundary = true;
+      } else {
+        const flagName = arg.split("=")[0];
+        if (FORBIDDEN_INTERPRETER_FLAGS.has(flagName)) {
+          return { allowed: false, reason: `Blocked forbidden interpreter flag: "${flagName}"` };
+        }
+      }
     }
 
     const argScan = scanScript(arg);

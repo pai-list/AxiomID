@@ -2,6 +2,10 @@ import { createHash } from "crypto";
 import * as StellarSdk from "stellar-sdk";
 import { canonicalize } from "./sanitize";
 
+export const SOROBAN_PROTOCOL_VERSION = 28;
+export const MAX_SOROBAN_BATCH_SIZE = 50;
+const BASE_FEE_STROOPS = 100;
+
 /**
  * Computes a deterministic SHA-256 hash of a signed Verifiable Credential.
  * The VC is canonicalized (sorted keys) before hashing to ensure determinism.
@@ -10,6 +14,158 @@ export function computeVcHash(signedVc: Record<string, unknown>): string {
   const canonical = canonicalize(signedVc);
   const json = JSON.stringify(canonical, null, 0);
   return createHash("sha256").update(json).digest("hex");
+}
+
+export interface DidBatchAnchorEntry {
+  did: string;
+  vcHash: string;
+  trustScore?: number;
+}
+
+export interface SorobanBatchAnchorPlan {
+  protocolVersion: typeof SOROBAN_PROTOCOL_VERSION;
+  contractId: string;
+  functionName: "anchor_did_batch";
+  merkleRoot: string;
+  entryCount: number;
+  estimatedFeeStroops: number;
+  savingsVsSingleMemosPct: number;
+  entries: DidBatchAnchorEntry[];
+}
+
+/**
+ * Normalizes a Pi UID or DID into canonical `did:axiom:pi:<uid>` form.
+ */
+export function toCanonicalPiDid(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("did:axiom:pi:")) return trimmed;
+  if (trimmed.startsWith("pi:")) return `did:axiom:pi:${trimmed.slice(3)}`;
+  if (trimmed.startsWith("did:")) return trimmed;
+  return `did:axiom:pi:${trimmed}`;
+}
+
+/**
+ * Computes a deterministic SHA-256 Merkle root over sorted DID + VC-hash entries
+ * for Soroban Protocol 28 grouped/batch smart-contract updates.
+ */
+export function computeDidBatchMerkleRoot(entries: DidBatchAnchorEntry[]): string {
+  if (entries.length === 0) return "";
+  const sorted = [...entries]
+    .map((e) => ({
+      did: toCanonicalPiDid(e.did),
+      vcHash: e.vcHash.trim().toLowerCase(),
+      trustScore: e.trustScore ?? 0,
+    }))
+    .sort((a, b) => (a.did === b.did ? a.vcHash.localeCompare(b.vcHash) : a.did.localeCompare(b.did)));
+
+  let level = sorted.map((e) =>
+    createHash("sha256")
+      .update(`v28|${e.did}|${e.vcHash}|${e.trustScore}`)
+      .digest("hex"),
+  );
+
+  while (level.length > 1) {
+    const next: string[] = [];
+    for (let i = 0; i < level.length; i += 2) {
+      const left = level[i];
+      const right = level[i + 1] ?? left;
+      next.push(createHash("sha256").update(`${left}${right}`).digest("hex"));
+    }
+    level = next;
+  }
+  return level[0];
+}
+
+/**
+ * Prepares a Protocol 28 Soroban batch contract anchor plan for multiple agent DIDs.
+ * Amortizes N separate Horizon text-memo payment transactions into 1 Soroban contract call.
+ */
+export function buildSorobanDidBatchPlan(
+  entries: DidBatchAnchorEntry[],
+  contractId = process.env.SOROBAN_IDENTITY_CONTRACT_ID || "",
+): SorobanBatchAnchorPlan {
+  if (entries.length === 0) {
+    throw new Error("At least one DID entry is required for Soroban batch anchoring");
+  }
+  if (entries.length > MAX_SOROBAN_BATCH_SIZE) {
+    throw new Error(`Batch size ${entries.length} exceeds limit of ${MAX_SOROBAN_BATCH_SIZE}`);
+  }
+  if (contractId && !StellarSdk.StrKey.isValidContract(contractId)) {
+    throw new Error("Invalid Soroban contract ID");
+  }
+
+  const normalized = entries
+    .map((e) => ({
+      did: toCanonicalPiDid(e.did),
+      vcHash: e.vcHash.trim().toLowerCase(),
+      trustScore: e.trustScore ?? 0,
+    }))
+    .sort((a, b) => (a.did === b.did ? a.vcHash.localeCompare(b.vcHash) : a.did.localeCompare(b.did)));
+
+  for (const e of normalized) {
+    if (!e.did || !/^[a-f0-9]{64}$/.test(e.vcHash)) {
+      throw new Error(`Invalid DID or 64-char SHA-256 vcHash for entry ${e.did || "<empty>"}`);
+    }
+  }
+
+  const singleCost = normalized.length * BASE_FEE_STROOPS;
+  const savingsPct =
+    normalized.length > 1
+      ? Math.round(((singleCost - BASE_FEE_STROOPS) / singleCost) * 10000) / 100
+      : 0;
+
+  return {
+    protocolVersion: SOROBAN_PROTOCOL_VERSION,
+    contractId,
+    functionName: "anchor_did_batch",
+    merkleRoot: computeDidBatchMerkleRoot(normalized),
+    entryCount: normalized.length,
+    estimatedFeeStroops: BASE_FEE_STROOPS,
+    savingsVsSingleMemosPct: savingsPct,
+    entries: normalized,
+  };
+}
+
+/**
+ * Builds a Soroban Protocol 28 `anchor_did_batch` transaction ready for simulation/signing.
+ */
+export async function buildSorobanBatchAnchorTransaction(
+  sourcePublicKey: string,
+  entries: DidBatchAnchorEntry[],
+  contractId = process.env.SOROBAN_IDENTITY_CONTRACT_ID || "",
+): Promise<{ transaction: StellarSdk.Transaction; plan: SorobanBatchAnchorPlan }> {
+  if (!contractId || !StellarSdk.StrKey.isValidContract(contractId)) {
+    throw new Error("SOROBAN_IDENTITY_CONTRACT_ID must be a valid Soroban C-address");
+  }
+  const plan = buildSorobanDidBatchPlan(entries, contractId);
+  const server = getStellarServer();
+  const account = await server.loadAccount(sourcePublicKey);
+  const contract = new StellarSdk.Contract(contractId);
+
+  const scEntries = plan.entries.map((e) =>
+    StellarSdk.nativeToScVal({
+      did: e.did,
+      vc_hash: e.vcHash,
+      trust_score: e.trustScore ?? 0,
+    }),
+  );
+
+  const transaction = new StellarSdk.TransactionBuilder(account, {
+    fee: StellarSdk.BASE_FEE,
+    networkPassphrase: getNetworkPassphrase(),
+  })
+    .addOperation(
+      contract.call(
+        "anchor_did_batch",
+        StellarSdk.nativeToScVal(plan.merkleRoot, { type: "string" }),
+        StellarSdk.xdr.ScVal.scvVec(scEntries),
+      ),
+    )
+    .setTimeout(180)
+    .build();
+
+  return { transaction, plan };
 }
 
 const HORIZON_URLS = {
@@ -158,6 +314,20 @@ export async function submitSignedAnchorXdr(
 
   if (actualMemo !== expectedMemo) {
     throw new Error("Transaction memo does not match Verifiable Credential hash");
+  }
+
+  // Enforce expected anchor operation shape: 1 native self-payment of 0.00001 XLM
+  if (parsedTx.operations.length !== 1) {
+    throw new Error("Anchor transaction must contain exactly one self-payment operation");
+  }
+  const op = parsedTx.operations[0];
+  if (
+    op.type !== "payment" ||
+    !op.asset.isNative() ||
+    Number(op.amount) !== 0.00001 ||
+    (op.source || parsedTx.source) !== op.destination
+  ) {
+    throw new Error("Anchor operation must be a 0.00001 native XLM self-payment");
   }
 
   const { stellarTxId } = await submitAnchorTransaction(parsedTx);

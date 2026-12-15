@@ -60,4 +60,12 @@ describe("AST Scanner & Payload Validation", () => {
     expect(scanCommandArgs("node", ["-r", "evil.js"]).allowed).toBe(false);
     expect(scanCommandArgs("python3", ["-m", "http.server"]).allowed).toBe(false);
   });
+
+  it("allows safe commands, Python comments, and positional args after flag boundary", () => {
+    expect(scanCommandArgs("node", ["-e", "console.log(1 + 2)"]).allowed).toBe(true);
+    expect(scanCommandArgs("node", ["script.js", "-r"]).allowed).toBe(true);
+    expect(scanCommandArgs("echo", ["--", "hello"]).allowed).toBe(true);
+    expect(scanScript("# require('fs') comment only\nprint('hello')").allowed).toBe(true);
+    expect(scanScript("console.log(`hi ${process.env.SECRET}`)").allowed).toBe(false);
+  });
 });

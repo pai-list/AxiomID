@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import { BUS_EVENTS, emit } from "./agent-bus";
 import { useOptionalAuraWindows } from "./AuraWindowProvider";
@@ -97,6 +97,14 @@ export function DesktopIcons({ labels }: Props) {
   const hasOpenWindow = Boolean(auraWindows?.windows.some((w) => !w.minimized));
   const lang: Language = language === "ar" || language === "zh" || language === "hi" ? language : "en";
   const [filterCategory, setFilterCategory] = useState<DesktopFilterCategory>("all");
+  const [launchingId, setLaunchingId] = useState<DesktopAppId | null>(null);
+  const launchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (launchTimerRef.current) clearTimeout(launchTimerRef.current);
+    };
+  }, []);
 
   const translatedAgents = t("desktop_agents");
   const useLiveTranslations = Boolean(translatedAgents && translatedAgents !== "desktop_agents");
@@ -114,6 +122,7 @@ export function DesktopIcons({ labels }: Props) {
         href: entry?.href ?? `https://${id}.axiomid.app`,
         hostHint: entry?.host ?? `${id}.axiomid.app`,
         isExternal: true,
+        featured: id === "skills" || id === "mcp",
       };
     }),
     { id: "subdomains", href: "https://index.axiomid.app", hostHint: "25 *.axiomid.app", featured: true },
@@ -133,12 +142,12 @@ export function DesktopIcons({ labels }: Props) {
 
   return (
     <div className="flex flex-col gap-2.5">
-      {/* Compact Desktop Category Filter Strip — horizontally scrollable on mobile */}
+      {/* Compact macOS-style Glass Filter Strip — horizontally scrollable on mobile */}
       <div
         role="group"
         aria-label="Filter desktop apps"
         data-testid="desktop-filter-strip"
-        className="flex w-full md:w-fit max-w-full flex-nowrap md:flex-wrap items-center gap-1 overflow-x-auto rounded-full border border-white/10 bg-[#080b14]/80 p-1 backdrop-blur-xl shadow-lg"
+        className="flex w-full md:w-fit max-w-full flex-nowrap md:flex-wrap items-center gap-1 overflow-x-auto rounded-full border border-white/15 bg-[#101422]/80 p-1 ring-1 ring-inset ring-white/[0.06] backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
       >
         {(["all", "ai-apps", "protocol", "workspace", "identity"] as const).map((cat) => {
           const active = filterCategory === cat;
@@ -149,10 +158,10 @@ export function DesktopIcons({ labels }: Props) {
               data-testid={`desktop-filter-${cat}`}
               aria-pressed={active}
               onClick={() => setFilterCategory(cat)}
-              className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1.5 md:py-1 font-mono text-[10px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 md:py-1 font-sans text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                 active
-                  ? "bg-cyan-500/25 text-cyan-200 ring-1 ring-cyan-400/45 shadow-[0_0_14px_rgba(34,211,238,0.22)]"
-                  : "text-white/60 hover:bg-white/10 hover:text-white"
+                  ? "bg-white/[0.16] text-white ring-1 ring-inset ring-white/20 shadow-sm"
+                  : "text-white/65 hover:bg-white/[0.08] hover:text-white"
               }`}
             >
               {FILTER_LABELS[lang][cat]}
@@ -186,6 +195,13 @@ export function DesktopIcons({ labels }: Props) {
           const [gradStart, gradEnd] = APP_GRADIENTS[id] ?? ["#06b6d4", "#3b82f6"];
           const appSpec = MCP_APPS_CATALOG[id];
           const provider = ECOSYSTEM_PROVIDERS[appSpec.primaryEcosystem];
+          const openWindow = auraWindows?.windows.find((w) => w.id === id);
+          const isOpen = Boolean(openWindow);
+          const isActive = Boolean(
+            openWindow && !openWindow.minimized && auraWindows?.activeWindowId === id,
+          );
+          const friendlyTagline =
+            subdomainById[id]?.locales[lang]?.tagline ?? appSpec.locales[lang].subtitle;
 
           return (
             <div
@@ -194,7 +210,11 @@ export function DesktopIcons({ labels }: Props) {
               data-testid={`desktop-icon-${id}`}
               data-mcp-tool={appSpec.mcpTool}
               data-ecosystem={appSpec.primaryEcosystem}
-              className="group relative flex w-full md:w-28 flex-col items-center gap-1.5 rounded-2xl p-1 md:p-1.5 transition-all duration-200 hover:z-20 focus-within:z-20 hover:bg-white/[0.06] hover:shadow-[0_0_24px_rgba(0,240,255,0.14)]"
+              className={`group relative flex w-full md:w-28 flex-col items-center gap-1 rounded-2xl p-1 md:p-1.5 transition-all duration-200 hover:z-20 focus-within:z-20 ${
+                isActive
+                  ? "bg-white/[0.08] ring-1 ring-inset ring-white/15"
+                  : "hover:bg-white/[0.06]"
+              }`}
             >
               <a
                 href={href}
@@ -203,6 +223,11 @@ export function DesktopIcons({ labels }: Props) {
                 onClick={(e) => {
                   if (WINDOW_APPS.has(id) && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
                     e.preventDefault();
+                    setLaunchingId(id);
+                    if (launchTimerRef.current) clearTimeout(launchTimerRef.current);
+                    launchTimerRef.current = setTimeout(() => {
+                      setLaunchingId((curr) => (curr === id ? null : curr));
+                    }, 420);
                     if (auraWindows) {
                       auraWindows.openWindow(id);
                     } else {
@@ -214,13 +239,17 @@ export function DesktopIcons({ labels }: Props) {
                 aria-label={label}
               >
                 <div
-                  className={`relative flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-[18px] sm:rounded-[20px] border backdrop-blur-xl transition-all group-hover:border-cyan-400/55 ${
-                    featured
-                      ? "border-cyan-400/45 ring-1 ring-inset ring-cyan-300/30 shadow-[0_0_28px_rgba(34,211,238,0.28)]"
-                      : "border-white/15 ring-1 ring-inset ring-white/10 shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
+                  className={`relative flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-[18px] sm:rounded-[20px] border backdrop-blur-xl transition-all group-hover:border-white/35 ${
+                    launchingId === id ? "aura-macos-icon-bounce" : ""
+                  } ${
+                    isActive
+                      ? "border-cyan-300/60 ring-1 ring-inset ring-cyan-200/35 shadow-[0_12px_32px_rgba(34,211,238,0.28)]"
+                      : featured
+                        ? "border-white/25 ring-1 ring-inset ring-white/20 shadow-[0_12px_30px_rgba(0,0,0,0.45)]"
+                        : "border-white/15 ring-1 ring-inset ring-white/10 shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
                   }`}
                   style={{
-                    background: `linear-gradient(135deg, ${gradStart}26 0%, ${gradEnd}12 100%)`,
+                    background: `linear-gradient(135deg, ${gradStart}30 0%, ${gradEnd}18 100%)`,
                   }}
                 >
                   <SubdomainIcon id={id} scope="desktop" className="h-8 w-8 sm:h-9 sm:w-9" />
@@ -229,33 +258,62 @@ export function DesktopIcons({ labels }: Props) {
                     className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"
                   />
                 </div>
-                <span className="line-clamp-2 text-center text-[10px] sm:text-[11px] font-semibold leading-tight text-white drop-shadow-lg">
+                <span className="line-clamp-2 text-center font-sans text-[11px] font-medium leading-tight text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
                   {label}
                 </span>
               </a>
 
-              {/* Floating Hover / Focus Metadata Card (desktop only, suppressed when an in-OS window is open) */}
+              {/* macOS Running App Dot */}
+              {isOpen && (
+                <span
+                  aria-hidden="true"
+                  data-testid={`desktop-running-dot-${id}`}
+                  className={`h-1.5 rounded-full transition-all ${
+                    isActive
+                      ? "w-3.5 bg-cyan-300 shadow-[0_0_8px_#67e8f9]"
+                      : "w-1.5 bg-white/75"
+                  }`}
+                />
+              )}
+
+              {/* Friendly macOS Hover / Focus Preview Card (desktop only, suppressed when a window is open) */}
               {!hasOpenWindow && (
                 <div
                   aria-hidden="true"
                   data-testid={`desktop-tooltip-${id}`}
-                  className="hidden md:block pointer-events-none absolute left-1/2 top-full z-30 mt-1.5 w-48 -translate-x-1/2 rounded-xl border border-cyan-400/30 bg-[#070b14]/95 p-2.5 opacity-0 shadow-[0_14px_34px_rgba(0,0,0,0.75)] backdrop-blur-2xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                  className="hidden md:block pointer-events-none absolute left-1/2 top-full z-30 mt-2 w-56 -translate-x-1/2 rounded-2xl border border-white/15 bg-[#101422]/95 p-3 opacity-0 shadow-[0_20px_48px_rgba(0,0,0,0.75)] ring-1 ring-inset ring-white/[0.08] backdrop-blur-2xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:opacity-100"
                 >
-                  <div className="flex items-center justify-between gap-1.5 font-mono text-[9px]">
-                    <span
-                      className={`rounded border px-1.5 py-0.5 font-semibold ${provider.accentBorder} ${provider.accentBg} ${provider.accentText}`}
-                    >
-                      {provider.shortBadge}
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="font-sans text-xs font-semibold text-white truncate">
+                      {label}
                     </span>
-                    <span className="rounded border border-cyan-400/25 bg-cyan-500/15 px-1.5 py-0.5 font-bold uppercase text-cyan-200">
-                      MCP
-                    </span>
+                    {(id === "skills" || id === "mcp") && (
+                      <span
+                        className={`shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase ${
+                          id === "skills"
+                            ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
+                            : "border-purple-400/35 bg-purple-500/15 text-purple-200"
+                        }`}
+                      >
+                        {id === "skills" ? "SKILL.md" : "Pi MCP"}
+                      </span>
+                    )}
                   </div>
-                  <div className="mt-1.5 truncate font-mono text-[9px] text-cyan-300/90">
-                    {hostHint}
-                  </div>
-                  <div className="mt-0.5 truncate font-mono text-[8px] text-white/55">
-                    tool: {appSpec.mcpTool}
+                  <p className="mt-0.5 line-clamp-2 font-sans text-[10px] leading-snug text-white/65">
+                    {friendlyTagline}
+                  </p>
+                  <div className="mt-2 flex items-center justify-between gap-1.5 border-t border-white/[0.08] pt-2 font-mono text-[9px]">
+                    <span className="truncate text-white/50">{hostHint}</span>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <span
+                        className={`rounded-full border px-1.5 py-0.5 font-semibold ${provider.accentBorder} ${provider.accentBg} ${provider.accentText}`}
+                      >
+                        {provider.shortBadge}
+                      </span>
+                      <span className="rounded-full border border-cyan-400/25 bg-cyan-500/15 px-1.5 py-0.5 font-bold uppercase text-cyan-200">
+                        MCP
+                      </span>
+                    </div>
                   </div>
                 </div>
               )}

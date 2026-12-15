@@ -43,6 +43,7 @@ jest.mock('@/lib/ip', () => ({
   getClientIp: jest.fn(() => '127.0.0.1'),
 }));
 
+import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/pi/kya/claim/route';
 import { prisma } from '@/lib/prisma';
 import { checkRateLimit } from '@/lib/rate-limiter';
@@ -51,11 +52,11 @@ const mockPrisma = prisma as jest.Mocked<typeof prisma>;
 const mockCheckRateLimit = checkRateLimit as jest.Mock;
 
 function mockPostRequest(body: unknown) {
-  return new Request('http://localhost/api/pi/kya/claim', {
+  return new NextRequest('http://localhost/api/pi/kya/claim', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: typeof body === 'string' ? body : JSON.stringify(body),
-  }) as any;
+  });
 }
 
 describe('POST /api/pi/kya/claim', () => {
@@ -84,14 +85,14 @@ describe('POST /api/pi/kya/claim', () => {
       tier: 'Citizen',
       xp: 200,
       piUid: 'mock-pi-uid',
-    } as any);
+    } as never);
     mockPrisma.user.update.mockResolvedValue({
       id: 'existing-user',
       walletAddress: 'pi:existinguser',
       tier: 'Citizen',
       xp: 200,
       piUid: 'mock-pi-uid',
-    } as any);
+    } as never);
 
     const req = mockPostRequest({});
     const res = await POST(req);
@@ -131,7 +132,7 @@ describe('POST /api/pi/kya/claim', () => {
     mockPrisma.user.findUnique.mockResolvedValue({
       id: 'existing-user',
       piUid: 'mock-pi-uid',
-    } as any);
+    } as never);
     mockPrisma.user.update.mockRejectedValue(new Error('DB error'));
 
     const req = mockPostRequest({});
@@ -149,13 +150,13 @@ describe('POST /api/pi/kya/claim', () => {
       piUid: 'mock-pi-uid',
       piUsername: 'oldname',
       did: 'did:axiom:pi:mock-pi-uid',
-    } as any);
+    } as never);
     mockPrisma.user.update.mockResolvedValue({
       id: 'named-user',
       walletAddress: 'pi:nameduser',
       kycStatus: 'PENDING',
       did: 'did:axiom:pi:mock-pi-uid',
-    } as any);
+    } as never);
 
     const req = mockPostRequest({});
     const res = await POST(req);
@@ -170,18 +171,18 @@ describe('POST /api/pi/kya/claim', () => {
     );
   });
 
-  it('creates the correct DID format using createPiDid when existing user lacks a did', async () => {
+  it('creates the canonical did:axiom:pi:<uid> format using createPiDid when existing user lacks a did', async () => {
     mockPrisma.user.findUnique.mockResolvedValue({
       id: 'existing-user-no-did',
       walletAddress: 'pi:existinguser',
       piUid: 'mock-pi-uid',
-    } as any);
+    } as never);
     mockPrisma.user.update.mockResolvedValue({
       id: 'existing-user-no-did',
       walletAddress: 'pi:existinguser',
       kycStatus: 'PENDING',
-      did: 'did:axiom:pi:mockuser',
-    } as any);
+      did: 'did:axiom:pi:mock-pi-uid',
+    } as never);
 
     const req = mockPostRequest({});
     const res = await POST(req);
@@ -190,9 +191,36 @@ describe('POST /api/pi/kya/claim', () => {
     expect(mockPrisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          did: 'did:axiom:pi:mockuser',
+          did: 'did:axiom:pi:mock-pi-uid',
           piUsername: 'mockuser', // From auth, not body
         }),
+      })
+    );
+  });
+
+  it('does NOT upgrade kycStatus to VERIFIED for Pi Testnet payments', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'testnet-user',
+      walletAddress: 'pi:testnet',
+      piUid: 'mock-pi-uid',
+      kycStatus: 'PENDING',
+    } as never);
+    (mockPrisma.piPayment.findFirst as jest.Mock).mockResolvedValue({
+      id: 'pay-test-1',
+      network: 'Pi Testnet',
+    });
+    mockPrisma.user.update.mockResolvedValue({
+      id: 'testnet-user',
+      walletAddress: 'pi:testnet',
+      kycStatus: 'PENDING',
+      did: 'did:axiom:pi:mock-pi-uid',
+    } as never);
+
+    const res = await POST(mockPostRequest({}));
+    expect(res.status).toBe(200);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ kycStatus: 'PENDING' }),
       })
     );
   });

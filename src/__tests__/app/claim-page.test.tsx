@@ -648,10 +648,28 @@ describe("ClaimPage — step 3 handleDeploy (agent activation)", () => {
 
 // ─── handleVerify edge cases not covered by the "happy path" describe block above ───
 describe("ClaimPage — handleVerify edge cases", () => {
-  it("keeps Continue disabled when kycStatus is not VERIFIED", async () => {
+  it("allows advancing to Step 3 without faking VERIFIED when kycStatus is PENDING (breaks Step 2→3 deadlock)", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
       json: () => Promise.resolve({ kycStatus: "PENDING" }),
+    });
+    mockUseWallet.mockReturnValue(defaultWalletCtx({ user: connectedUser }));
+    render(<ClaimPage />);
+    fireEvent.click(screen.getByText("Continue"));
+
+    await act(async () => {
+      fireEvent.click(screen.getByText("START VERIFICATION"));
+    });
+
+    expect(screen.queryByText("VERIFICATION COMPLETE")).toBeNull();
+    expect(screen.getByText(/Pi Account Verified/)).toBeInTheDocument();
+    expect(screen.getByText("Continue")).not.toBeDisabled();
+  });
+
+  it("keeps Continue disabled when kycStatus is REJECTED", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ kycStatus: "REJECTED" }),
     });
     mockUseWallet.mockReturnValue(defaultWalletCtx({ user: connectedUser }));
     render(<ClaimPage />);
@@ -963,5 +981,58 @@ describe("ClaimPage — handleDeploy bypasses agent calls for demo users (PR cha
 
     expect(createAgent).toHaveBeenCalledTimes(1);
     expect(activateAgent).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows Pi Sign-In + PiVerify external browser user to delegate agent without Pi Browser payment", async () => {
+    const createAgent = jest.fn().mockResolvedValue(true);
+    const activateAgent = jest.fn().mockResolvedValue(true);
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            kycStatus: "VERIFIED",
+            kycProvider: "pi_verify",
+            did: "did:axiom:pi:ext-user-77",
+            uid: "ext-user-77",
+            computedTrustScore: 88,
+          }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            success: true,
+            source: "piverify.axiomid.app",
+            humanDid: "did:axiom:pi:ext-user-77",
+            agentDid: "did:axiom:agent:ext007",
+            verifyUrl: "https://piverify.axiomid.app/did%3Aaxiom%3Aagent%3Aext007",
+          }),
+      });
+
+    mockUseWallet.mockReturnValue(
+      defaultWalletCtx({ user: connectedUser, isPiBrowser: false, createAgent, activateAgent }),
+    );
+    render(<ClaimPage />);
+
+    fireEvent.click(screen.getByText("Continue"));
+    await act(async () => {
+      fireEvent.click(screen.getByText("START VERIFICATION"));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("did:axiom:pi:ext-user-77")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Continue"));
+    await act(async () => {
+      fireEvent.click(screen.getByText("ACTIVATE AGENT"));
+    });
+
+    expect(mockCreatePiPayment).not.toHaveBeenCalled();
+    expect(createAgent).toHaveBeenCalledTimes(1);
+    expect(activateAgent).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("AGENT ACTIVATED")).toBeInTheDocument();
+    expect(screen.getByText("did:axiom:agent:ext007")).toBeInTheDocument();
   });
 });

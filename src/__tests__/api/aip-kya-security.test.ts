@@ -69,7 +69,7 @@ describe("AIP Signin & KYA Register P0 security fixes", () => {
     });
   });
 
-  it("POST /api/pi/aip/signin produces a real 128-hex Ed25519 signature and updates existing action cleanly without P2002", async () => {
+  it("POST /api/pi/aip/signin produces a real 128-hex Ed25519 signature and preserves existing action immutably", async () => {
     (prisma.user.findUnique as jest.Mock).mockResolvedValue({
       id: TEST_USER_ID,
       piUid: "pi-uid-1",
@@ -79,11 +79,13 @@ describe("AIP Signin & KYA Register P0 security fixes", () => {
       didMethod: "did:axiom",
       agent: null,
     });
-    // Simulate existing action on repeat call (previously crashed with P2002)
-    mockTx.action.findFirst
-      .mockResolvedValueOnce({ id: "act-existing", hash: TEST_PARENT_HASH, parentHash: "0".repeat(64), timestamp: new Date() })
-      .mockResolvedValueOnce({ hash: TEST_PARENT_HASH });
-    mockTx.action.update.mockResolvedValue({ hash: "b".repeat(64), timestamp: new Date() });
+    // Simulate existing immutable TrustChain action on repeat call
+    mockTx.action.findFirst.mockResolvedValueOnce({
+      id: "act-existing",
+      hash: TEST_PARENT_HASH,
+      parentHash: "0".repeat(64),
+      timestamp: new Date("2026-01-01T00:00:00.000Z"),
+    });
     mockTx.user.update.mockResolvedValue({});
 
     const req = new NextRequest("https://axiomid.app/api/pi/aip/signin", { method: "POST" });
@@ -93,9 +95,8 @@ describe("AIP Signin & KYA Register P0 security fixes", () => {
     expect(res.status).toBe(200);
     expect(data.aipIdentity.proof.proofValue).toMatch(/^[0-9a-f]{128}$/);
     expect(data.aipIdentity.proof.proofValue).not.toContain("signed-by:");
-    expect(mockTx.action.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "act-existing" } }),
-    );
+    expect(data.aipIdentity.trustChainAnchor).toBe(TEST_PARENT_HASH);
+    expect(mockTx.action.update).not.toHaveBeenCalled();
     expect(mockTx.action.create).not.toHaveBeenCalled();
   });
 
@@ -156,10 +157,10 @@ describe("AIP Signin & KYA Register P0 security fixes", () => {
       userId: TEST_USER_ID,
       publicId: "pub-1",
     });
-    mockTx.action.findFirst
-      .mockResolvedValueOnce({ id: "kya-existing" })
-      .mockResolvedValueOnce({ hash: TEST_PARENT_HASH });
-    mockTx.action.update.mockResolvedValue({});
+    mockTx.action.findFirst.mockResolvedValueOnce({
+      id: "kya-existing",
+      hash: TEST_PARENT_HASH,
+    });
     mockTx.userAgent.update.mockResolvedValue({});
 
     const req = new NextRequest("https://axiomid.app/api/pi/kya/register", {
@@ -174,7 +175,8 @@ describe("AIP Signin & KYA Register P0 security fixes", () => {
     expect(data.kya.proof.proofValue).toMatch(/^[0-9a-f]{128}$/);
     expect(data.kya.proof.proofValue).not.toContain("signed-by:");
     expect(data.kya.stamps).toContain("vc_anchored");
-    expect(mockTx.action.update).toHaveBeenCalled();
+    expect(data.kya.trustChainAnchor).toBe(TEST_PARENT_HASH);
+    expect(mockTx.action.update).not.toHaveBeenCalled();
   });
 
   it("GET /api/pi/kya/register redacts raw piUid", async () => {

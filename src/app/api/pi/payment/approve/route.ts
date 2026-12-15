@@ -7,6 +7,8 @@ import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limiter';
 import { getClientIp } from '@/lib/ip';
 import { requireAuth } from '@/lib/auth-middleware';
 import { safeJsonStringify } from '@/lib/sanitize';
+import { PimaticApiError, pimaticApprovePayment } from '@/lib/pimatic';
+import { resolvePiPaymentNetwork } from '@/lib/pi-network';
 
 export const maxDuration = 30;
 
@@ -62,49 +64,19 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 1. Fetch payment details from Pi Network API to verify ownership
-    const getResponse = await fetch(`https://api.minepi.com/v2/payments/${paymentId}`, {
-      method: 'GET',
-      headers: {
-        Authorization: `Key ${PI_API_KEY}`,
-      },
-      signal: AbortSignal.timeout(10000),
+    // 1–3. Idempotent Pimatic approval (fetch + IDOR UID check + approve if needed)
+    const { paymentData } = await pimaticApprovePayment({
+      paymentId,
+      apiKey: PI_API_KEY,
+      expectedPiUid: auth.user.piUid ?? '',
     });
-
-    if (!getResponse.ok) {
-      logger.error('[PI-PAYMENT] Pi API get failed:', getResponse.status);
-      return apiError('PI_PAYMENT_FAILED', `Failed to retrieve payment: ${getResponse.status}`);
-    }
-
-    const paymentData = await getResponse.json();
-
-    // 2. Prevent IDOR by asserting the payment's payer UID matches the authenticated user
-    if (!auth.user.piUid || paymentData.user_uid !== auth.user.piUid) {
-      return apiError('FORBIDDEN', 'Payment payer UID does not match authenticated user');
-    }
-
-    // 3. Now safely approve the payment on Pi Network
-    const piResponse = await fetch(`https://api.minepi.com/v2/payments/${paymentId}/approve`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Key ${PI_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      signal: AbortSignal.timeout(10000),
-    });
-
-    if (!piResponse.ok) {
-      const errorData = await piResponse.json().catch(() => ({}));
-      logger.error('[PI-PAYMENT] Pi API approve failed:', piResponse.status, errorData);
-      return apiError('PI_PAYMENT_FAILED', `Pi API error: ${piResponse.status}`);
-    }
-
-    await piResponse.json().catch(() => ({}));
 
     // Persist the canonical payment fields from the verified GET response
     // (paymentData), not the approve response — Pi's approve payload may omit
     // amount/memo/metadata, which would otherwise store amount: 0 and break the
     // downstream install payment gate (amount >= price).
+    const paymentNetwork = resolvePiPaymentNetwork(paymentData.network);
+
     await prisma.piPayment.upsert({
       where: { paymentId },
       update: {
@@ -112,6 +84,7 @@ export async function POST(request: NextRequest) {
         amount: paymentData.amount || 0,
         memo: paymentData.memo || null,
         metadata: safeJsonStringify(paymentData.metadata),
+        network: paymentNetwork,
       },
       create: {
         paymentId,
@@ -120,12 +93,18 @@ export async function POST(request: NextRequest) {
         memo: paymentData.memo || null,
         metadata: safeJsonStringify(paymentData.metadata),
         status: 'ESCROWED',
-        network: 'pi',
+        network: paymentNetwork,
       },
     });
 
     return apiSuccess({ status: 'approved', paymentId });
   } catch (error) {
+    if (error instanceof PimaticApiError) {
+      if (error.status === 403) {
+        return apiError('FORBIDDEN', error.message);
+      }
+      return apiError('PI_PAYMENT_FAILED', error.message);
+    }
     logger.error('[PI-PAYMENT] Approve error:', error);
     return apiError('INTERNAL_ERROR', 'Failed to approve payment');
   }

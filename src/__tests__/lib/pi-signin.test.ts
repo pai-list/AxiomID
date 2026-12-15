@@ -16,6 +16,9 @@ import {
   initiatePiSignIn,
   parsePiSignInCallback,
   fetchPiUser,
+  sanitizeReturnToPath,
+  parseExternalAppContext,
+  initiateExternalPiSignIn,
 } from "@/lib/pi-signin";
 
 // ---------------------------------------------------------------------------
@@ -163,7 +166,7 @@ describe("initiatePiSignIn", () => {
     window.location.assign("https://axiomid.app/");
     window.location.hash = "";
     // Clear Pi from window
-    (window as any).Pi = undefined;
+    (window as unknown as { Pi?: unknown }).Pi = undefined;
     jest.clearAllMocks();
   });
 
@@ -185,7 +188,7 @@ describe("initiatePiSignIn", () => {
 
   it("uses window.Pi.signIn when available and calls it with correct params", () => {
     const signInMock = jest.fn();
-    (window as any).Pi = { signIn: signInMock };
+    (window as unknown as { Pi?: unknown }).Pi = { signIn: signInMock };
 
     initiatePiSignIn({
       redirectUri: "https://axiomid.app/signin/callback",
@@ -205,7 +208,7 @@ describe("initiatePiSignIn", () => {
   });
 
   it("falls back to window.location.assign when window.Pi.signIn throws", () => {
-    (window as any).Pi = {
+    (window as unknown as { Pi?: unknown }).Pi = {
       signIn: () => {
         throw new Error("signIn crash");
       },
@@ -218,7 +221,7 @@ describe("initiatePiSignIn", () => {
   it("falls back to window.location.assign when client ID is missing (Pi.signIn branch skipped)", () => {
     delete process.env.NEXT_PUBLIC_PI_OAUTH_CLIENT_ID;
     const signInMock = jest.fn();
-    (window as any).Pi = { signIn: signInMock };
+    (window as unknown as { Pi?: unknown }).Pi = { signIn: signInMock };
 
     // Without client ID, buildPiSignInUrl throws — initiatePiSignIn should propagate
     expect(() => initiatePiSignIn({ state: "no-id" })).toThrow();
@@ -410,5 +413,44 @@ describe("fetchPiUser", () => {
     mockFetch.mockRejectedValueOnce(new Error("Network failure"));
 
     await expect(fetchPiUser("t")).rejects.toThrow("Network failure");
+  });
+});
+
+describe("External Pi Sign-In helpers (sanitizeReturnToPath, parseExternalAppContext, initiateExternalPiSignIn)", () => {
+  const origEnv = process.env.NEXT_PUBLIC_PI_OAUTH_CLIENT_ID;
+
+  afterEach(() => {
+    if (origEnv === undefined) {
+      delete process.env.NEXT_PUBLIC_PI_OAUTH_CLIENT_ID;
+    } else {
+      process.env.NEXT_PUBLIC_PI_OAUTH_CLIENT_ID = origEnv;
+    }
+    sessionStorage.clear();
+  });
+
+  it("sanitizes return paths to block off-origin open redirects", () => {
+    expect(sanitizeReturnToPath("/claim?app=Demo")).toBe("/claim?app=Demo");
+    expect(sanitizeReturnToPath("//evil.com/steal")).toBe("/claim");
+    expect(sanitizeReturnToPath("/\\evil.com/steal")).toBe("/claim");
+    expect(sanitizeReturnToPath("https://evil.com")).toBe("/claim");
+  });
+
+  it("parses valid HTTPS external app delegation query params and rejects unsafe schemes", () => {
+    expect(parseExternalAppContext("?app=PartnerAI&origin=https://partner.example/path")).toEqual({
+      name: "PartnerAI",
+      origin: "https://partner.example",
+    });
+    expect(parseExternalAppContext("?app=Bad&origin=javascript:alert(1)")).toBeNull();
+    expect(parseExternalAppContext("?app=HttpApp&origin=http://insecure.example")).toBeNull();
+  });
+
+  it("returns started:false gracefully when client ID is missing and persists returnTo when configured", () => {
+    delete process.env.NEXT_PUBLIC_PI_OAUTH_CLIENT_ID;
+    expect(initiateExternalPiSignIn({ returnTo: "/claim" }).started).toBe(false);
+
+    process.env.NEXT_PUBLIC_PI_OAUTH_CLIENT_ID = "pi-ext-client";
+    const result = initiateExternalPiSignIn({ returnTo: "/claim?app=PartnerAI", state: "ext-state" });
+    expect(result.started).toBe(true);
+    expect(sessionStorage.getItem("pi_oauth_return_to")).toBe("/claim?app=PartnerAI");
   });
 });

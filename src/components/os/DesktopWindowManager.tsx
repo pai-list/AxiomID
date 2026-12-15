@@ -42,6 +42,7 @@ import { APP_GRADIENTS, SubdomainIcon } from "./SubdomainIcons";
 import { AURA_APPS, buildAuraEmbedUrl, isCoreAuraAppId } from "./aura-apps";
 import { AuraAppWindow } from "./AuraAppWindow";
 import { ConnectUserAIModal } from "./ConnectUserAIModal";
+import { SkillsMcpStudioPanel } from "./SkillsMcpStudioPanel";
 import {
   AuraWindowProvider,
   useOptionalAuraWindows,
@@ -187,6 +188,32 @@ interface WindowCopy {
     descriptionSuffix: string;
   };
 }
+
+const SPLASH_COPY: Record<
+  Language,
+  { opening: string; readyHint: string; openNewTab: string }
+> = {
+  en: {
+    opening: "Opening",
+    readyHint: "Preparing your workspace…",
+    openNewTab: "Open in New Tab",
+  },
+  ar: {
+    opening: "جارٍ فتح",
+    readyHint: "نُجهّز لك مساحة العمل…",
+    openNewTab: "فتح في تبويب جديد",
+  },
+  zh: {
+    opening: "正在打开",
+    readyHint: "正在为您准备应用空间…",
+    openNewTab: "在新标签页打开",
+  },
+  hi: {
+    opening: "खोल रहे हैं",
+    readyHint: "आपका कार्यक्षेत्र तैयार हो रहा है…",
+    openNewTab: "नए टैब में खोलें",
+  },
+};
 
 const COPY: Record<Language, WindowCopy> = {
   en: {
@@ -1430,25 +1457,27 @@ function DesktopWindowManagerInner({
     return (
       <div
         data-testid={opts.testId}
-        className="overflow-hidden rounded-xl border border-[#0A84FF]/35 bg-gradient-to-br from-[#0A84FF]/15 via-[#07111f]/95 to-[#00C4B4]/15 p-5 shadow-[0_12px_40px_rgba(10,132,255,0.2)] space-y-3"
+        className="overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-white/[0.06] via-[#0e1322]/95 to-white/[0.03] p-6 shadow-[0_18px_50px_rgba(0,0,0,0.45)] ring-1 ring-inset ring-white/[0.06] space-y-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
             <span
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/20 shadow-[0_0_24px_rgba(10,132,255,0.35)]"
-              style={{ background: `linear-gradient(135deg, ${gStart}33, ${gEnd}22)` }}
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] border border-white/20 shadow-[0_10px_28px_rgba(0,0,0,0.45)] ring-1 ring-inset ring-white/20"
+              style={{ background: `linear-gradient(135deg, ${gStart}40, ${gEnd}28)` }}
             >
-              <SubdomainIcon id={opts.iconId} scope="preview" className="h-7 w-7" />
+              <SubdomainIcon id={opts.iconId} scope="preview" className="h-8 w-8" />
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-sm font-bold text-white">{opts.heading}</span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] font-semibold text-emerald-300">
+                <span className="font-sans text-base font-semibold tracking-tight text-white">
+                  {opts.heading}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/15 px-2.5 py-0.5 font-sans text-[10px] font-medium text-emerald-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
                   {copy.axiomReset.statusReady}
                 </span>
               </div>
-              <p className="mt-0.5 font-mono text-[11px] text-cyan-200/85">{opts.subline}</p>
+              <p className="mt-1 font-sans text-xs text-white/70">{opts.subline}</p>
             </div>
           </div>
           <a
@@ -1456,15 +1485,15 @@ function DesktopWindowManagerInner({
             target="_blank"
             rel="noopener noreferrer"
             data-testid={opts.btnTestId}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#00C4B4]/50 bg-gradient-to-r from-[#0A84FF] to-[#00C4B4] px-4 py-2 font-mono text-xs font-bold text-white shadow-[0_0_24px_rgba(10,132,255,0.35)] transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+            className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-gradient-to-r from-[#0A84FF] to-[#00C4B4] px-5 py-2.5 font-sans text-xs font-semibold text-white shadow-[0_8px_24px_rgba(10,132,255,0.35)] transition-all hover:brightness-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
           >
             {opts.btnLabel}
             <ExternalLink className="h-3.5 w-3.5" />
           </a>
         </div>
-        <p className="font-mono text-[11px] leading-relaxed text-white/75">
+        <p className="font-sans text-xs leading-relaxed text-white/65">
           {opts.descPrefix}{" "}
-          <code className="rounded bg-black/50 px-1.5 py-0.5 text-[10px] text-cyan-300">
+          <code className="rounded-md bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-cyan-200">
             {opts.policyCode}
           </code>
           {opts.descSuffix}
@@ -1601,14 +1630,14 @@ function DesktopWindowManagerInner({
     const windowBody = (
       <>
 
-      {/* Live Address Bar + 3-Tab Mode Switcher (compact single-row scrollable on mobile) */}
+      {/* macOS Safari-style Compact Pill Address Bar + Segmented View Switcher */}
       {(activeTargetUrl || showModeTabs) && (
         <div
           data-testid="window-address-bar"
-          className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 border-b border-white/10 bg-[#050811]/95 px-2.5 sm:px-4 py-1.5 sm:py-2 font-mono text-[10px]"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101422]/75 px-3 sm:px-4 py-1.5 backdrop-blur-md"
         >
           {activeTargetUrl && (
-            <div className="flex flex-1 min-w-0 sm:min-w-[200px] items-center gap-1.5 sm:gap-2 rounded-lg border border-white/10 bg-black/60 px-2 sm:px-2.5 py-1">
+            <div className="flex flex-1 min-w-0 sm:min-w-[210px] items-center gap-2 rounded-full border border-white/[0.1] bg-black/35 px-3 py-1 transition-colors hover:border-white/20">
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 shrink-0 rounded-full ${
@@ -1617,40 +1646,49 @@ function DesktopWindowManagerInner({
                     : "bg-sky-400 shadow-[0_0_8px_#38bdf8]"
                 }`}
               />
-              <span className="truncate text-cyan-200/90">{activeTargetUrl}</span>
-              <button
-                type="button"
-                data-testid="copy-url-btn"
-                onClick={() => void handleCopyUrl(activeTargetUrl)}
-                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] text-white/75 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                {copiedUrl ? <Check className="h-2.5 w-2.5 text-emerald-300" /> : <Copy className="h-2.5 w-2.5" />}
-                {copiedUrl ? copy.windowChrome.copied : copy.windowChrome.copyUrl}
-              </button>
-              {activeEmbeddable && (
+              <span className="truncate font-sans text-[11px] text-white/75">{activeTargetUrl}</span>
+              <div className="ml-auto flex shrink-0 items-center gap-1">
                 <button
                   type="button"
-                  data-testid="reload-frame-btn"
-                  onClick={() => bumpFrameKey(inSubdomainPreview ? selectedSubdomain.id : activeApp)}
-                  aria-label={copy.windowChrome.reloadFrame}
-                  className="inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[9px] text-white/75 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                  data-testid="copy-url-btn"
+                  onClick={() => void handleCopyUrl(activeTargetUrl)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.06] px-2 py-0.5 font-sans text-[10px] font-medium text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
-                  <RefreshCw className="h-2.5 w-2.5" />
+                  {copiedUrl ? <Check className="h-2.5 w-2.5 text-emerald-300" /> : <Copy className="h-2.5 w-2.5" />}
+                  <span className="hidden sm:inline">{copiedUrl ? copy.windowChrome.copied : copy.windowChrome.copyUrl}</span>
                 </button>
-              )}
-              <a
-                href={activeTargetUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex shrink-0 items-center gap-1 rounded border border-cyan-400/25 bg-cyan-500/15 px-1.5 py-0.5 text-[9px] text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                <ExternalLink className="h-2.5 w-2.5" />
-              </a>
+                {activeEmbeddable && (
+                  <button
+                    type="button"
+                    data-testid="reload-frame-btn"
+                    onClick={() => bumpFrameKey(inSubdomainPreview ? selectedSubdomain.id : activeApp)}
+                    aria-label={copy.windowChrome.reloadFrame}
+                    title={copy.windowChrome.reloadFrame}
+                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] text-white/70 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                  >
+                    <RefreshCw className="h-2.5 w-2.5" />
+                  </button>
+                )}
+                <a
+                  href={activeTargetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={SPLASH_COPY[lang].openNewTab}
+                  title={SPLASH_COPY[lang].openNewTab}
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] text-cyan-200 transition-colors hover:bg-cyan-500/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                >
+                  <ExternalLink className="h-2.5 w-2.5" />
+                </a>
+              </div>
             </div>
           )}
 
           {showModeTabs && (
-            <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-black/50 p-0.5" role="tablist" aria-label="Window view mode">
+            <div
+              className="flex items-center gap-0.5 rounded-full border border-white/[0.08] bg-black/35 p-0.5"
+              role="tablist"
+              aria-label="Window view mode"
+            >
               {(["live", "mcp", "health"] as const).map((tabKey) => {
                 const selected = activeTab === tabKey;
                 const label =
@@ -1672,10 +1710,10 @@ function DesktopWindowManagerInner({
                         [activeApp]: tabKey,
                       }))
                     }
-                    className={`rounded-md px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/50 ${
+                    className={`rounded-full px-3 py-1 font-sans text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/50 ${
                       selected
-                        ? "bg-cyan-500/25 text-cyan-200 ring-1 ring-inset ring-cyan-400/50"
-                        : "bg-transparent text-white/60 ring-0 hover:bg-white/10 hover:text-white"
+                        ? "bg-white/[0.14] text-white shadow-sm ring-1 ring-inset ring-white/15"
+                        : "bg-transparent text-white/60 ring-0 hover:bg-white/[0.07] hover:text-white"
                     }`}
                   >
                     {label}
@@ -1687,57 +1725,12 @@ function DesktopWindowManagerInner({
         </div>
       )}
 
-      {/* Unified Ecosystem & MCP JSON-RPC 2.0 Tool Bar (single-row horizontal scroll on mobile) */}
-      <div
-        data-testid="mcp-app-toolbar"
-        className="flex items-center justify-between gap-2 overflow-x-auto border-b border-white/10 bg-[#070a12]/90 px-2.5 sm:px-4 py-1.5 sm:py-2 font-mono text-[10px]"
-      >
-        <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 shrink-0">
-          <span
-            className={`rounded-md border px-2 py-0.5 font-semibold ${primaryProvider.accentBorder} ${primaryProvider.accentBg} ${primaryProvider.accentText}`}
-          >
-            {primaryProvider.badge}
-          </span>
-          <span
-            className={`rounded-md border px-2 py-0.5 ${secondaryProvider.accentBorder} ${secondaryProvider.accentBg} ${secondaryProvider.accentText}`}
-          >
-            {secondaryProvider.shortBadge}
-          </span>
-          <span className="rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-cyan-300">
-            {appSpec.mcpServer}
-          </span>
-          <span className="rounded-md border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-emerald-300">
-            tool: {appSpec.mcpTool}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            data-testid="run-mcp-tool-btn"
-            disabled={mcpCalling}
-            onClick={() =>
-              void invokeMcpTool(
-                activeApp,
-                appSpec.mcpTool,
-                appSpec.defaultEndpoint,
-                appSpec.defaultArgs,
-              )
-            }
-            className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/20 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-          >
-            <Play className="h-3 w-3" />
-            {mcpCalling ? "MCP Calling…" : `Run MCP: ${appSpec.mcpTool}`}
-          </button>
-        </div>
-      </div>
-
       {/* App Body */}
       <div
         className={
           hasIframe
-            ? "flex-1 min-h-0 flex flex-col overflow-hidden p-2 sm:p-3 gap-2"
-            : "flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-4 space-y-3 sm:space-y-4"
+            ? "flex-1 min-h-0 flex flex-col overflow-hidden p-2 sm:p-2.5 gap-2"
+            : "flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4"
         }
       >
         {mcpCallResult && mcpCallResult.appId === activeApp && (
@@ -2154,7 +2147,7 @@ function DesktopWindowManagerInner({
                     title={selectedSubdomain.locales[lang].name}
                     data-testid={`live-app-iframe-${selectedSubdomain.id}`}
                     loading="lazy"
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
                     className="h-[400px] w-full border-0 bg-[#050811]"
                   />
                 </div>
@@ -2391,27 +2384,88 @@ function DesktopWindowManagerInner({
                   </button>
                 </div>
               )}
-              <div className="relative flex flex-1 min-h-0 flex-col overflow-hidden rounded-xl border border-cyan-400/30 bg-black/80 shadow-[0_14px_45px_rgba(0,0,0,0.65)]">
-                {!iframeLoaded && (
-                  <div
-                    data-testid={`iframe-loading-skeleton-${activeApp}`}
-                    aria-busy="true"
-                    aria-label="Loading portal..."
-                    className="absolute inset-0 z-10 flex flex-col gap-3 bg-[#050811] p-5"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]" />
-                      <span className="font-mono text-xs text-cyan-200/80">
-                        Connecting to {activeTargetUrl}...
-                      </span>
+              <div className="relative flex flex-1 min-h-0 flex-col overflow-hidden rounded-xl border border-white/[0.1] bg-[#090d18] shadow-[0_14px_45px_rgba(0,0,0,0.55)]">
+                {!iframeLoaded && (() => {
+                  const [splashStart, splashEnd] = APP_GRADIENTS[activeApp] ?? ["#06b6d4", "#3b82f6"];
+                  return (
+                    <div
+                      data-testid={`iframe-loading-skeleton-${activeApp}`}
+                      aria-busy="true"
+                      aria-label={`${SPLASH_COPY[lang].opening} ${appSpec.locales[lang].name}`}
+                      className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 overflow-hidden bg-gradient-to-b from-[#0c1222] via-[#090d18] to-[#060912] p-6 text-center"
+                    >
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute h-56 w-56 rounded-full blur-3xl opacity-25"
+                        style={{
+                          background: `radial-gradient(circle, ${splashStart}, ${splashEnd} 60%, transparent 100%)`,
+                        }}
+                      />
+                      <div className="relative">
+                        <div
+                          aria-hidden="true"
+                          className="absolute -inset-2 rounded-[26px] border opacity-35 animate-pulse"
+                          style={{ borderColor: splashStart }}
+                        />
+                        <div
+                          className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/25 shadow-[0_16px_42px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-white/25 backdrop-blur-xl"
+                          style={{
+                            background: `linear-gradient(135deg, ${splashStart}42 0%, ${splashEnd}28 100%)`,
+                          }}
+                        >
+                          <SubdomainIcon id={activeApp} scope="desktop" className="h-9 w-9" />
+                        </div>
+                      </div>
+                      <div className="relative max-w-sm space-y-1">
+                        <p className="font-sans text-sm font-semibold text-white">
+                          {SPLASH_COPY[lang].opening} {appSpec.locales[lang].name}
+                        </p>
+                        <p className="font-sans text-xs text-white/60">
+                          {appSpec.locales[lang].subtitle}
+                        </p>
+                      </div>
+                      <div className="relative flex flex-col items-center gap-2">
+                        <div className="h-1.5 w-48 overflow-hidden rounded-full border border-white/10 bg-white/[0.08]">
+                          <div
+                            className="aura-loading-shimmer h-full w-2/5 rounded-full"
+                            style={{
+                              background: `linear-gradient(90deg, ${splashStart}, ${splashEnd})`,
+                            }}
+                          />
+                        </div>
+                        <span className="font-mono text-[10px] text-white/50">
+                          {SPLASH_COPY[lang].readyHint}
+                        </span>
+                      </div>
+                      <div className="relative flex flex-wrap items-center justify-center gap-2">
+                        {!isCustomCoreApp && (
+                          <button
+                            type="button"
+                            data-testid={`splash-switch-mcp-${activeApp}`}
+                            onClick={() =>
+                              setAppTabs((prev) => ({ ...prev, [activeApp]: "mcp" }))
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                          >
+                            <Terminal className="h-3 w-3" />
+                            MCP Studio
+                          </button>
+                        )}
+                        {activeTargetUrl && (
+                          <a
+                            href={activeTargetUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 font-sans text-[11px] font-medium text-white/80 transition-colors hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                          >
+                            {SPLASH_COPY[lang].openNewTab}
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
                     </div>
-                    <div className="h-20 w-full animate-pulse rounded-xl bg-white/[0.05]" />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
-                      <div className="animate-pulse rounded-xl bg-white/[0.04]" />
-                      <div className="animate-pulse rounded-xl bg-white/[0.04]" />
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
                 <iframe
                   ref={(el) => auraCtx?.registerIframe(activeApp, el)}
                   key={iframeKey}
@@ -2422,7 +2476,7 @@ function DesktopWindowManagerInner({
                   onLoad={() =>
                     setLoadedIframes((prev) => ({ ...prev, [iframeKey]: true }))
                   }
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
                   className="w-full h-full flex-1 border-0 bg-[#050811]"
                 />
               </div>
@@ -2507,6 +2561,16 @@ function DesktopWindowManagerInner({
         {/* MCP Studio Tab (for non-core apps, OR non-core apps when switched to mcp tab) */}
         {!isCustomCoreApp && activeTab === "mcp" && (
           <div data-testid={`mcp-studio-${activeApp}`} className="space-y-4">
+            {(activeApp === "skills" || activeApp === "mcp") && (
+              <SkillsMcpStudioPanel
+                mode={activeApp}
+                lang={lang}
+                calling={mcpCalling}
+                onInvokeTool={(toolName, endpoint, sampleArgs) =>
+                  void invokeMcpTool(activeApp, toolName, endpoint, sampleArgs)
+                }
+              />
+            )}
             <div className="rounded-xl border border-cyan-400/25 bg-gradient-to-r from-cyan-500/10 via-indigo-500/10 to-emerald-500/10 p-3.5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono text-xs font-bold text-white">
@@ -2864,6 +2928,51 @@ function DesktopWindowManagerInner({
           </div>
         )}
       </div>
+
+      {/* macOS Finder-style Bottom Status Bar & MCP JSON-RPC 2.0 Quick Action */}
+      <div
+        data-testid="mcp-app-toolbar"
+        className="flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-t border-white/[0.08] bg-[#0a0d17]/90 px-3 sm:px-4 py-1.5 text-[10px]"
+      >
+        <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 shrink-0 font-mono">
+          <span
+            className={`rounded-full border px-2 py-0.5 text-[9px] font-medium ${primaryProvider.accentBorder} ${primaryProvider.accentBg} ${primaryProvider.accentText}`}
+          >
+            {primaryProvider.badge}
+          </span>
+          <span
+            className={`hidden sm:inline-flex rounded-full border px-2 py-0.5 text-[9px] ${secondaryProvider.accentBorder} ${secondaryProvider.accentBg} ${secondaryProvider.accentText}`}
+          >
+            {secondaryProvider.shortBadge}
+          </span>
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[9px] text-white/60">
+            {appSpec.mcpServer}
+          </span>
+          <span className="hidden md:inline-flex rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] text-emerald-300/90">
+            tool: {appSpec.mcpTool}
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="run-mcp-tool-btn"
+            disabled={mcpCalling}
+            onClick={() =>
+              void invokeMcpTool(
+                activeApp,
+                appSpec.mcpTool,
+                appSpec.defaultEndpoint,
+                appSpec.defaultArgs,
+              )
+            }
+            className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-0.5 font-sans text-[10px] font-medium text-cyan-200 transition-colors hover:border-cyan-400/35 hover:bg-cyan-500/20 hover:text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          >
+            <Play className="h-2.5 w-2.5" />
+            {mcpCalling ? "MCP Calling…" : `Run MCP: ${appSpec.mcpTool}`}
+          </button>
+        </div>
+      </div>
       </>
     );
 
@@ -2902,12 +3011,14 @@ function DesktopWindowManagerInner({
         iconId={titleIconId}
         title={title}
         subtitle={subtitle}
+        lang={lang}
         dir={dir}
         mode={win.mode}
         minimized={win.minimized}
         isActive={isActive}
         zIndex={win.zIndex}
         position={win.position}
+        size={win.size}
         externalUrl={activeTargetUrl}
         hasIframe={hasIframe}
         headerLeftExtra={headerLeftExtra}
@@ -2918,6 +3029,7 @@ function DesktopWindowManagerInner({
         onToggleMaximize={() => auraCtx?.toggleMaximize(activeApp)}
         onSplitLeft={() => auraCtx?.snapWindow(activeApp, "split-left")}
         onSplitRight={() => auraCtx?.snapWindow(activeApp, "split-right")}
+        onCenter={() => auraCtx?.centerWindow(activeApp)}
         onReload={
           hasIframe
             ? () => {
@@ -2927,6 +3039,7 @@ function DesktopWindowManagerInner({
             : undefined
         }
         onPositionChange={(x, y) => auraCtx?.updateWindowPosition(activeApp, x, y)}
+        onSizeChange={(w, h) => auraCtx?.updateWindowSize(activeApp, w, h)}
       >
         {windowBody}
       </AuraAppWindow>

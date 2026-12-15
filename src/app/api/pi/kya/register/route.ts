@@ -114,6 +114,8 @@ export async function POST(request: NextRequest) {
         agentId,
         agentType,
         capabilities,
+        status: 'verified',
+        trustScore,
         kycUidHash: hashPiUid(user.piUid),
         stamps: verifiedStamps,
         created,
@@ -129,8 +131,19 @@ export async function POST(request: NextRequest) {
       await prisma.$transaction(async (tx) => {
         const existingKyaAction = await tx.action.findFirst({
           where: { userId: user.id, type: 'kya_register' },
-          select: { id: true },
+          select: { id: true, hash: true },
         });
+
+        await tx.userAgent.update({
+          where: { id: agent.id },
+          data: { did: kyaDid },
+        });
+
+        if (existingKyaAction?.hash) {
+          anchorHash = existingKyaAction.hash;
+          return;
+        }
+
         const lastAction = await tx.action.findFirst({
           where: { userId: user.id },
           orderBy: { timestamp: 'desc' },
@@ -147,20 +160,8 @@ export async function POST(request: NextRequest) {
           timestamp,
         });
 
-        if (existingKyaAction) {
-          await tx.action.update({
-            where: { id: existingKyaAction.id },
-            data: { metadata, hash, parentHash, timestamp },
-          });
-        } else {
-          await tx.action.create({
-            data: { userId: user.id, type: 'kya_register', xp: 0, metadata, hash, parentHash, timestamp },
-          });
-        }
-
-        await tx.userAgent.update({
-          where: { id: agent.id },
-          data: { did: kyaDid },
+        await tx.action.create({
+          data: { userId: user.id, type: 'kya_register', xp: 0, metadata, hash, parentHash, timestamp },
         });
 
         anchorHash = hash;

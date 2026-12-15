@@ -6,6 +6,7 @@ import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limiter';
 import { getClientIp } from '@/lib/ip';
 import { requireAuth } from '@/lib/auth-middleware';
 import { createPiDid } from '@/lib/did';
+import { isPiMainnetPayment } from '@/lib/pi-network';
 
 /**
  * Process a KYA claim request for an authenticated Pi Network user.
@@ -33,21 +34,25 @@ export async function POST(request: NextRequest) {
       return apiError('NOT_FOUND', 'User must authenticate first via POST /api/auth/pi before claiming KYA');
     }
 
-    // A completed Pi payment proves the user is KYC'd on Pi Network (Pi only
-    // allows payments from KYC-verified accounts). Upgrade kycStatus accordingly.
+    // Only a completed Mainnet Pi payment proves real Pi KYC (Testnet payments do not).
     const completedPayment = await prisma.piPayment.findFirst({
-      where: { userId: existing.id, status: 'RELEASED' },
-      select: { id: true },
+      where: {
+        userId: existing.id,
+        status: 'RELEASED',
+        NOT: { network: { contains: 'testnet', mode: 'insensitive' } },
+      },
+      select: { id: true, network: true },
     });
+    const hasMainnetPayment = Boolean(completedPayment && isPiMainnetPayment(completedPayment.network));
 
     const updated = await prisma.user.update({
       where: { id: existing.id },
       data: {
         // Only use the server-verified piUsername from auth, never from client
         piUsername: existing.piUsername || user.piUsername,
-        kycStatus: (existing.kycStatus === 'VERIFIED' || completedPayment) ? 'VERIFIED' : 'PENDING',
+        kycStatus: (existing.kycStatus === 'VERIFIED' || hasMainnetPayment) ? 'VERIFIED' : 'PENDING',
         kycProvider: 'pi_network',
-        did: existing.did || createPiDid(user.piUsername || existing.piUsername || user.piUid),
+        did: existing.did || createPiDid(user.piUid || existing.piUid || existing.id),
       },
     });
 

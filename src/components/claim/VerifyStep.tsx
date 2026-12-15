@@ -9,11 +9,13 @@ interface VerifyStepProps {
     kyc: boolean;
     payment: boolean;
   };
-  kycState: "pending" | "verified" | "failed";
+  kycState: "pending" | "verified" | "pending_payment" | "failed";
   handleVerify: () => void;
   isVerifying: boolean;
   verifiedTrustScore: number | null;
   user: User | null;
+  humanDid?: string | null;
+  kycProvider?: string | null;
 }
 
 export function VerifyStep({
@@ -25,6 +27,8 @@ export function VerifyStep({
   verifiedTrustScore,
   user,
   kycState,
+  humanDid,
+  kycProvider,
 }: VerifyStepProps) {
   return (
     <div className="text-center">
@@ -98,7 +102,9 @@ export function VerifyStep({
                         ? t("VERIFIED", "موثق", "已验证")
                         : item.key === "kyc" && kycState === "failed"
                           ? t("NOT VERIFIED", "غير موثق", "未验证")
-                          : t("PENDING", "قيد الانتظار", "等待中")}
+                          : kycState === "pending_payment"
+                            ? t("STEP 3 PROOF", "إثبات بالخطوة 3", "第 3 步证明")
+                            : t("PENDING", "قيد الانتظار", "等待中")}
                     </span>
                  </div>
               );
@@ -141,6 +147,40 @@ export function VerifyStep({
               </>
             )}
           </motion.button>
+
+          {kycState === "pending_payment" && (
+            <motion.div
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="w-full max-w-sm mx-auto px-4 py-3 rounded-xl bg-electric-blue/10 border border-electric-blue/30 text-left"
+            >
+              <div className="flex items-center gap-2 mb-1">
+                <Shield className="w-4 h-4 text-electric-blue shrink-0" />
+                <p className="text-electric-blue font-mono text-xs font-bold">
+                  {t(
+                    "Pi Account Verified — Complete 1 π Activation",
+                    "تم التحقق من حساب Pi — أكمل التفعيل بـ 1 π",
+                    "Pi 账号已验证 — 完成 1 π 激活"
+                  )}
+                </p>
+              </div>
+              <p className="text-white/60 font-mono text-[10px]">
+                {t(
+                  "Your Pi session is verified, and KYC status is still pending. Continue to Step 3 to complete the 1 π Mainnet activation payment, which proves Pi KYC on-chain.",
+                  "تم التحقق من جلسة Pi وما زالت حالة KYC قيد الانتظار. انتقل إلى الخطوة 3 لإتمام دفعة التفعيل 1 π على الشبكة الرئيسية لإثبات KYC على السلسلة.",
+                  "您的 Pi 会话已验证，KYC 状态仍在等待中。请继续前往第 3 步完成 1 π 主网激活支付，以在链上证明 Pi KYC。"
+                )}
+              </p>
+              <button
+                onClick={handleVerify}
+                disabled={isVerifying}
+                className="mt-2 inline-flex items-center gap-1.5 font-mono text-xs text-electric-blue hover:text-blue-300 transition-colors disabled:opacity-50"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                {t("Re-check now", "إعادة التحقق الآن", "立即重新检查")}
+              </button>
+            </motion.div>
+          )}
 
           {kycState === "failed" && (
             <motion.div
@@ -193,6 +233,26 @@ export function VerifyStep({
             </span>
             <span className="text-white/30"> · {t("verified on a 0–100 scale", "موثوق على مقياس من 0 إلى 100", "按 0–100 量表验证")}</span>
           </p>
+          {(humanDid || user?.did) && (
+            <div className="mt-3 pt-3 border-t border-neon-green/20 flex flex-col items-center gap-1">
+              <span className="font-mono text-[11px] text-cyan-300 break-all select-all">
+                {humanDid || user?.did}
+              </span>
+              <span className="font-mono text-[10px] text-white/45">
+                {kycProvider === "pi_verify"
+                  ? t(
+                      "Attested via PiVerify KYC-as-a-Service · piverify.axiomid.app",
+                      "موثّق عبر PiVerify KYC-as-a-Service · piverify.axiomid.app",
+                      "已通过 PiVerify KYC-as-a-Service 认证 · piverify.axiomid.app"
+                    )
+                  : t(
+                      "Canonical KYA Anchor · piverify.axiomid.app",
+                      "مرساة KYA القياسية · piverify.axiomid.app",
+                      "标准 KYA 锚点 · piverify.axiomid.app"
+                    )}
+              </span>
+            </div>
+          )}
         </motion.div>
       )}
     </div>

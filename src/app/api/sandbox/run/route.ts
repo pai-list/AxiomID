@@ -71,6 +71,7 @@ export async function POST(request: NextRequest) {
     // and bound execution lifetime to 15 seconds.
     sandbox = await Sandbox.create({
       networkPolicy: "deny-all",
+      persistent: false,
       timeout: 15_000,
     });
 

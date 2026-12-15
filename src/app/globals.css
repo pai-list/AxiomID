@@ -118,6 +118,61 @@ body {
 }
 
 /* ── Border utilities (theme-aware) ───────────────────── */
+
+/* ── AuraOS macOS Window Animations ───────────────────── */
+@keyframes aura-macos-window-in {
+  0% {
+    opacity: 0;
+    filter: blur(4px);
+    scale: 0.96;
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    scale: 1;
+  }
+}
+
+@keyframes aura-macos-dock-bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-7px) scale(1.06);
+  }
+  70% {
+    transform: translateY(-2px) scale(1.02);
+  }
+}
+
+@keyframes aura-loading-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.aura-macos-window-enter {
+  animation: aura-macos-window-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.aura-macos-icon-bounce {
+  animation: aura-macos-dock-bounce 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.aura-loading-shimmer {
+  animation: aura-loading-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-macos-window-enter,
+  .aura-macos-icon-bounce,
+  .aura-loading-shimmer {
+    animation: none;
+  }
+}
 .border-border { border-color: var(--card-border); }
 .border-border-hover { border-color: var(--card-border-hover); }
 

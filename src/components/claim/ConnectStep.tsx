@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
-import { Wallet, ChevronRight, Lock, CheckCircle2 } from "lucide-react";
+import { Wallet, ChevronRight, Lock, CheckCircle2, Globe } from "lucide-react";
 import type { User } from "@/app/context/wallet-context";
+import type { ExternalAppContext } from "@/lib/pi-signin";
 
 interface ConnectStepProps {
   t: (en: string, ar: string, zh: string) => string;
@@ -11,6 +12,8 @@ interface ConnectStepProps {
   isPiBrowser: boolean;
   connectError: string | null;
   onDemoConnect?: () => void;
+  onPiSignIn?: () => void;
+  externalApp?: ExternalAppContext | null;
 }
 
 export function ConnectStep({
@@ -22,9 +25,27 @@ export function ConnectStep({
   isPiBrowser,
   connectError,
   onDemoConnect,
+  onPiSignIn,
+  externalApp,
 }: ConnectStepProps) {
   return (
     <div className="text-center">
+      {externalApp && (
+        <div
+          data-testid="external-app-banner"
+          className="mb-5 px-4 py-2.5 rounded-xl bg-cyan-500/10 border border-cyan-400/30 text-left flex items-center justify-between gap-2"
+        >
+          <div className="min-w-0">
+            <p className="text-[11px] font-mono font-bold text-cyan-300 uppercase tracking-wider">
+              {t("External App KYA Delegation", "تفويض KYA لتطبيق خارجي", "外部应用 KYA 授权")}
+            </p>
+            <p className="text-xs font-mono text-white/70 truncate">
+              {externalApp.name} · <span className="text-white/40">{externalApp.origin}</span>
+            </p>
+          </div>
+          <Globe className="w-4 h-4 text-cyan-300 shrink-0" />
+        </div>
+      )}
       <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-electric-blue/10 border border-electric-blue/20 flex items-center justify-center">
         <Wallet className="w-10 h-10 text-electric-blue" />
       </div>
@@ -74,6 +95,33 @@ export function ConnectStep({
             </>
           )}
         </motion.button>
+      )}
+
+      {!isPiBrowser && !walletConnected && !user?.walletAddress && onPiSignIn && (
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={onPiSignIn}
+            data-testid="pi-signin-external-btn"
+            className="w-full max-w-sm mx-auto py-3.5 px-5 rounded-xl bg-gradient-to-r from-purple-600/30 to-cyan-500/20 border border-purple-400/40 text-white font-sans font-semibold text-sm hover:from-purple-600/40 hover:to-cyan-500/30 transition-all flex items-center justify-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+          >
+            <Globe className="w-4 h-4 text-purple-300 shrink-0" />
+            <span>
+              {t(
+                "Sign In with Pi (Any Browser)",
+                "تسجيل الدخول عبر Pi (أي متصفح)",
+                "使用 Pi 登录（任意浏览器）"
+              )}
+            </span>
+          </button>
+          <p className="mt-1.5 text-[10px] font-mono text-white/40">
+            {t(
+              "Pi Sign-In + PiVerify → issues did:axiom:pi:<uid> KYA for external apps",
+              "Pi Sign-In + PiVerify ← إصدار شهادة did:axiom:pi:<uid> لتفويض وكلائك عبر أي تطبيق خارجي",
+              "Pi Sign-In + PiVerify → 为外部应用签发 did:axiom:pi:<uid> KYA 凭证"
+            )}
+          </p>
+        </div>
       )}
 
       {!isPiBrowser && !walletConnected && !user?.walletAddress && onDemoConnect && (

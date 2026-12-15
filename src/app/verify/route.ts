@@ -5,7 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-middleware";
 import { checkRateLimit } from "@/lib/rate-limiter";
 import { getClientIp } from "@/lib/ip";
+import { logger } from "@/lib/logger";
 import { canonicalize } from "@/lib/sanitize";
+import { rateLimitHeaders } from "@/lib/errors";
 import { getIssuerPrivateKey } from "@/lib/crypto";
 import { resolveDid } from "@/lib/did-resolver";
 import { deriveUserRootKey } from "@/lib/sovereign-keys";
@@ -58,7 +60,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (!rateResult.allowed) {
       return NextResponse.json(
         { success: false, verified: false, did: "", timestamp: new Date().toISOString(), message: "Rate limit exceeded" },
-        { status: 429 }
+        { status: 429, headers: rateLimitHeaders(rateResult) }
       );
     }
 
@@ -94,7 +96,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         );
       }
       authenticated = true;
-      if (auth.user.did && auth.user.did !== did) {
+      if (!auth.user.did || auth.user.did !== did) {
         return NextResponse.json(
           { success: false, verified: false, did, timestamp: new Date().toISOString(), message: "DID mismatch" },
           { status: 403 }
@@ -123,7 +125,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         },
       });
     } catch (dbErr) {
-      console.error("[PAI Verify] DB store failed:", dbErr);
+      logger.error("[PAI Verify] DB store failed:", dbErr);
     }
 
     return NextResponse.json({
@@ -136,7 +138,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       errors: verificationResult.errors,
     });
   } catch (error) {
-    console.error("[PAI Verify] Error:", error);
+    logger.error("[PAI Verify] Error:", error);
     return NextResponse.json(
       { success: false, verified: false, did: "", timestamp: new Date().toISOString(), message: "Internal verification error" },
       { status: 500 }
@@ -198,7 +200,7 @@ async function verifyPaiCredential(
 }
 
 function base58Decode(input: string): Buffer | null {
-  if (!input) return null;
+  if (!input || input.length > 64) return null;
   let num = BigInt(0);
   for (const ch of input) {
     const idx = BASE58_ALPHABET.indexOf(ch);
@@ -238,9 +240,15 @@ async function resolveVerificationPublicKey(
 ): Promise<crypto.KeyObject | null> {
   const vm = credential.proof.verificationMethod;
 
-  // Case 1: did:key:z... (Ed25519 multicodec 0xed01)
+  // Case 1: did:key:z... (Ed25519 multicodec 0xed01) — must bind to issuer or subject DID
   if (vm.startsWith("did:key:z")) {
     const baseDid = vm.split("#")[0];
+    if (
+      credential.issuer !== baseDid &&
+      credential.issuer !== credential.credentialSubject.id
+    ) {
+      return null;
+    }
     const multibase = baseDid.slice("did:key:z".length);
     const decoded = base58Decode(multibase);
     if (!decoded || decoded.length !== 34 || decoded[0] !== 0xed || decoded[1] !== 0x01) {
@@ -257,15 +265,20 @@ async function resolveVerificationPublicKey(
   // Case 2: AxiomID protocol issuer (did:axiom:issuer or axiomid.app issuer URL)
   if (
     credential.issuer === "did:axiom:issuer" ||
-    vm.startsWith("did:axiom:issuer#") ||
     isAxiomIssuerUrl(credential.issuer)
   ) {
+    if (!vm.startsWith("did:axiom:issuer#") && !isAxiomIssuerUrl(vm.split("#")[0])) {
+      return null;
+    }
     return getAxiomIssuerPublicKey();
   }
 
-  // Case 3: Registered AxiomID user DID (did:axiom:...)
+  // Case 3: Registered AxiomID user DID (did:axiom:...) — must belong to credential issuer/subject
   if (vm.startsWith("did:axiom:")) {
     const baseDid = vm.split("#")[0];
+    if (credential.issuer !== baseDid && credential.credentialSubject.id !== baseDid) {
+      return null;
+    }
     const user = await resolveDid(baseDid);
     if (!user) return null;
     const keys = deriveUserRootKey(user.piUid || user.id);
@@ -308,11 +321,7 @@ async function verifyProof(credential: PaiVerifyRequest["credential"]): Promise<
     }
     const canonicalDoc = JSON.stringify(canonicalize(unsignedCredential), null, 0);
 
-    if (crypto.verify(null, Buffer.from(canonicalDoc, "utf8"), publicKey, signature)) {
-      return true;
-    }
-
-    // Fallback: canonical payload with bound challenge (when challenge is signed into proof)
+    // When a challenge is attached to proof, enforce challenge-bound signature verification.
     if (credential.proof.challenge) {
       const challengeDoc = JSON.stringify(
         canonicalize({ ...unsignedCredential, challenge: credential.proof.challenge }),
@@ -322,7 +331,7 @@ async function verifyProof(credential: PaiVerifyRequest["credential"]): Promise<
       return crypto.verify(null, Buffer.from(challengeDoc, "utf8"), publicKey, signature);
     }
 
-    return false;
+    return crypto.verify(null, Buffer.from(canonicalDoc, "utf8"), publicKey, signature);
   } catch {
     return false;
   }

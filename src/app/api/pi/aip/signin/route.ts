@@ -86,8 +86,8 @@ export async function POST(request: NextRequest) {
     );
     const proofValue = signPayload(signingDoc, keypair.privateKey);
 
-    // Anchor onto the trust chain inside a transaction (idempotent on repeat sign-in
-    // without violating @@unique([userId, type]) on Action).
+    // Append onto the TrustChain immutably on first issue; return existing anchor
+    // verbatim on repeat sign-in without mutating hash/parentHash/timestamp.
     let anchored: { hash: string; parentHash: string | null; timestamp: Date };
     try {
       anchored = await prisma.$transaction(async (tx) => {
@@ -95,6 +95,19 @@ export async function POST(request: NextRequest) {
           where: { userId: user.id, type: 'aip_did_issue' },
           select: { id: true, hash: true, parentHash: true, timestamp: true },
         });
+
+        await tx.user.update({
+          where: { id: user.id },
+          data: { did, didMethod: user.didMethod ?? 'did:axiom' },
+        });
+
+        if (existingAipAction?.hash) {
+          return {
+            hash: existingAipAction.hash,
+            parentHash: existingAipAction.parentHash,
+            timestamp: existingAipAction.timestamp,
+          };
+        }
 
         const lastAction = await tx.action.findFirst({
           where: { userId: user.id },
@@ -112,18 +125,8 @@ export async function POST(request: NextRequest) {
           timestamp,
         });
 
-        const action = existingAipAction
-          ? await tx.action.update({
-              where: { id: existingAipAction.id },
-              data: { metadata, hash, parentHash, timestamp },
-            })
-          : await tx.action.create({
-              data: { userId: user.id, type: 'aip_did_issue', xp: 0, metadata, hash, parentHash, timestamp },
-            });
-
-        await tx.user.update({
-          where: { id: user.id },
-          data: { did, didMethod: user.didMethod ?? 'did:axiom' },
+        const action = await tx.action.create({
+          data: { userId: user.id, type: 'aip_did_issue', xp: 0, metadata, hash, parentHash, timestamp },
         });
 
         return { hash: action.hash!, parentHash, timestamp: action.timestamp };

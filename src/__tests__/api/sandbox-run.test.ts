@@ -74,6 +74,7 @@ describe("POST /api/sandbox/run (security hardening)", () => {
     expect(data.networkIsolated).toBe(true);
     expect(mockSandboxCreate).toHaveBeenCalledWith({
       networkPolicy: "deny-all",
+      persistent: false,
       timeout: 15_000,
     });
     const createOpts = mockSandboxCreate.mock.calls[0][0] as Record<string, unknown>;

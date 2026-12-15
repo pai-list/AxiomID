@@ -8,10 +8,11 @@ import { useWallet } from "../../context/wallet-context";
 import { useLanguage } from "../../context/language-context";
 import { getLevelProgress, getNextLevelXP, TIERS, Tier } from "@/lib/tiers";
 import { createUserDid } from "@/lib/did";
-import { Shield, User, Zap, CheckCircle, AtSign, MessageCircle, Key, Download, AlertTriangle, ArrowLeft, Sparkles } from "lucide-react";
+import { Shield, User, Zap, CheckCircle, AtSign, MessageCircle, Key, Download, AlertTriangle, ArrowLeft, Sparkles, ExternalLink, Loader2, ShieldCheck } from "lucide-react";
 import { ConnectUserAIModal } from "@/components/os/ConnectUserAIModal";
 import { PiConnectFallbackModal } from "@/components/PiConnectFallbackModal";
-import { checkPiBrowser } from "@/lib/pi-sdk";
+import { buildPiBrowserUrls, checkPiBrowser } from "@/lib/pi-sdk";
+import { getPiOAuthClientId } from "@/lib/pi-signin";
 
 interface LedgerEntry {
   id: string;
@@ -39,10 +40,12 @@ const SIDEBAR_TABS: { id: SidebarTab; icon: typeof User; labelKey: string; fallb
 ];
 
 export default function SettingsPage() {
-  const { user, connectWallet, connectDemo, claimAction, refreshUser } = useWallet();
-  const { t } = useLanguage();
+  const { user, isConnecting, error: walletError, isPiBrowser, piAccessToken, connectWallet, connectDemo, claimAction, refreshUser } = useWallet();
+  const { t, language } = useLanguage();
   const [activeTab, setActiveTab] = useState<SidebarTab>("profile");
   const [showPiFallback, setShowPiFallback] = useState(false);
+  const [verifyingPiKyc, setVerifyingPiKyc] = useState(false);
+  const [kycFeedback, setKycFeedback] = useState<{ kind: "success" | "pending" | "error"; text: string } | null>(null);
 
   // Modal states
   const [activePlatform, setActivePlatform] = useState<"connect_wallet" | "security_circle" | "complete_kyc" | null>(null);
@@ -96,6 +99,87 @@ export default function SettingsPage() {
     setActivePlatform(platform);
     setHandleInput("");
     connectDialogRef.current?.showModal();
+  };
+
+  const handleVerifyPiKyc = async () => {
+    if (verifyingPiKyc) return;
+    setVerifyingPiKyc(true);
+    setKycFeedback(null);
+    const isAr = language === "ar";
+    try {
+      let token =
+        piAccessToken ||
+        (typeof window !== "undefined" ? localStorage.getItem("pi_access_token") : null);
+
+      if (!token) {
+        const connected = await connectWallet();
+        if (!connected) {
+          setKycFeedback({
+            kind: "error",
+            text: isAr
+              ? "يرجى تسجيل الدخول عبر Pi Browser أولاً لإتمام التحقق."
+              : "Please sign in via Pi Browser first to verify your identity.",
+          });
+          return;
+        }
+        token = typeof window !== "undefined" ? localStorage.getItem("pi_access_token") : null;
+      }
+
+      if (!token) {
+        setKycFeedback({
+          kind: "error",
+          text: isAr
+            ? "لم يتم العثور على رمز وصول Pi نشط. أعد تسجيل الدخول من Pi Browser."
+            : "No active Pi access token found. Please reconnect in Pi Browser.",
+        });
+        return;
+      }
+
+      const res = await fetch("/api/pi/kya/verify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ accessToken: token }),
+      });
+
+      const payload = await res.json().catch(() => ({}));
+      const data = payload.data ?? payload;
+
+      if (!res.ok) {
+        const errMsg =
+          payload.error ||
+          (isAr ? "تعذّر التحقق من هوية Pi حاليًا. حاول مرة أخرى." : "Pi KYC verification failed. Please try again.");
+        setKycFeedback({ kind: "error", text: errMsg });
+        toast.error(errMsg);
+        return;
+      }
+
+      await Promise.all([refreshUser(), refetchStatus()]);
+
+      if (data.kycStatus === "VERIFIED") {
+        const okMsg = isAr
+          ? "تم التحقق من هويتك عبر Pi Network بنجاح!"
+          : "Your Pi Network identity (KYC / PiVerify) is now verified!";
+        setKycFeedback({ kind: "success", text: okMsg });
+        toast.success(okMsg);
+      } else {
+        const pendingMsg = isAr
+          ? "حسابك متصل ولكن حالة KYC لا تزال قيد الانتظار على Pi Network. يمكنك إكمال مسار التوثيق في /claim."
+          : "Connected, but Pi KYC is still pending on Pi Network. You can complete full verification on /claim.";
+        setKycFeedback({ kind: "pending", text: pendingMsg });
+        toast.info(pendingMsg);
+      }
+    } catch {
+      const errMsg = isAr
+        ? "حدث خطأ في الاتصال أثناء التحقق من Pi KYC."
+        : "Network error while verifying Pi KYC.";
+      setKycFeedback({ kind: "error", text: errMsg });
+      toast.error(errMsg);
+    } finally {
+      setVerifyingPiKyc(false);
+    }
   };
 
   const handleConnectSubmit = async (e: React.FormEvent) => {
@@ -238,8 +322,14 @@ export default function SettingsPage() {
       : "??";
 
   if (!user) {
+    const detectedPiEnv =
+      isPiBrowser || (typeof window !== "undefined" && checkPiBrowser());
+    const hasPiOAuth = Boolean(getPiOAuthClientId());
+    const piUrls = buildPiBrowserUrls("/dashboard/settings");
+    const isAr = language === "ar";
+
     const handleSettingsConnect = () => {
-      if (typeof window !== "undefined" && !checkPiBrowser()) {
+      if (typeof window !== "undefined" && !detectedPiEnv && !hasPiOAuth) {
         setShowPiFallback(true);
         return;
       }
@@ -247,20 +337,88 @@ export default function SettingsPage() {
     };
     return (
       <>
-        <div className="bento-card max-w-md w-full mx-auto p-8 text-center backdrop-blur-md" style={{ border: '1px solid var(--card-border)' }}>
-          <div className="text-4xl mb-4 flex justify-center"><Shield className="w-8 h-8 text-emerald-400" /></div>
+        <div
+          dir={isAr ? "rtl" : "ltr"}
+          className="bento-card max-w-md w-full mx-auto p-7 sm:p-8 text-center backdrop-blur-md"
+          style={{ border: '1px solid var(--card-border)' }}
+        >
+          <div className="mb-3 flex justify-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-500/15">
+              <Shield className="w-6 h-6 text-emerald-400" />
+            </span>
+          </div>
+          <div className="mb-3 flex justify-center">
+            <span
+              data-testid="settings-pi-env-badge"
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-sans text-[11px] font-medium ${
+                detectedPiEnv
+                  ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
+                  : "border-amber-400/30 bg-amber-500/10 text-amber-300"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 rounded-full ${detectedPiEnv ? "bg-emerald-400" : "bg-amber-400"}`}
+              />
+              {detectedPiEnv
+                ? isAr
+                  ? "Pi Browser جاهز للاتصال"
+                  : "Pi Browser Ready"
+                : isAr
+                  ? "يتطلب فتح Pi Browser لتسجيل الدخول الحقيقي"
+                  : "Open in Pi Browser for Live Login"}
+            </span>
+          </div>
           <h2 className="text-2xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>{t('settings_sovereign_title')}</h2>
-          <p className="mb-6 text-sm" style={{ color: 'var(--text-secondary)' }}>{t('settings_wallet_prompt')}</p>
-          <div className="flex flex-col gap-3">
-            <button onClick={handleSettingsConnect} className="btn-primary w-full py-3 text-white">
-              {t('connect_wallet')}
+          <p className="mb-5 text-sm" style={{ color: 'var(--text-secondary)' }}>{t('settings_wallet_prompt')}</p>
+
+          {walletError && (
+            <div
+              role="alert"
+              data-testid="settings-wallet-error"
+              className="mb-4 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-start font-sans text-xs text-rose-200"
+            >
+              {walletError}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              data-testid="settings-connect-pi-btn"
+              disabled={isConnecting}
+              onClick={handleSettingsConnect}
+              className="btn-primary w-full py-3 text-white flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              {isConnecting && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>
+                {isConnecting
+                  ? isAr
+                    ? "جارٍ الاتصال بـ Pi Browser..."
+                    : "Connecting to Pi Browser..."
+                  : t('connect_wallet')}
+              </span>
             </button>
+
+            {!detectedPiEnv && (
+              <a
+                href={piUrls.piBrowserDeepLink}
+                target="_top"
+                rel="noopener noreferrer"
+                data-testid="settings-open-pi-browser-link"
+                className="w-full py-2.5 rounded-xl border border-amber-400/35 bg-amber-500/15 font-sans text-xs font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors flex items-center justify-center gap-2"
+              >
+                <span>{isAr ? "فتح في Pi Browser مباشرة" : "Open in Pi Browser"}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
+
             <button
               type="button"
               onClick={() => {
                 void connectDemo();
               }}
-              className="w-full py-3 rounded-xl border border-cyan-400/40 bg-cyan-500/15 text-xs font-mono font-semibold text-cyan-200 hover:bg-cyan-500/25 transition-colors flex items-center justify-center gap-2"
+              className="w-full py-2.5 rounded-xl border border-cyan-400/40 bg-cyan-500/15 text-xs font-mono font-semibold text-cyan-200 hover:bg-cyan-500/25 transition-colors flex items-center justify-center gap-2"
             >
               <Sparkles className="w-4 h-4" />
               <span>EXPLORE DEMO MODE ⚡</span>
@@ -273,6 +431,10 @@ export default function SettingsPage() {
         <PiConnectFallbackModal
           isOpen={showPiFallback}
           onClose={() => setShowPiFallback(false)}
+          targetPath="/dashboard/settings"
+          onRetryDirectAuth={() => {
+            void connectWallet();
+          }}
           onExploreDemo={() => {
             void connectDemo();
           }}
@@ -366,19 +528,65 @@ export default function SettingsPage() {
                       </button>
                     </div>
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-2 md:col-span-2">
                     <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('settings_identity_status')}</span>
-                    <div>
+                    <div className="flex flex-wrap items-center gap-2.5">
                       {user.kycStatus === "VERIFIED" ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-medium bg-neon-green/10 text-neon-green border border-neon-green/20">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-neon-green/10 text-neon-green border border-neon-green/20">
                           <span className="w-1.5 h-1.5 rounded-full bg-neon-green" /> {t('settings_verified_human')}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-medium bg-yellow-500/10 text-yellow-500 border border-yellow-500/20">
-                          <span className="w-1.5 h-1.5 rounded-full bg-yellow-500" /> {t('settings_pending_kyc')}
-                        </span>
+                        <>
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">
+                            <span className="w-1.5 h-1.5 rounded-full bg-yellow-400" /> {t('settings_pending_kyc')}
+                          </span>
+                          <button
+                            type="button"
+                            data-testid="settings-verify-pi-btn"
+                            disabled={verifyingPiKyc}
+                            onClick={() => void handleVerifyPiKyc()}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 font-sans text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/25 disabled:opacity-60"
+                          >
+                            {verifyingPiKyc ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                            )}
+                            <span>
+                              {verifyingPiKyc
+                                ? language === "ar"
+                                  ? "جارٍ التحقق عبر Pi..."
+                                  : "Verifying with Pi..."
+                                : language === "ar"
+                                  ? "تحقق الآن عبر Pi Network"
+                                  : "Verify with Pi Network"}
+                            </span>
+                          </button>
+                          <Link
+                            href="/claim"
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-sans text-xs text-white/75 hover:bg-white/10 hover:text-white transition-colors"
+                          >
+                            <span>{language === "ar" ? "مسار التوثيق الكامل" : "Full Verification"}</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </Link>
+                        </>
                       )}
                     </div>
+                    {kycFeedback && (
+                      <p
+                        role="status"
+                        data-testid="settings-kyc-feedback"
+                        className={`font-sans text-xs ${
+                          kycFeedback.kind === "success"
+                            ? "text-emerald-300"
+                            : kycFeedback.kind === "pending"
+                              ? "text-amber-300"
+                              : "text-rose-300"
+                        }`}
+                      >
+                        {kycFeedback.text}
+                      </p>
+                    )}
                   </div>
                 </div>
               </section>
@@ -488,7 +696,15 @@ export default function SettingsPage() {
                               </button>
                             </>
                           ) : (
-                            <button onClick={() => openConnectModal(id)} className="btn-primary text-[10px] font-mono w-full text-center py-1">
+                            <button
+                              onClick={() =>
+                                id === "complete_kyc"
+                                  ? void handleVerifyPiKyc()
+                                  : openConnectModal(id)
+                              }
+                              disabled={id === "complete_kyc" && verifyingPiKyc}
+                              className="btn-primary text-[10px] font-mono w-full text-center py-1 disabled:opacity-60"
+                            >
                               {t('settings_connect_btn')}
                             </button>
                           )}

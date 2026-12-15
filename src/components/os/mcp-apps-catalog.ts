@@ -614,6 +614,24 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
           hi: "Context-as-a-Service (CaaS) सत्र पेलोड प्राप्त करें",
         },
       },
+      {
+        id: "mcp-pi-developers-interop",
+        toolName: "pi_developers_mcp_status",
+        endpoint: "/mcp.json",
+        sampleArgs: { server: "pi-developers", url: "https://developers.minepi.com/mcp" },
+        label: {
+          en: "Pi Developers MCP",
+          ar: "خادم Pi MCP الرسمي",
+          zh: "Pi 官方开发者 MCP",
+          hi: "Pi डेवलपर्स MCP",
+        },
+        description: {
+          en: "Inspect official developers.minepi.com/mcp OAuth 2.1 PKCE interop for *.axiomid.app",
+          ar: "فحص توافق خادم developers.minepi.com/mcp الرسمي ومصادقة OAuth 2.1 لإدارة *.axiomid.app",
+          zh: "检查官方 developers.minepi.com/mcp OAuth 2.1 PKCE 与 *.axiomid.app 的互操作配置",
+          hi: "*.axiomid.app के लिए आधिकारिक developers.minepi.com/mcp OAuth 2.1 PKCE इंटरऑप जांचें",
+        },
+      },
     ],
     modules: [
       {
@@ -638,6 +656,23 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
           ar: "يربط استدعاءات أدوات Gemini مع Vercel AI SDK ومهارات Pi.",
           zh: "桥接 Google Gemini 工具调用、Vercel AI SDK 与 Pi Network 技能。",
           hi: "Google Gemini, Vercel AI SDK और Pi Network स्किल्स को जोड़ता है।",
+        },
+      },
+      {
+        code: "PI-DEV-MCP",
+        provider: "pi-network",
+        metric: "OAuth 2.1 PKCE",
+        title: {
+          en: "Official Pi Developers MCP Compatible",
+          ar: "متوافق مع خادم Pi MCP الرسمي",
+          zh: "兼容 Pi 官方开发者 MCP",
+          hi: "आधिकारिक Pi डेवलपर्स MCP संगत",
+        },
+        detail: {
+          en: "Federates https://developers.minepi.com/mcp with Antigravity, Cursor & Claude Code for *.axiomid.app app/wallet/domain automation.",
+          ar: "يدمج https://developers.minepi.com/mcp مع Antigravity وCursor وClaude Code لأتمتة إدارة تطبيقات ونطاقات *.axiomid.app.",
+          zh: "联合 https://developers.minepi.com/mcp 与 Antigravity、Cursor 及 Claude Code 自动化管理 *.axiomid.app。",
+          hi: "*.axiomid.app के स्वचालित प्रबंधन के लिए https://developers.minepi.com/mcp को Antigravity, Cursor व Claude Code से जोड़ता है।",
         },
       },
     ],

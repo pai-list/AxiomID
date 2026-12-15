@@ -215,24 +215,24 @@ describe("DesktopTaskbar — live clock and CPU telemetry", () => {
     jest.useRealTimers();
   });
 
-  it("renders the clock and CPU pill from live telemetry", async () => {
+  it("renders the clock and edge latency pill from live telemetry", async () => {
     render(<DesktopTaskbar />);
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(screen.getByText(/42%/)).toBeInTheDocument();
+    expect(screen.getByText(/EDGE \d+ms · LIVE/)).toBeInTheDocument();
     expect(screen.getByRole("navigation")).toBeInTheDocument();
   });
 
-  it("falls back to an em-dash when telemetry is unavailable", async () => {
+  it("falls back to EDGE OFFLINE when telemetry is unavailable", async () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: false }) as unknown as typeof fetch;
     render(<DesktopTaskbar />);
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(screen.getByText(/—/)).toBeInTheDocument();
+    expect(screen.getByText(/EDGE OFFLINE/)).toBeInTheDocument();
   });
 
   it("refreshes the clock on its 30s interval", async () => {

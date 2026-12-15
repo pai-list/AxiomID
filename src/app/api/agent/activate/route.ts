@@ -4,6 +4,7 @@ import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limiter";
 import { getClientIp } from "@/lib/ip";
 import { logger } from "@/lib/logger";
 import { requireAuth } from "@/lib/auth-middleware";
+import { createPiDid } from "@/lib/did";
 import { prisma } from "@/lib/prisma";
 import { getPostHogClient } from "@/lib/posthog-server";
 
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const agentDid = user.did ? `${user.did}:agent` : `did:axiom:pi:${user.piUsername || user.piUid || user.id}:agent`;
+    const agentDid = user.did ? `${user.did}:agent` : `${createPiDid(user.piUid || user.id)}:agent`;
 
     const result = await prisma.$queryRaw<Array<{ id: string; publicId: string; status: string }>>`
       UPDATE "UserAgent"

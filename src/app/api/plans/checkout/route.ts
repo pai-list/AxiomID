@@ -82,14 +82,20 @@ export async function POST(request: NextRequest) {
   const requestedPaymentId = bodyPaymentId ?? query.paymentId;
   const requiredPricePi = PLAN_PRICE_PI[query.plan];
 
-  const payments = await prisma.piPayment.findMany({
-    where: {
-      userId: auth.user.id,
-      status: "RELEASED",
-      consumedByInstallationId: null,
-      ...(requestedPaymentId ? { paymentId: requestedPaymentId } : {}),
-    },
-  });
+  let payments: Awaited<ReturnType<typeof prisma.piPayment.findMany>>;
+  try {
+    payments = await prisma.piPayment.findMany({
+      where: {
+        userId: auth.user.id,
+        status: "RELEASED",
+        consumedByInstallationId: null,
+        ...(requestedPaymentId ? { paymentId: requestedPaymentId } : {}),
+      },
+    });
+  } catch (dbErr) {
+    logger.error("[PLANS-CHECKOUT] Failed to query Pi payments:", dbErr);
+    return apiError("INTERNAL_ERROR", "Failed to verify payment status. Try again later.");
+  }
 
   const matchingPayment = payments.find(
     (p) => p.amount >= requiredPricePi && matchesPlanMetadata(p.metadata, query.plan),
@@ -106,17 +112,23 @@ export async function POST(request: NextRequest) {
   // Atomically claim the payment before triggering paid Ghost provisioning
   // to prevent concurrent double-provisioning from a single payment.
   const claimToken = randomUUID();
-  const claimed = await prisma.piPayment.updateMany({
-    where: {
-      id: matchingPayment.id,
-      userId: auth.user.id,
-      status: "RELEASED",
-      consumedByInstallationId: null,
-    },
-    data: {
-      consumedByInstallationId: claimToken,
-    },
-  });
+  let claimed: { count: number };
+  try {
+    claimed = await prisma.piPayment.updateMany({
+      where: {
+        id: matchingPayment.id,
+        userId: auth.user.id,
+        status: "RELEASED",
+        consumedByInstallationId: null,
+      },
+      data: {
+        consumedByInstallationId: claimToken,
+      },
+    });
+  } catch (claimErr) {
+    logger.error("[PLANS-CHECKOUT] Failed to claim Pi payment:", claimErr);
+    return apiError("INTERNAL_ERROR", "Failed to claim payment. Try again later.");
+  }
 
   if (claimed.count !== 1) {
     return apiError("CONFLICT", "Payment has already been consumed");

@@ -10,6 +10,8 @@ import { calculateTier } from '@/lib/tiers';
 import { requireAuth } from '@/lib/auth-middleware';
 import { getPostHogClient } from '@/lib/posthog-server';
 import { getActionUseCount, computePristineMultiplier } from '@/lib/rewards/pristine-path';
+import { PimaticApiError, pimaticCompletePayment } from '@/lib/pimatic';
+import { isPiMainnetPayment, resolvePiPaymentNetwork } from '@/lib/pi-network';
 
 export const maxDuration = 30;
 
@@ -76,21 +78,13 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const piResponse = await fetch(`https://api.minepi.com/v2/payments/${paymentId}/complete`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Key ${PI_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ txid }),
-      signal: AbortSignal.timeout(10000),
+    const { data: completedPayload } = await pimaticCompletePayment({
+      paymentId,
+      txid,
+      apiKey: PI_API_KEY,
     });
-
-    if (!piResponse.ok) {
-      const errorData = await piResponse.json().catch(() => ({}));
-      logger.error('[PI-PAYMENT] Pi API complete failed:', piResponse.status, errorData);
-      return apiError('PI_PAYMENT_FAILED', `Pi API error: ${piResponse.status}`);
-    }
+    const paymentNetwork = resolvePiPaymentNetwork(completedPayload.network, payment.network);
+    const provesMainnetKyc = isPiMainnetPayment(paymentNetwork);
 
     const pristineUses = await getActionUseCount(payment.userId!, 'pi_payment');
     const { multiplier: pristineMul } = computePristineMultiplier(pristineUses, 'pi_payment');
@@ -101,6 +95,7 @@ export async function POST(request: NextRequest) {
         data: {
           status: 'RELEASED',
           txid,
+          network: paymentNetwork,
         },
       });
 
@@ -128,22 +123,26 @@ export async function POST(request: NextRequest) {
               userId: payment.userId,
               amount: xpReward,
               reason: 'action_claim',
-              reference: JSON.stringify({ paymentId, txid, purpose }),
+              reference: JSON.stringify({ paymentId, txid, purpose, network: paymentNetwork }),
               balance: newBalance,
             },
           });
 
-          // Successful Pi payment proves the user has completed Pi KYC (Pi only
-          // allows payments from KYC-verified accounts). Upgrade kycStatus so the
-          // KYC chain completes regardless of when the user claimed KYA.
+          // Only Pi Mainnet payments prove Pi KYC (Testnet / Sandbox payments
+          // do NOT require Mainnet KYC and must never spoof VERIFIED status).
           updatedUser = await tx.user.update({
             where: { id: payment.userId },
             data: {
               xp: newBalance,
               tier: newTier,
               lastActive: new Date(),
-              kycStatus: 'VERIFIED',
-              kycProvider: 'pi_network',
+              ...(provesMainnetKyc
+                ? {
+                    kycStatus: 'VERIFIED',
+                    kycProvider: 'pi_network',
+                    kycVerifiedAt: new Date(),
+                  }
+                : {}),
             },
           });
         }
@@ -159,6 +158,8 @@ export async function POST(request: NextRequest) {
       properties: {
         payment_id: paymentId,
         amount_pi: payment.amount,
+        network: paymentNetwork,
+        kyc_upgraded: provesMainnetKyc,
         xp_earned: result.newBalance,
         tier: result.newTier,
       },
@@ -169,10 +170,15 @@ export async function POST(request: NextRequest) {
       status: 'completed',
       paymentId,
       txid,
+      network: paymentNetwork,
+      kycUpgraded: provesMainnetKyc,
       xpEarned: result.newBalance,
       tier: result.newTier,
     });
   } catch (error) {
+    if (error instanceof PimaticApiError) {
+      return apiError('PI_PAYMENT_FAILED', error.message);
+    }
     logger.error('[PI-PAYMENT] Complete error:', error);
     return apiError('INTERNAL_ERROR', 'Failed to complete payment');
   }

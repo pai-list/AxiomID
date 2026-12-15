@@ -9,6 +9,11 @@ import { DevModeBanner } from "@/components/DevModeBanner";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import { determineSandboxMode, checkPiBrowser, createPiPayment, PiSdkError } from "@/lib/pi-sdk";
+import {
+  initiateExternalPiSignIn,
+  parseExternalAppContext,
+  type ExternalAppContext,
+} from "@/lib/pi-signin";
 import { logger } from "@/lib/logger";
 import { toast } from "sonner";
 import {
@@ -22,7 +27,7 @@ import {
 } from "lucide-react";
 import { ConnectStep } from "@/components/claim/ConnectStep";
 import { VerifyStep } from "@/components/claim/VerifyStep";
-import { DeployStep } from "@/components/claim/DeployStep";
+import { DeployStep, type DelegatedPassportInfo } from "@/components/claim/DeployStep";
 
 
 const steps = [
@@ -67,9 +72,15 @@ export default function ClaimPage() {
     kyc: false,
     payment: false,
   });
-  const [kycState, setKycState] = useState<"pending" | "verified" | "failed">("pending");
+  const [kycState, setKycState] = useState<"pending" | "verified" | "pending_payment" | "failed">("pending");
   const [verified, setVerified] = useState(false);
   const [verifiedTrustScore, setVerifiedTrustScore] = useState<number | null>(null);
+  const [humanDid, setHumanDid] = useState<string | null>(null);
+  const [kycProvider, setKycProvider] = useState<string | null>(null);
+  const [delegatedPassport, setDelegatedPassport] = useState<DelegatedPassportInfo | null>(null);
+  const [externalApp] = useState<ExternalAppContext | null>(() =>
+    typeof window !== "undefined" ? parseExternalAppContext(window.location.search) : null,
+  );
   const [deployed, setDeployed] = useState(false);
   const [isDeploying, setIsDeploying] = useState(false);
   const [activationPaid, setActivationPaid] = useState(false);
@@ -121,6 +132,28 @@ export default function ClaimPage() {
     setWalletConnected(true);
   };
 
+  const handlePiSignIn = () => {
+    setConnectError(null);
+    const returnTo =
+      typeof window !== "undefined"
+        ? `${window.location.pathname}${window.location.search}`
+        : "/claim";
+    const result = initiateExternalPiSignIn({
+      returnTo,
+      scopes: ["username"],
+    });
+    if (!result.started) {
+      setShowBrowserModal(true);
+      toast.error(
+        t(
+          "Pi Sign-In OAuth is not configured on this host — open via Pi Browser or PiNet.",
+          "لم يتم تهيئة معرّف Pi Sign-In OAuth على هذا الخادم — افتح عبر Pi Browser أو PiNet.",
+          "此主机未配置 Pi Sign-In OAuth — 请通过 Pi 浏览器或 PiNet 打开。"
+        )
+      );
+    }
+  };
+
   const handleVerify = async () => {
     setIsVerifying(true);
     setKycState("pending");
@@ -142,16 +175,26 @@ export default function ClaimPage() {
 
         if (kyaRes.ok) {
           const kyaData = await kyaRes.json();
+          if (typeof kyaData.computedTrustScore === "number") {
+            setVerifiedTrustScore(kyaData.computedTrustScore);
+          }
+          if (typeof kyaData.did === "string" && kyaData.did.trim()) {
+            setHumanDid(kyaData.did.trim());
+          }
+          if (typeof kyaData.kycProvider === "string" && kyaData.kycProvider.trim()) {
+            setKycProvider(kyaData.kycProvider.trim());
+          }
 
           if (kyaData.kycStatus === "VERIFIED") {
             setVerificationItems({ kyc: true, payment: true });
-            if (typeof kyaData.computedTrustScore === "number") {
-              setVerifiedTrustScore(kyaData.computedTrustScore);
-            }
             setKycState("verified");
             setVerified(true);
+          } else if (kyaData.kycStatus === "PENDING") {
+            // Pi Platform API /v2/me succeeded (account verified) but omits kyc_verified
+            // for new pioneers. Allow proceeding honestly to Step 3 where the 1 π
+            // Mainnet activation payment proves KYC without faking a green verified state.
+            setKycState("pending_payment");
           } else {
-            // Honest state: KYC check ran but user is NOT verified yet.
             setKycState("failed");
           }
         } else {
@@ -183,15 +226,19 @@ export default function ClaimPage() {
     }
   };
 
+  const actuallyInPiBrowserNow = isPiBrowser || (typeof window !== "undefined" && checkPiBrowser());
+  const skipPaymentForPiVerify = !actuallyInPiBrowserNow && kycProvider === "pi_verify" && verified;
+
   const handleDeploy = async (name: string) => {
     setIsDeploying(true);
     try {
       const isDemo = user?.id === "demo-user-id";
 
       // Real activation requires a Pi payment (proves KYC + powers the
-      // Developer Portal's final verification step). Demo mode skips it, and
-      // a previously completed payment in this session is reused on retry.
-      if (!isDemo && !activationPaid) {
+      // Developer Portal's final verification step), EXCEPT when an external
+      // Web2/Web3 user already proved Pi KYC via Pi Sign-In + PiVerify outside
+      // Pi Browser (where window.Pi.createPayment does not exist).
+      if (!isDemo && !activationPaid && !skipPaymentForPiVerify) {
         if (!(await payActivation(name))) {
           toast.error(t("Payment failed — agent not activated", "فشل الدفع — لم يتم تفعيل الوكيل", "支付失败 — 代理未激活"));
           return;
@@ -206,6 +253,36 @@ export default function ClaimPage() {
       }
       const activated = isDemo || await activateAgent();
       if (activated) {
+        if (!isDemo) {
+          try {
+            const delegateRes = await fetch("/api/pi/piverify/delegate", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                ...(piAccessToken ? { Authorization: `Bearer ${piAccessToken}` } : {}),
+              },
+              body: JSON.stringify({
+                agentName: name || "My Agent",
+                authChannel: actuallyInPiBrowserNow ? "pi_browser" : "pi_signin",
+                ...(externalApp ? { externalApp } : {}),
+                ...(piAccessToken ? { accessToken: piAccessToken } : {}),
+              }),
+            });
+            if (delegateRes?.ok) {
+              const delegateData = await delegateRes.json();
+              if (delegateData?.humanDid && delegateData?.agentDid) {
+                setDelegatedPassport({
+                  humanDid: delegateData.humanDid,
+                  agentDid: delegateData.agentDid,
+                  verifyUrl: delegateData.verifyUrl || "https://piverify.axiomid.app",
+                  source: delegateData.source || "piverify.axiomid.app",
+                });
+              }
+            }
+          } catch {
+            // Best-effort bridge to piverify.axiomid.app — core activation already succeeded
+          }
+        }
         setDeployed(true);
         toast.success(t("Agent deployed successfully", "تم نشر وتفعيل الوكيل بنجاح", "代理部署成功"));
         confetti({
@@ -231,7 +308,7 @@ export default function ClaimPage() {
       case 1:
         return walletConnected || !!user?.walletAddress;
       case 2:
-        return verified;
+        return verified || kycState === "pending_payment";
       case 3:
         return deployed;
       default:
@@ -366,6 +443,8 @@ export default function ClaimPage() {
                       isPiBrowser={isPiBrowser}
                       connectError={connectError}
                       onDemoConnect={handleDemoConnect}
+                      onPiSignIn={handlePiSignIn}
+                      externalApp={externalApp}
                     />
                   )}
 
@@ -381,6 +460,8 @@ export default function ClaimPage() {
                       isVerifying={isVerifying}
                       verifiedTrustScore={verifiedTrustScore}
                       user={user}
+                      humanDid={humanDid}
+                      kycProvider={kycProvider}
                     />
                   )}
 
@@ -396,6 +477,10 @@ export default function ClaimPage() {
                       user={user}
                       agentName={agentName}
                       setAgentName={setAgentName}
+                      humanDid={humanDid}
+                      delegatedPassport={delegatedPassport}
+                      externalApp={externalApp}
+                      skipPaymentForPiVerify={skipPaymentForPiVerify}
                     />
                   )}
                 </div>
@@ -519,6 +604,17 @@ export default function ClaimPage() {
                       )}
                     </button>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeBrowserModal();
+                      handlePiSignIn();
+                    }}
+                    className="w-full py-3 px-4 rounded-xl bg-purple-600/25 hover:bg-purple-600/35 text-purple-200 font-semibold text-sm border border-purple-400/35 transition-colors"
+                  >
+                    {t("Sign In with Pi (Pi Sign-In)", "تسجيل الدخول عبر Pi (Pi Sign-In)", "使用 Pi Sign-In 登录")}
+                  </button>
 
                   <button
                     onClick={closeBrowserModal}

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { apiError, apiSuccess } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { requireAuth } from "@/lib/auth-middleware";
+import { createPiDid } from "@/lib/did";
 import { prisma } from "@/lib/prisma";
 import { createPrivateKey, sign } from "crypto";
 
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
 
   const dbUser = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { id: true, walletAddress: true, did: true, piUsername: true, tier: true, xp: true },
+    select: { id: true, walletAddress: true, did: true, piUid: true, piUsername: true, tier: true, xp: true },
   });
 
   if (!dbUser) {
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const did = dbUser.did || `did:axiom:user-${dbUser.id}`;
+    const did = dbUser.did || createPiDid(dbUser.piUid || dbUser.id);
     const now = new Date();
     const issuanceDate = now.toISOString();
     const expirationDate = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString();
