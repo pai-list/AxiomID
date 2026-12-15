@@ -133,7 +133,7 @@ export function DesktopIcons({ labels }: Props) {
     { id: "files", href: "/llms.txt", hostHint: "axiomid.app/llms.txt" },
     { id: "automation", href: "https://ppp.axiomid.app", hostHint: "ppp.axiomid.app" },
     { id: "autopilot", href: "https://agdp.axiomid.app", hostHint: "agdp.axiomid.app" },
-    { id: "assistant", href: EVE_ASSISTANT_URL, hostHint: "eve.axiomid.app", isExternal: true, featured: true },
+    { id: "assistant", href: EVE_ASSISTANT_URL, hostHint: "pai.axiomid.app", isExternal: true, featured: true },
     { id: "camera", href: AI_CAMERA_URL, hostHint: "camera.axiomid.app", isExternal: true, featured: true },
     { id: "trading", href: AI_TRADING_URL, hostHint: "trade.axiomid.app", isExternal: true, featured: true },
     { id: "agency", href: AI_AGENCY_URL, hostHint: "agency.axiomid.app", isExternal: true, featured: true },

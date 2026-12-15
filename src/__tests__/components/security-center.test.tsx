@@ -142,7 +142,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(res.headers.get("Content-Type")).toContain("text/plain");
     const body = await res.text();
     expect(body).toContain("/api/telemetry");
-    expect(body).toContain("https://eve.axiomid.app");
+    expect(body).toContain("https://pai.axiomid.app");
     expect(body).toContain("https://reset.axiomid.app");
     expect(body).toContain("https://trade.axiomid.app");
     expect(body).toContain("https://camera.axiomid.app");
@@ -421,7 +421,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
             files: "Cloud Files",
             automation: "Automation",
             autopilot: "Autopilot",
-            assistant: "AI Assistant",
+            assistant: "PAI Agent",
             camera: "AI Camera",
             trading: "AI Trading",
             agency: "AI Agency",
@@ -471,15 +471,15 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(screen.getByTestId("desktop-window-code")).toBeInTheDocument();
     expect(screen.getByTestId("mcp-code-preview")).toBeInTheDocument();
 
-    // Click AI Assistant icon -> opens Eve PAI Agent live deployment & MCP window (session preserved)
-    const assistantLink = screen.getByRole("link", { name: "AI Assistant" });
-    expect(assistantLink).toHaveAttribute("href", "https://eve.axiomid.app");
+    // Click PAI Agent icon -> opens PAI Agent live deployment & MCP window (session preserved)
+    const assistantLink = screen.getByRole("link", { name: "PAI Agent" });
+    expect(assistantLink).toHaveAttribute("href", "https://pai.axiomid.app");
     expect(screen.getByTestId("eve-monogram-svg")).toBeInTheDocument();
     fireEvent.click(assistantLink);
     expect(screen.getByTestId("desktop-window-assistant")).toBeInTheDocument();
     expect(screen.getByTestId("eve-live-iframe")).toHaveAttribute(
       "src",
-      "https://eve.axiomid.app",
+      "https://pai.axiomid.app",
     );
     // Submitting Eve's chat without a BYOK key prompts the user with the Connect Free AI modal
     fireEvent.change(screen.getByTestId("mcp-assistant-input"), {

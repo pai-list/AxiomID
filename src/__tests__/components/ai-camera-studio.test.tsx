@@ -15,6 +15,10 @@ function createMockStream() {
 describe("AiCameraStudioPanel — Nano Banana Cam + WebRTC + Permission Guidance", () => {
   const originalPermissions = navigator.permissions;
   const originalMediaDevices = navigator.mediaDevices;
+  const originalPlayDesc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "play");
+  const originalSecureDesc = Object.getOwnPropertyDescriptor(window, "isSecureContext");
+  const originalGetContextDesc = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext");
+  const originalToDataUrlDesc = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "toDataURL");
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -50,6 +54,26 @@ describe("AiCameraStudioPanel — Nano Banana Cam + WebRTC + Permission Guidance
       configurable: true,
       value: originalMediaDevices,
     });
+    if (originalPlayDesc) {
+      Object.defineProperty(HTMLMediaElement.prototype, "play", originalPlayDesc);
+    } else {
+      delete (HTMLMediaElement.prototype as unknown as Record<string, unknown>).play;
+    }
+    if (originalSecureDesc) {
+      Object.defineProperty(window, "isSecureContext", originalSecureDesc);
+    } else {
+      delete (window as unknown as Record<string, unknown>).isSecureContext;
+    }
+    if (originalGetContextDesc) {
+      Object.defineProperty(HTMLCanvasElement.prototype, "getContext", originalGetContextDesc);
+    } else {
+      delete (HTMLCanvasElement.prototype as unknown as Record<string, unknown>).getContext;
+    }
+    if (originalToDataUrlDesc) {
+      Object.defineProperty(HTMLCanvasElement.prototype, "toDataURL", originalToDataUrlDesc);
+    } else {
+      delete (HTMLCanvasElement.prototype as unknown as Record<string, unknown>).toDataURL;
+    }
     jest.restoreAllMocks();
   });
 

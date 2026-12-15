@@ -165,9 +165,9 @@ describe("Home — Aura OS Desktop (English)", () => {
       "href",
       "https://agdp.axiomid.app",
     );
-    expect(screen.getByRole("link", { name: "AI Assistant" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "PAI Agent" })).toHaveAttribute(
       "href",
-      "https://eve.axiomid.app",
+      "https://pai.axiomid.app",
     );
     expect(screen.queryByText("Soon")).not.toBeInTheDocument();
   });

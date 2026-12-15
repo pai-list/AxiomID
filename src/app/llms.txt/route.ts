@@ -40,7 +40,7 @@ export function GET() {
 - https://mail.axiomid.app — Cloudflare Agentic Email Routing Backbone
 - https://piverify.axiomid.app — Human-Backed Pi KYC Sybil Resistance Oracle
 - https://index.axiomid.app — Central Protocol Directory & Sitemap
-- https://eve.axiomid.app — Eve PAI Agent (AuraOS AI Assistant)
+- https://pai.axiomid.app — PAI Agent (AuraOS Sovereign AI Assistant)
 - https://reset.axiomid.app — Axiom RESET Business Operating System (0% Commission, 100% Control)
 - https://site.axiomid.app — PAI Universe Public Landing & Portal
 - https://agency.axiomid.app — Axiom Web SaaS & Autonomous Studio Portal

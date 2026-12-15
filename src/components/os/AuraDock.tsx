@@ -7,7 +7,7 @@ import { AI_AGENCY_URL, AI_CAMERA_URL, AI_TRADING_URL, EVE_ASSISTANT_URL } from 
 
 export const LAUNCHERS = [
   { label: "Gspace", key: "desktop_gspace", href: "https://gspace.axiomid.app", icon: Globe },
-  { label: "Assistant", key: "desktop_assistant", href: EVE_ASSISTANT_URL, icon: MessageSquare },
+  { label: "PAI Agent", key: "desktop_assistant", href: EVE_ASSISTANT_URL, icon: MessageSquare },
   { label: "AI Camera", key: "desktop_camera", href: AI_CAMERA_URL, icon: Camera },
   { label: "AI Trading", key: "desktop_trading", href: AI_TRADING_URL, icon: TrendingUp },
   { label: "AI Agency", key: "desktop_agency", href: AI_AGENCY_URL, icon: Building2 },

@@ -111,7 +111,8 @@ export interface McpAppSpec {
   modules: readonly McpAppModuleCard[];
 }
 
-export const EVE_ASSISTANT_URL = "https://eve.axiomid.app";
+export const PAI_AGENT_URL = "https://pai.axiomid.app";
+export const EVE_ASSISTANT_URL = PAI_AGENT_URL;
 export const AI_CAMERA_SUBDOMAIN_URL = "https://camera.axiomid.app";
 export const AI_CAMERA_URL = AI_CAMERA_SUBDOMAIN_URL;
 export const NANO_BANANA_TEMPLATE_URL = "https://nano-banana-cam-20b129f6b2088fb9.v0.build/";
@@ -1256,34 +1257,34 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
     mcpTool: "context_get",
     defaultEndpoint: "/mcp.json",
     defaultArgs: {
-      agent: "eve-pai-agent",
-      domain: "eve.axiomid.app",
+      agent: "pai-agent",
+      domain: "pai.axiomid.app",
       session: "aura-sovereign-copilot",
     },
     locales: {
       en: {
-        name: "Eve AI Assistant",
-        windowTitle: "Eve AI Assistant — Sovereign PAI Agent (eve.axiomid.app)",
-        subtitle: "Vercel Production Deployment + Google Gemini + PublicMCP · eve.axiomid.app",
-        mcpSummary: "Live Eve PAI Agent assistant deployed on Vercel and wired into AuraOS MCP tools, 7-layer memory, and live telemetry.",
+        name: "PAI Agent",
+        windowTitle: "PAI Agent — Sovereign AI Assistant (pai.axiomid.app)",
+        subtitle: "Vercel Production Deployment + Google Gemini + PublicMCP · pai.axiomid.app",
+        mcpSummary: "Live PAI Agent assistant deployed on Vercel and wired into AuraOS MCP tools, 7-layer memory, and live telemetry.",
       },
       ar: {
-        name: "المساعد الذكي إيف (Eve)",
-        windowTitle: "المساعد الذكي إيف (Eve) — وكيل PAI السيادي (eve.axiomid.app)",
-        subtitle: "نشر Vercel الإنتاجي + Google Gemini + PublicMCP · eve.axiomid.app",
-        mcpSummary: "المساعد الذكي الحي Eve PAI Agent المنشور على Vercel والمتصل بأدوات AuraOS MCP وذاكرة الطبقات السبع.",
+        name: "وكيل باي (PAI Agent)",
+        windowTitle: "وكيل باي (PAI Agent) — المساعد الذكي السيادي (pai.axiomid.app)",
+        subtitle: "نشر Vercel الإنتاجي + Google Gemini + PublicMCP · pai.axiomid.app",
+        mcpSummary: "وكيل باي الحي (PAI Agent) المنشور على Vercel والمتصل بأدوات AuraOS MCP وذاكرة الطبقات السبع.",
       },
       zh: {
-        name: "Eve AI 助手",
-        windowTitle: "Eve AI 助手 — 主权 PAI 智能体 (eve.axiomid.app)",
-        subtitle: "Vercel 生产部署 + Google Gemini + PublicMCP · eve.axiomid.app",
-        mcpSummary: "部署于 Vercel 的实时 Eve PAI Agent 助手，直连 AuraOS MCP 工具、7 层记忆与实时遥测。",
+        name: "PAI 智能体",
+        windowTitle: "PAI 智能体 — 主权 AI 助手 (pai.axiomid.app)",
+        subtitle: "Vercel 生产部署 + Google Gemini + PublicMCP · pai.axiomid.app",
+        mcpSummary: "部署于 Vercel 的实时 PAI Agent 智能体，直连 AuraOS MCP 工具、7 层记忆与实时遥测。",
       },
       hi: {
-        name: "Eve AI असिस्टेंट",
-        windowTitle: "Eve AI असिस्टेंट — सॉवरेन PAI एजेंट (eve.axiomid.app)",
-        subtitle: "Vercel प्रोडक्शन डिप्लॉयमेंट + Google Gemini + PublicMCP · eve.axiomid.app",
-        mcpSummary: "Vercel पर लाइव Eve PAI Agent असिस्टेंट, जो AuraOS MCP टूल्स और 7-लेयर मेमोरी से जुड़ा है।",
+        name: "PAI एजेंट",
+        windowTitle: "PAI एजेंट — सॉवरेन AI असिस्टेंट (pai.axiomid.app)",
+        subtitle: "Vercel प्रोडक्शन डिप्लॉयमेंट + Google Gemini + PublicMCP · pai.axiomid.app",
+        mcpSummary: "Vercel पर लाइव PAI Agent असिस्टेंट, जो AuraOS MCP टूल्स और 7-लेयर मेमोरी से जुड़ा है।",
       },
     },
     actions: [
@@ -1291,22 +1292,22 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
         id: "assistant-caas",
         toolName: "context_get",
         endpoint: "/mcp.json",
-        sampleArgs: { agent: "eve-pai-agent", session: "aura-assistant-session", lang: "quad-lingual" },
-        label: { en: "Load Eve Context (CaaS)", ar: "تحميل سياق إيف (CaaS)", zh: "加载 Eve 会话上下文", hi: "Eve कॉन्टेक्स्ट लोड करें" },
+        sampleArgs: { agent: "pai-agent", session: "aura-assistant-session", lang: "quad-lingual" },
+        label: { en: "Load PAI Agent Context (CaaS)", ar: "تحميل سياق وكيل PAI (CaaS)", zh: "加载 PAI Agent 会话上下文", hi: "PAI Agent कॉन्टेक्स्ट लोड करें" },
         description: {
-          en: "Invoke context_get MCP tool (0.00 PI fuel) to hydrate Eve PAI Agent memory",
-          ar: "استدعاء أداة context_get عبر MCP (مجاناً 0.00 PI) لتغذية ذاكرة المساعد إيف",
-          zh: "调用 context_get MCP 工具 (0.00 PI 燃料) 注入 Eve PAI Agent 上下文",
-          hi: "Eve PAI Agent मेमोरी लोड करने के लिए context_get MCP टूल (0.00 PI) चलाएं",
+          en: "Invoke context_get MCP tool (0.00 PI fuel) to hydrate PAI Agent memory",
+          ar: "استدعاء أداة context_get عبر MCP (مجاناً 0.00 PI) لتغذية ذاكرة وكيل PAI",
+          zh: "调用 context_get MCP 工具 (0.00 PI 燃料) 注入 PAI Agent 上下文",
+          hi: "PAI Agent मेमोरी लोड करने के लिए context_get MCP टूल (0.00 PI) चलाएं",
         },
       },
     ],
     modules: [
       {
-        code: "EVE-VERCEL",
+        code: "PAI-VERCEL",
         provider: "vercel",
-        metric: "eve.axiomid.app",
-        title: { en: "Eve PAI Agent Production Runtime", ar: "بيئة تشغيل Eve PAI Agent على Vercel", zh: "Eve PAI Agent Vercel 生产运行时", hi: "Eve PAI Agent Vercel प्रोडक्शन रनटाइम" },
+        metric: "pai.axiomid.app",
+        title: { en: "PAI Agent Production Runtime", ar: "بيئة تشغيل PAI Agent على Vercel", zh: "PAI Agent Vercel 生产运行时", hi: "PAI Agent Vercel प्रोडक्शन रनटाइम" },
         detail: {
           en: "Live Vercel deployment (axiom-id team) embedded directly inside AuraOS.",
           ar: "نشر حي على Vercel ضمن فريق axiom-id مدمج مباشرة داخل AuraOS.",

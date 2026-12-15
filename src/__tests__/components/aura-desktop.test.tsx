@@ -294,7 +294,7 @@ describe("DesktopIcons — MCP app launcher grid", () => {
         labels={{
           agents: "Agents",
           code: "Code",
-          assistant: "AI Assistant",
+          assistant: "PAI Agent",
           camera: "AI Camera",
           trading: "AI Trading",
           agency: "AI Agency",
@@ -307,9 +307,9 @@ describe("DesktopIcons — MCP app launcher grid", () => {
       "href",
       "https://harness.axiomid.app",
     );
-    expect(screen.getByRole("link", { name: "AI Assistant" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "PAI Agent" })).toHaveAttribute(
       "href",
-      "https://eve.axiomid.app",
+      "https://pai.axiomid.app",
     );
     expect(screen.getByRole("link", { name: "AI Camera" })).toHaveAttribute(
       "href",

@@ -33,7 +33,7 @@ import { SubdomainIcon } from "./SubdomainIcons";
 const LAUNCHERS = [
   { key: "control_center", label: "Control Center", href: "/dashboard", icon: LayoutGrid, app: "agents" as const },
   { key: "desktop_gspace", label: "PAI Gspace", href: "https://gspace.axiomid.app", icon: Globe, app: "gspace" as const },
-  { key: "desktop_assistant", label: "Eve AI Assistant", href: EVE_ASSISTANT_URL, icon: MessageSquare, app: "assistant" as const },
+  { key: "desktop_assistant", label: "PAI Agent", href: EVE_ASSISTANT_URL, icon: MessageSquare, app: "assistant" as const },
   { key: "desktop_camera", label: "AI Camera", href: AI_CAMERA_URL, icon: Camera, app: "camera" as const },
   { key: "desktop_trading", label: "AI Trading", href: AI_TRADING_URL, icon: TrendingUp, app: "trading" as const },
   { key: "desktop_agency", label: "AI Agency", href: AI_AGENCY_URL, icon: Building2, app: "agency" as const },

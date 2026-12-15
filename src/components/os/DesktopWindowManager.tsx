@@ -320,10 +320,10 @@ const COPY: Record<Language, WindowCopy> = {
       ],
     },
     eve: {
-      badge: "Eve PAI Agent",
+      badge: "PAI Agent",
       reload: "Reload",
       openFullApp: "Open Full App",
-      iframeTitle: "Eve PAI Agent — AuraOS AI Assistant",
+      iframeTitle: "PAI Agent — AuraOS Sovereign AI Assistant",
       mcpPlaceholder: "Run local MCP context_get probe (JSON-RPC 2.0)...",
       mcpSubmit: "Ask MCP",
     },
@@ -438,10 +438,10 @@ const COPY: Record<Language, WindowCopy> = {
       ],
     },
     eve: {
-      badge: "المساعد إيف (Eve PAI)",
+      badge: "وكيل باي (PAI Agent)",
       reload: "إعادة التحميل",
       openFullApp: "فتح التطبيق بالكامل",
-      iframeTitle: "المساعد الذكي إيف (Eve) — AuraOS",
+      iframeTitle: "وكيل باي (PAI Agent) — AuraOS",
       mcpPlaceholder: "فحص سياق MCP المحلي context_get (JSON-RPC 2.0)...",
       mcpSubmit: "فحص MCP",
     },
@@ -556,10 +556,10 @@ const COPY: Record<Language, WindowCopy> = {
       ],
     },
     eve: {
-      badge: "Eve PAI 智能体",
+      badge: "PAI 智能体",
       reload: "重新加载",
       openFullApp: "打开完整应用",
-      iframeTitle: "Eve PAI 智能体 — AuraOS AI 助手",
+      iframeTitle: "PAI 智能体 — AuraOS AI 助手",
       mcpPlaceholder: "执行本地 MCP context_get 探测 (JSON-RPC 2.0)...",
       mcpSubmit: "调用 MCP",
     },
@@ -674,10 +674,10 @@ const COPY: Record<Language, WindowCopy> = {
       ],
     },
     eve: {
-      badge: "Eve PAI एजेंट",
+      badge: "PAI एजेंट",
       reload: "रीलोड करें",
       openFullApp: "पूरा ऐप खोलें",
-      iframeTitle: "Eve PAI एजेंट — AuraOS AI असिस्टेंट",
+      iframeTitle: "PAI एजेंट — AuraOS AI असिस्टेंट",
       mcpPlaceholder: "लोकल MCP context_get प्रोब चलाएं (JSON-RPC 2.0)...",
       mcpSubmit: "MCP चलाएं",
     },
@@ -2781,7 +2781,7 @@ function DesktopWindowManagerInner({
                 </span>
               ) : (
                 <span>
-                  Connect your free AI (OpenRouter 1-Click, Gemini, or Groq) so Eve runs at $0 server cost.
+                  Connect your free AI (OpenRouter 1-Click, Gemini, or Groq) so PAI Agent runs at $0 server cost.
                 </span>
               )}
               <button
@@ -2822,7 +2822,7 @@ function DesktopWindowManagerInner({
                     className={msg.role === "user" ? "text-cyan-200" : "text-emerald-200"}
                   >
                     <span className="font-bold uppercase text-[9px] opacity-75">
-                      {msg.role === "user" ? "You" : `Eve (${msg.meta ?? "BYOK"})`}:{" "}
+                      {msg.role === "user" ? "You" : `PAI Agent (${msg.meta ?? "BYOK"})`}:{" "}
                     </span>
                     <span className="whitespace-pre-wrap">{msg.content}</span>
                   </div>
@@ -2835,7 +2835,7 @@ function DesktopWindowManagerInner({
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" aria-hidden="true" />
                   <span className="font-semibold text-amber-200">{copy.eve.badge}</span>
-                  <span className="text-white/50">eve.axiomid.app</span>
+                  <span className="text-white/50">pai.axiomid.app</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -2878,7 +2878,7 @@ function DesktopWindowManagerInner({
                   void invokeMcpTool("assistant", "context_get", "https://mcp.axiomid.app/mcp", {
                     prompt: "Synthesize AuraOS MCP ecosystem status",
                     agent: "eve-pai-agent",
-                    domain: "eve.axiomid.app",
+                    domain: "pai.axiomid.app",
                   });
                   return;
                 }
