@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useEffect } from "react";
-import { connectPi, checkPiBrowser, PiSdkError, PiSdkErrorCode, determineSandboxMode } from "@/lib/pi-sdk";
+import { connectPi, checkPiBrowser, PiSdkError, PiSdkErrorCode, determineSandboxMode, getPiHostWindow } from "@/lib/pi-sdk";
 import { buildPiSignInUrl, getPiOAuthClientId } from "@/lib/pi-signin";
 import posthog from "posthog-js";
 
@@ -132,10 +132,16 @@ export function useWalletAuth({
               if (clientId) {
                 pushLog("Redirecting to Pi Sign-in for regular browser auth...");
                 const state = crypto.randomUUID();
-                sessionStorage.setItem("pi_oauth_state", state);
-                const redirectUri = `${window.location.origin}/signin/callback`;
+                const hostWin = getPiHostWindow() ?? window;
+                try {
+                  hostWin.sessionStorage.setItem("pi_oauth_state", state);
+                  hostWin.sessionStorage.setItem("pi_oauth_return_to", window.location.pathname || "/dashboard");
+                } catch {
+                  sessionStorage.setItem("pi_oauth_state", state);
+                }
+                const redirectUri = `${hostWin.location.origin}/signin/callback`;
                 const url = buildPiSignInUrl({ redirectUri, scopes: ["username"], state });
-                window.location.assign(url);
+                hostWin.location.assign(url);
                 return true;
               }
               throw new Error("Pi Browser required. Open this app inside Pi Browser to authenticate.");

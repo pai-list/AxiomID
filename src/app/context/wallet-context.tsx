@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode } from "react";
 import { getLevelProgress, getNextLevelXP } from "@/lib/tiers";
-import { checkPiBrowser, determineSandboxMode } from "@/lib/pi-sdk";
+import { checkPiBrowser, ensurePiInitialized, isSameOriginChildFrame } from "@/lib/pi-sdk";
 import { logger } from "@/lib/logger";
 import { User, getStoredWallet, getLocalStorageItem, removeLocalStorageItem, mapApiUser } from "./wallet-types";
 import { setSovereignBadge } from "@/lib/pwa-badging";
@@ -192,14 +192,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
     const initPiSdk = () => {
       if (typeof window !== "undefined" && window.Pi) {
-        try {
-          window.Pi.init({
-            version: "2.0",
-            sandbox: determineSandboxMode(),
-          });
-        } catch (err) {
+        void ensurePiInitialized().catch((err: unknown) => {
           logger.error("Failed to initialize Pi SDK:", err);
-        }
+        });
       }
     };
 
@@ -216,6 +211,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const storedWallet = getStoredWallet();
       const storedToken = getLocalStorageItem("pi_access_token");
       if (!storedWallet && !storedToken) {
+        setIsLoading(false);
         return;
       }
 
@@ -246,14 +242,45 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       });
     };
 
+    const inChildFrame = isSameOriginChildFrame();
     initPiSdk();
+
+    // Sync wallet auth across same-origin AuraOS desktop <-> Settings iframe
+    const handleStorageSync = (event: StorageEvent) => {
+      if (
+        event.key === "pi_access_token" ||
+        event.key === "axiomid_wallet" ||
+        event.key === "axiomid_logged_out"
+      ) {
+        if (getLocalStorageItem("axiomid_logged_out") === "true") {
+          setUser(null);
+          setPiAccessToken(null);
+          return;
+        }
+        const latestToken = getLocalStorageItem("pi_access_token");
+        setPiAccessToken(latestToken);
+        if (latestToken || getStoredWallet()) {
+          restoreSession();
+        }
+      }
+    };
+    window.addEventListener("storage", handleStorageSync);
 
     if (checkPiBrowser()) {
       setTimeout(() => {
         setIsPiBrowser(true);
-        authenticate();
+        // Inside a same-origin AuraOS child iframe (e.g. Settings window), restore
+        // any existing session first instead of racing a duplicate Pi.authenticate()
+        // against the parent shell.
+        if (inChildFrame) {
+          restoreSession();
+        } else {
+          authenticate();
+        }
       }, 0);
-      return;
+      return () => {
+        window.removeEventListener("storage", handleStorageSync);
+      };
     }
 
     let checkCount = 0;
@@ -264,7 +291,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         checkInterval = undefined;
         setIsPiBrowser(true);
         initPiSdk();
-        authenticate();
+        if (inChildFrame) {
+          restoreSession();
+        } else {
+          authenticate();
+        }
       } else if (checkCount > 25) {
         clearInterval(checkInterval);
         checkInterval = undefined;
@@ -275,6 +306,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
     return () => {
       if (checkInterval) clearInterval(checkInterval);
+      window.removeEventListener("storage", handleStorageSync);
     };
   }, [connectWallet]);
 
