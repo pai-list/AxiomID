@@ -683,3 +683,101 @@ describe("SettingsPage — PLATFORMS icon rendered as SVG (PR change)", () => {
     expect(textContent).not.toContain("🔑");
   });
 });
+
+describe("SettingsPage — Pi Browser login & smooth KYC verification", () => {
+  it("shows Pi Browser deep link, registered PiNet fallback modal, and Retry Direct Auth in standard browsers", () => {
+    const connectWalletMock = jest.fn().mockResolvedValue(true);
+    mockUseWallet.mockReturnValue(
+      defaultWalletCtx({ user: null, isPiBrowser: false, connectWallet: connectWalletMock, error: null }),
+    );
+    render(<SettingsPage />, { wrapper: TestWrapper });
+
+    // Direct open in Pi Browser deep link is visible right away
+    expect(screen.getByTestId("settings-open-pi-browser-link")).toHaveAttribute(
+      "href",
+      "pi://axiomid.app/dashboard/settings",
+    );
+
+    // Clicking connect opens fallback modal with registered axiomid8992.pinet.com + pi:// deep link
+    fireEvent.click(screen.getByTestId("settings-connect-pi-btn"));
+    expect(screen.getByTestId("pi-connect-fallback-modal")).toBeInTheDocument();
+    expect(screen.getByTestId("open-pi-browser-deeplink")).toHaveAttribute(
+      "href",
+      "pi://axiomid.app/dashboard/settings",
+    );
+    expect(screen.getByTestId("open-pinet-link")).toHaveAttribute(
+      "href",
+      "https://axiomid8992.pinet.com/dashboard/settings",
+    );
+
+    // Retry Direct Auth calls connectWallet cleanly
+    fireEvent.click(screen.getByTestId("retry-direct-pi-auth-btn"));
+    expect(connectWalletMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("connects directly inside Pi Browser and renders auth errors cleanly", () => {
+    const connectWalletMock = jest.fn().mockResolvedValue(false);
+    mockUseWallet.mockReturnValue(
+      defaultWalletCtx({
+        user: null,
+        isPiBrowser: true,
+        connectWallet: connectWalletMock,
+        error: "Pi authentication timed out",
+      }),
+    );
+    render(<SettingsPage />, { wrapper: TestWrapper });
+
+    expect(screen.getByTestId("settings-wallet-error")).toHaveTextContent(
+      "Pi authentication timed out",
+    );
+    fireEvent.click(screen.getByTestId("settings-connect-pi-btn"));
+    expect(connectWalletMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("pi-connect-fallback-modal")).not.toBeInTheDocument();
+  });
+
+  it("verifies pending Pi KYC smoothly via /api/pi/kya/verify right from Settings Profile", async () => {
+    const refreshUserMock = jest.fn().mockResolvedValue(undefined);
+    const user = makeUser({ kycStatus: "PENDING" });
+    mockUseWallet.mockReturnValue(
+      defaultWalletCtx({
+        user,
+        piAccessToken: "live-pi-token-123",
+        refreshUser: refreshUserMock,
+      }),
+    );
+    mockFetch.mockImplementation(async (url: string) => {
+      if (url === "/api/pi/kya/verify") {
+        return {
+          ok: true,
+          json: async () => ({
+            data: { kycStatus: "VERIFIED", uid: "pi-uid-1", computedTrustScore: 80 },
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ recentLedger: [], stats: { totalActions: 0, totalXP: 0 } }),
+      };
+    });
+
+    render(<SettingsPage />, { wrapper: TestWrapper });
+
+    const verifyBtn = screen.getByTestId("settings-verify-pi-btn");
+    await act(async () => {
+      fireEvent.click(verifyBtn);
+    });
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      "/api/pi/kya/verify",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({
+          Authorization: "Bearer live-pi-token-123",
+        }),
+        body: JSON.stringify({ accessToken: "live-pi-token-123" }),
+      }),
+    );
+    expect(refreshUserMock).toHaveBeenCalled();
+    expect(screen.getByTestId("settings-kyc-feedback")).toHaveTextContent(/verified/i);
+  });
+});

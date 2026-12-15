@@ -1,3 +1,4 @@
+import * as StellarSdk from "stellar-sdk";
 import {
   computeVcHash,
   getStellarServer,
@@ -5,6 +6,9 @@ import {
   submitAnchorTransaction,
   anchorVcHash,
   verifyVcOnChain,
+  computeDidBatchMerkleRoot,
+  buildSorobanDidBatchPlan,
+  SOROBAN_PROTOCOL_VERSION,
 } from "@/lib/stellar-anchoring";
 
 describe("computeVcHash", () => {
@@ -109,5 +113,49 @@ describe("verifyVcOnChain", () => {
   it("is exported as a function with the correct signature", () => {
     expect(typeof verifyVcOnChain).toBe("function");
     expect(verifyVcOnChain.length).toBe(2);
+  });
+});
+
+describe("Soroban Protocol 28 batch DID anchoring", () => {
+  const validContractId = StellarSdk.StrKey.encodeContract(Buffer.alloc(32, 1));
+
+  it("computes an order-independent Merkle root over canonical did:axiom:pi:<uid> entries", () => {
+    const a = { did: "uid_alice", vcHash: "a".repeat(64), trustScore: 95 };
+    const b = { did: "did:axiom:pi:uid_bob", vcHash: "b".repeat(64), trustScore: 80 };
+
+    const root1 = computeDidBatchMerkleRoot([a, b]);
+    const root2 = computeDidBatchMerkleRoot([b, a]);
+
+    expect(root1).toMatch(/^[a-f0-9]{64}$/);
+    expect(root1).toBe(root2);
+  });
+
+  it("builds a Protocol 28 batch plan showing fee savings over single memo transactions", () => {
+    const plan = buildSorobanDidBatchPlan(
+      [
+        { did: "pi:uid_1", vcHash: "1".repeat(64), trustScore: 90 },
+        { did: "did:axiom:pi:uid_2", vcHash: "2".repeat(64), trustScore: 75 },
+        { did: "uid_3", vcHash: "3".repeat(64), trustScore: 88 },
+        { did: "uid_4", vcHash: "4".repeat(64), trustScore: 92 },
+      ],
+      validContractId,
+    );
+
+    expect(plan.protocolVersion).toBe(SOROBAN_PROTOCOL_VERSION);
+    expect(plan.protocolVersion).toBe(28);
+    expect(plan.functionName).toBe("anchor_did_batch");
+    expect(plan.entryCount).toBe(4);
+    expect(plan.savingsVsSingleMemosPct).toBe(75);
+    expect(plan.entries[0].did).toBe("did:axiom:pi:uid_1");
+  });
+
+  it("rejects invalid contract IDs or empty batches", () => {
+    expect(() => buildSorobanDidBatchPlan([], validContractId)).toThrow();
+    expect(() =>
+      buildSorobanDidBatchPlan(
+        [{ did: "uid_1", vcHash: "a".repeat(64) }],
+        "INVALID_CONTRACT",
+      ),
+    ).toThrow(/Invalid Soroban contract ID/);
   });
 });
