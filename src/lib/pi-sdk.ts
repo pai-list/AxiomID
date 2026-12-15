@@ -669,16 +669,40 @@ export async function showRewardedAd(pushLog?: (msg: string) => void): Promise<{
   try {
     if (typeof window !== "undefined" && typeof window.Pi?.Ads?.showAd === "function") {
       pushLog?.("Initializing rewarded ad request...");
-      
-      const isReady = await window.Pi.Ads.isAdReady("rewarded");
+
+      if (typeof window.Pi.nativeFeaturesList === "function") {
+        const supportedFeatures = await window.Pi.nativeFeaturesList().catch(() => null);
+        if (Array.isArray(supportedFeatures) && !supportedFeatures.includes("ad_network")) {
+          throw new PiSdkError(
+            PiSdkErrorCode.SDK_NOT_AVAILABLE,
+            "Pi Ad Network is not supported in this Pi Browser version"
+          );
+        }
+      }
+
+      // Pi SDK v2 returns `{ type: "rewarded", ready: boolean }` (while older mocks may return boolean).
+      const readyResult = await window.Pi.Ads.isAdReady("rewarded");
+      const isReady = typeof readyResult === "boolean" ? readyResult : Boolean(readyResult?.ready);
+
       if (!isReady) {
         pushLog?.("Ad not cached. Requesting ad load...");
-        await window.Pi.Ads.requestAd("rewarded");
+        const requestResult = await window.Pi.Ads.requestAd("rewarded");
+        if (
+          requestResult &&
+          typeof requestResult === "object" &&
+          "result" in requestResult &&
+          requestResult.result !== "AD_LOADED"
+        ) {
+          throw new PiSdkError(
+            PiSdkErrorCode.GENERIC_ERROR,
+            `Rewarded ad could not be loaded: ${requestResult.result}`
+          );
+        }
       }
 
       pushLog?.("Displaying rewarded ad...");
       const response = await window.Pi.Ads.showAd("rewarded");
-      
+
       if (response.result === "AD_REWARDED") {
         pushLog?.(`Ad watched successfully! adId: ${response.adId || "none"}`);
         return { success: true, adId: response.adId };
@@ -686,7 +710,10 @@ export async function showRewardedAd(pushLog?: (msg: string) => void): Promise<{
         pushLog?.("Ad was closed before completion.");
         return { success: false };
       } else {
-        throw new Error("Ad playback error occurred");
+        throw new PiSdkError(
+          PiSdkErrorCode.GENERIC_ERROR,
+          `Ad playback error occurred: ${response.result}`
+        );
       }
     }
     throw new PiSdkError(
