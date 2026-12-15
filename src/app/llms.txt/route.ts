@@ -12,6 +12,7 @@ export function GET() {
 - /plans — Aura OS compute tiers (P1/P2/P3)
 - /harness — Aura OS Harness Forge Terminal (/harness)
 - /memory — Aura OS 7-Layer AI Notes & WikiGraph Memory (/memory)
+- /camera — Aura OS AI Camera & Nano Banana Cam Studio (/camera)
 - /dashboard — Control Center & Agent Fleet Management
 - /claim — Claim Sovereign Identity
 - /passport/{username} — Public Sovereign Passport & Verifiable Credentials
@@ -20,7 +21,7 @@ export function GET() {
 - /mcp.json — MCP server discovery (JSON)
 - /spec.ppp — 3-section PPP wire format sample (ppp.axiomid.app)
 
-## Live Ecosystem Subdomains (*.axiomid.app — 25 Active Nodes)
+## Live Ecosystem Subdomains (*.axiomid.app — 26 Active Nodes)
 - https://gspace.axiomid.app — Global Workspace Interpretability & Live Telemetry
 - https://harness.axiomid.app — Harness Forge, Eval Suites & Verification Gates
 - https://memory.axiomid.app — 7-Layer Vector & WikiGraph Memory Engine
@@ -46,6 +47,7 @@ export function GET() {
 - https://trade.axiomid.app — AlphaQuanTopology Quantum Trading Telemetry Dashboard
 - https://travel.axiomid.app — Amrikyy Travel Agent AI Concierge
 - https://card.axiomid.app — Amrikyy AI Digital Identity & Interactive Card
+- https://camera.axiomid.app — AI Camera & Nano Banana Cam WebRTC Studio
 
 ## API & Protocol Endpoints
 - GET /api/telemetry — Aura OS Global Workspace (GWT) live edge telemetry

@@ -145,16 +145,17 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(body).toContain("https://eve.axiomid.app");
     expect(body).toContain("https://reset.axiomid.app");
     expect(body).toContain("https://trade.axiomid.app");
+    expect(body).toContain("https://camera.axiomid.app");
   });
 
-  it("opens AI Terminal, AI Notes, and AI Agents AuraOS desktop windows when clicked", async () => {
+  it("opens AI Camera, AI Notes, and AI Agents AuraOS desktop windows when clicked", async () => {
     render(
       <>
         <DesktopIcons
           labels={{
             agents: "AI Agents",
             notes: "AI Notes",
-            terminal: "AI Terminal",
+            camera: "AI Camera",
             settings: "Settings",
             soon: "Soon",
           }}
@@ -163,13 +164,9 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
       </>,
     );
 
-    fireEvent.click(screen.getByRole("link", { name: "AI Terminal" }));
-    expect(screen.getByTestId("desktop-window-terminal")).toBeInTheDocument();
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "truth-check" }));
-    });
-    expect(screen.getByText(/PASS \/api\/telemetry -> HTTP 200/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "AI Camera" }));
+    expect(screen.getByTestId("desktop-window-camera")).toBeInTheDocument();
+    expect(screen.getByTestId("ai-camera-studio")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("link", { name: "AI Notes" }));
     expect(screen.getByTestId("desktop-window-notes")).toBeInTheDocument();
@@ -203,7 +200,9 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
       </>,
     );
 
-    expect(screen.getByRole("link", { name: "الطرفية الذكية" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "الكاميرا الذكية" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "التداول الذكي" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "الوكالة الذكية" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ملاحظات الذكاء الاصطناعي" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "وكلاء الذكاء الاصطناعي" })).toBeInTheDocument();
 
@@ -227,11 +226,13 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
         <DesktopIcons labels={{ agents: "Agents", soon: "Soon" }} />
       </>,
     );
-    expect(screen.getByRole("link", { name: "AI टर्मिनल" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "AI कैमरा" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "AI ट्रेडिंग" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "AI एजेंसी" })).toBeInTheDocument();
   });
 
-  it("renders 25-entry Subdomains Explorer with Vercel Apps, Favorites pinning, and in-window Live View", () => {
-    expect(SUBDOMAINS_CATALOG).toHaveLength(25);
+  it("renders 26-entry Subdomains Explorer with Vercel Apps, Favorites pinning, and in-window Live View", () => {
+    expect(SUBDOMAINS_CATALOG).toHaveLength(26);
     for (const entry of SUBDOMAINS_CATALOG) {
       for (const locale of ["en", "ar", "zh", "hi"] as const) {
         expect(entry.locales[locale].name.trim().length).toBeGreaterThan(0);
@@ -323,15 +324,15 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
       target: { value: "harness.axiomid.app" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Open Window" }));
-    expect(screen.getByTestId("desktop-window-terminal")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "AI Terminal" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("desktop-window-code")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "AI Code Editor" })).toHaveAttribute("aria-selected", "true");
 
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.getByTestId("desktop-window-terminal")).toHaveClass("hidden");
-    expect(screen.getByRole("tab", { name: "AI Terminal" })).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByTestId("desktop-window-code")).toHaveClass("hidden");
+    expect(screen.getByRole("tab", { name: "AI Code Editor" })).toHaveAttribute("aria-selected", "false");
 
-    fireEvent.click(screen.getByRole("tab", { name: "AI Terminal" }));
-    expect(screen.getByTestId("desktop-window-terminal")).not.toHaveClass("hidden");
+    fireEvent.click(screen.getByRole("tab", { name: "AI Code Editor" }));
+    expect(screen.getByTestId("desktop-window-code")).not.toHaveClass("hidden");
   });
 
   it("opens PAI Gspace natively from desktop icon and switches themes via StatusBar button", async () => {
@@ -392,8 +393,8 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     window.removeEventListener("aura:wallpaper", onTheme);
   });
 
-  it("opens all 16 desktop icons as MCP App Windows with Vercel, Cloudflare, Pi Network, and Google tools", async () => {
-    expect(DESKTOP_APP_IDS).toHaveLength(16);
+  it("opens all 17 desktop icons as MCP App Windows with Vercel, Cloudflare, Pi Network, and Google tools", async () => {
+    expect(DESKTOP_APP_IDS).toHaveLength(17);
     for (const appId of DESKTOP_APP_IDS) {
       const spec = MCP_APPS_CATALOG[appId];
       expect(spec.mcpServer).toMatch(/^mcp:\/\//);
@@ -421,7 +422,9 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
             automation: "Automation",
             autopilot: "Autopilot",
             assistant: "AI Assistant",
-            axiom_reset: "Axiom Reset",
+            camera: "AI Camera",
+            trading: "AI Trading",
+            agency: "AI Agency",
             soon: "Soon",
           }}
         />
@@ -487,17 +490,42 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     });
     expect(screen.getByTestId("connect-user-ai-panel")).toBeInTheDocument();
 
-    // Click Axiom Reset icon -> opens Branded Secure Launch Panel (no iframe; X-Frame-Options: SAMEORIGIN)
-    const axiomResetLink = screen.getByRole("link", { name: "Axiom Reset" });
-    expect(axiomResetLink).toHaveAttribute("href", "https://reset.axiomid.app");
-    expect(screen.getByTestId("axiom-reset-icon-svg")).toBeInTheDocument();
-    fireEvent.click(axiomResetLink);
-    expect(screen.getByTestId("desktop-window-axiom_reset")).toBeInTheDocument();
-    expect(screen.getByTestId("eve-live-iframe")).toBeInTheDocument();
-    expect(screen.getByTestId("axiom-reset-panel")).toBeInTheDocument();
-    expect(screen.getByTestId("axiom-reset-launch-btn")).toHaveAttribute(
+    // Axiom Reset & AI Terminal are removed from AuraOS desktop
+    expect(screen.queryByRole("link", { name: "Axiom Reset" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "AI Terminal" })).not.toBeInTheDocument();
+
+    // Click AI Camera icon -> opens Nano Banana AI Camera Studio without unmounting Eve
+    const cameraLink = screen.getByRole("link", { name: "AI Camera" });
+    expect(cameraLink).toHaveAttribute(
       "href",
-      "https://reset.axiomid.app",
+      "https://camera.axiomid.app",
     );
-  });
+    expect(screen.getByTestId("ai-camera-icon-svg")).toBeInTheDocument();
+    fireEvent.click(cameraLink);
+    expect(screen.getByTestId("desktop-window-camera")).toBeInTheDocument();
+    expect(screen.getByTestId("eve-live-iframe")).toBeInTheDocument();
+    expect(screen.getByTestId("ai-camera-studio")).toBeInTheDocument();
+
+    // Click AI Trading icon -> opens live embeddable trade.axiomid.app?embed=aura
+    const tradingLink = screen.getByRole("link", { name: "AI Trading" });
+    expect(tradingLink).toHaveAttribute("href", "https://trade.axiomid.app/");
+    expect(screen.getByTestId("ai-trading-icon-svg")).toBeInTheDocument();
+    fireEvent.click(tradingLink);
+    expect(screen.getByTestId("desktop-window-trading")).toBeInTheDocument();
+    expect(screen.getByTestId("live-app-iframe-trading")).toHaveAttribute(
+      "src",
+      "https://trade.axiomid.app/?embed=aura",
+    );
+
+    // Click AI Agency icon -> opens live embeddable agency.axiomid.app?embed=aura
+    const agencyLink = screen.getByRole("link", { name: "AI Agency" });
+    expect(agencyLink).toHaveAttribute("href", "https://agency.axiomid.app/");
+    expect(screen.getByTestId("ai-agency-icon-svg")).toBeInTheDocument();
+    fireEvent.click(agencyLink);
+    expect(screen.getByTestId("desktop-window-agency")).toBeInTheDocument();
+    expect(screen.getByTestId("live-app-iframe-agency")).toHaveAttribute(
+      "src",
+      "https://agency.axiomid.app/?embed=aura",
+    );
+  }, 15000);
 });

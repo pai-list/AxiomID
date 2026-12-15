@@ -28,6 +28,8 @@ export const APP_GRADIENTS: Record<string, GradientPair> = {
   agdp: ["#10b981", "#fbbf24"],
   assistant: ["#f59e0b", "#a855f7"],
   eve: ["#f59e0b", "#a855f7"],
+  camera: ["#facc15", "#f59e0b"],
+  trading: ["#10b981", "#8b5cf6"],
   axiom_reset: ["#0A84FF", "#00C4B4"],
   reset: ["#0A84FF", "#00C4B4"],
   docs: ["#0ea5e9", "#6366f1"],
@@ -481,6 +483,151 @@ export function SubdomainIcon({
           strokeWidth="1.2"
         />
         <circle cx="16" cy="16" r="1.4" fill="#0f172a" />
+      </svg>
+    );
+  }
+
+  if (cleanId === "camera") {
+    const bgGrad = `${gradId}-camera-bg`;
+    const lensGrad = `${gradId}-camera-lens`;
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        fill="none"
+        data-testid={scope === "desktop" ? "ai-camera-icon-svg" : undefined}
+        className={`${className} drop-shadow-[0_3px_14px_rgba(250,204,21,0.45)]`}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={bgGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#fde047" />
+            <stop offset="55%" stopColor="#f59e0b" />
+            <stop offset="100%" stopColor="#fb7185" />
+          </linearGradient>
+          <linearGradient id={lensGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#22d3ee" />
+            <stop offset="100%" stopColor="#34d399" />
+          </linearGradient>
+        </defs>
+        <rect
+          x="2.5"
+          y="2.5"
+          width="27"
+          height="27"
+          rx="8"
+          fill={`url(#${bgGrad})`}
+          fillOpacity="0.2"
+          stroke={`url(#${bgGrad})`}
+          strokeWidth="1.6"
+        />
+        <path
+          d="M7 11.5a2.2 2.2 0 0 1 2.2-2.2h2.3l1.3-1.8h6.4l1.3 1.8h2.3a2.2 2.2 0 0 1 2.2 2.2v10a2.2 2.2 0 0 1-2.2 2.2H9.2A2.2 2.2 0 0 1 7 21.5v-10Z"
+          fill="#0f172a"
+          fillOpacity="0.82"
+          stroke={`url(#${bgGrad})`}
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        <circle cx="16" cy="16.5" r="4.6" stroke={`url(#${lensGrad})`} strokeWidth="1.8" fill="#082f49" />
+        <circle cx="16" cy="16.5" r="2.1" fill={`url(#${lensGrad})`} />
+        <circle cx="22.4" cy="12.2" r="1.2" fill="#fef08a" />
+        <circle cx="25.2" cy="6.8" r="1.3" fill="#fde047" />
+      </svg>
+    );
+  }
+
+  if (cleanId === "trading" || cleanId === "trade") {
+    const bgGrad = `${gradId}-trade-bg`;
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        fill="none"
+        data-testid={scope === "desktop" && cleanId === "trading" ? "ai-trading-icon-svg" : undefined}
+        className={`${className} drop-shadow-[0_3px_14px_rgba(16,185,129,0.42)]`}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={bgGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#10b981" />
+            <stop offset="55%" stopColor="#06b6d4" />
+            <stop offset="100%" stopColor="#8b5cf6" />
+          </linearGradient>
+        </defs>
+        <rect
+          x="2.5"
+          y="2.5"
+          width="27"
+          height="27"
+          rx="8"
+          fill={`url(#${bgGrad})`}
+          fillOpacity="0.18"
+          stroke={`url(#${bgGrad})`}
+          strokeWidth="1.6"
+        />
+        <path
+          d="M7.5 22.5v-4.5M12.5 22.5v-7.5M17.5 22.5v-5.5M22.5 22.5v-10.5"
+          stroke={`url(#${bgGrad})`}
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          opacity="0.7"
+        />
+        <path
+          d="M6.8 18.2l5.2-5 4.2 3.2 7.2-7.8"
+          stroke="#ffffff"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="23.4" cy="8.6" r="2" fill="#34d399" stroke="#ffffff" strokeWidth="1" />
+      </svg>
+    );
+  }
+
+  if (cleanId === "agency") {
+    const bgGrad = `${gradId}-agency-bg`;
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        fill="none"
+        data-testid={scope === "desktop" ? "ai-agency-icon-svg" : undefined}
+        className={`${className} drop-shadow-[0_3px_14px_rgba(236,72,153,0.42)]`}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={bgGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#6366f1" />
+            <stop offset="55%" stopColor="#a855f7" />
+            <stop offset="100%" stopColor="#ec4899" />
+          </linearGradient>
+        </defs>
+        <rect
+          x="2.5"
+          y="2.5"
+          width="27"
+          height="27"
+          rx="8"
+          fill={`url(#${bgGrad})`}
+          fillOpacity="0.2"
+          stroke={`url(#${bgGrad})`}
+          strokeWidth="1.6"
+        />
+        <polygon
+          points="16,6.2 24.8,11.2 24.8,20.8 16,25.8 7.2,20.8 7.2,11.2"
+          fill={`url(#${bgGrad})`}
+          fillOpacity="0.22"
+          stroke={`url(#${bgGrad})`}
+          strokeWidth="1.7"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M16 16l8.5-4.7M16 16v9.6M16 16L7.5 11.3"
+          stroke="#f8fafc"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <circle cx="16" cy="16" r="2.2" fill="#f472b6" />
+        <circle cx="24.5" cy="11.4" r="1.4" fill="#38bdf8" />
+        <circle cx="7.5" cy="20.6" r="1.4" fill="#a78bfa" />
       </svg>
     );
   }

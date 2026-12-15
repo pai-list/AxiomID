@@ -4,7 +4,6 @@ export type DesktopAppId =
   | "agents"
   | "gspace"
   | "notes"
-  | "terminal"
   | "skills"
   | "mcp"
   | "earn"
@@ -16,7 +15,9 @@ export type DesktopAppId =
   | "automation"
   | "autopilot"
   | "assistant"
-  | "axiom_reset";
+  | "camera"
+  | "trading"
+  | "agency";
 
 export type EcosystemProviderId = "vercel" | "cloudflare" | "pi-network" | "google";
 
@@ -111,13 +112,16 @@ export interface McpAppSpec {
 }
 
 export const EVE_ASSISTANT_URL = "https://eve.axiomid.app";
-export const AXIOM_RESET_URL = "https://reset.axiomid.app";
+export const AI_CAMERA_SUBDOMAIN_URL = "https://camera.axiomid.app";
+export const AI_CAMERA_URL = AI_CAMERA_SUBDOMAIN_URL;
+export const NANO_BANANA_TEMPLATE_URL = "https://nano-banana-cam-20b129f6b2088fb9.v0.build/";
+export const AI_TRADING_URL = "https://trade.axiomid.app/";
+export const AI_AGENCY_URL = "https://agency.axiomid.app/";
 
 export const DESKTOP_APP_IDS: readonly DesktopAppId[] = [
   "agents",
   "gspace",
   "notes",
-  "terminal",
   "skills",
   "mcp",
   "earn",
@@ -129,7 +133,9 @@ export const DESKTOP_APP_IDS: readonly DesktopAppId[] = [
   "automation",
   "autopilot",
   "assistant",
-  "axiom_reset",
+  "camera",
+  "trading",
+  "agency",
 ] as const;
 
 export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
@@ -376,84 +382,6 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
           ar: "ترتيب دلالي متدرج لكفاءة نافذة السياق بزمن O(1).",
           zh: "从粗到细的语义重排序，实现 O(1) 上下文窗口效率。",
           hi: "O(1) संदर्भ दक्षता के लिए सेमांटिक रीरैंकिंग।",
-        },
-      },
-    ],
-  },
-
-  terminal: {
-    id: "terminal",
-    href: "https://harness.axiomid.app",
-    primaryEcosystem: "vercel",
-    secondaryEcosystem: "cloudflare",
-    mcpServer: "mcp://pai-harness/forge",
-    mcpTool: "harness_truth_check",
-    defaultEndpoint: "/api/telemetry",
-    defaultArgs: { suite: "truth-check", sandbox: "vercel+workerd" },
-    locales: {
-      en: {
-        name: "AI Terminal",
-        windowTitle: "AI Terminal — Harness Forge MCP Shell",
-        subtitle: "Vercel Sandbox + Cloudflare workerd · harness.axiomid.app",
-        mcpSummary: "Executes deterministic truth-check gates, isolated microVM sandboxes, and MCP protocol verification.",
-      },
-      ar: {
-        name: "الطرفية الذكية",
-        windowTitle: "الطرفية الذكية — صدفة Harness Forge MCP",
-        subtitle: "Vercel Sandbox + Cloudflare workerd · harness.axiomid.app",
-        mcpSummary: "تنفيذ بوابات فحص الصدق وبيئات العزل الآمنة والتحقق من بروتوكول MCP.",
-      },
-      zh: {
-        name: "AI 终端",
-        windowTitle: "AI 终端 — Harness Forge MCP 终端",
-        subtitle: "Vercel Sandbox + Cloudflare workerd · harness.axiomid.app",
-        mcpSummary: "执行确定性真实性门禁、隔离微虚拟机沙盒与 MCP 协议验证。",
-      },
-      hi: {
-        name: "AI टर्मिनल",
-        windowTitle: "AI टर्मिनल — हार्नेस फोर्ज MCP शेल",
-        subtitle: "Vercel Sandbox + Cloudflare workerd · harness.axiomid.app",
-        mcpSummary: "सत्य-जांच गेट, आइसोलेटेड सैंडबॉक्स और MCP प्रोटोकॉल सत्यापन चलाएं।",
-      },
-    },
-    actions: [
-      {
-        id: "harness-truth-gate",
-        toolName: "harness_truth_check",
-        endpoint: "/api/telemetry",
-        sampleArgs: { gate: "muraqabah-sidq", strict: true },
-        label: { en: "Run Truth-Check Gate", ar: "بوابة فحص الصدق", zh: "运行真实性门禁", hi: "ट्रुथ-चेक गेट चलाएं" },
-        description: {
-          en: "Verify telemetry liveness and SOUL pre-deploy invariants",
-          ar: "التحقق من حيوية القياس وثوابت ميثاق SOUL",
-          zh: "验证遥测存活状态与 SOUL 部署前不变量",
-          hi: "टेलीमेट्री लाइवनेस और SOUL नियमों को सत्यापित करें",
-        },
-      },
-    ],
-    modules: [
-      {
-        code: "FIRECRACKER",
-        provider: "vercel",
-        metric: "Vercel Sandbox",
-        title: { en: "Vercel Firecracker MicroVM", ar: "عزل Vercel Firecracker", zh: "Vercel Firecracker 微虚拟机", hi: "Vercel Firecracker माइक्रो-VM" },
-        detail: {
-          en: "Ephemeral isolated execution for untrusted agent code and test suites.",
-          ar: "تنفيذ معزول ومؤقت لأكواد الوكلاء وحزم الاختبار.",
-          zh: "为不可信智能体代码与测试套件提供临时隔离执行环境。",
-          hi: "एजेंट कोड और टेस्ट सूट के लिए सुरक्षित आइसोलेटेड निष्पादन।",
-        },
-      },
-      {
-        code: "WORKERD",
-        provider: "cloudflare",
-        metric: "V8 Isolates",
-        title: { en: "Cloudflare workerd & QuickJS-WASI", ar: "بيئة Cloudflare workerd", zh: "Cloudflare workerd 与 WASI", hi: "Cloudflare workerd और WASI" },
-        detail: {
-          en: "Sub-millisecond cold start sandboxes for edge MCP tool validation.",
-          ar: "صناديق عزل طرفية فائقة السرعة للتحقق من أدوات MCP.",
-          zh: "亚毫秒级冷启动沙盒，用于边缘 MCP 工具校验。",
-          hi: "एज MCP टूल सत्यापन के लिए सब-मिलीसेकंड सैंडबॉक्स।",
         },
       },
     ],
@@ -1401,85 +1329,241 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
     ],
   },
 
-  axiom_reset: {
-    id: "axiom_reset",
-    href: AXIOM_RESET_URL,
+  camera: {
+    id: "camera",
+    href: AI_CAMERA_URL,
     isExternal: true,
-    embeddable: false,
+    embeddable: true,
     primaryEcosystem: "vercel",
-    secondaryEcosystem: "pi-network",
-    mcpServer: "mcp://axiom-reset/business-os",
-    mcpTool: "agent_fleet_orchestrate",
-    defaultEndpoint: "/agent.json",
-    defaultArgs: {
-      app: "axiom-reset",
-      domain: "reset.axiomid.app",
-      commission: "0%",
-    },
+    secondaryEcosystem: "google",
+    mcpServer: "mcp://pai-camera/nano-banana",
+    mcpTool: "camera_vision_capture",
+    defaultEndpoint: "/mcp.json",
+    defaultArgs: { preset: "nano-banana", facingMode: "user", mode: "studio" },
     locales: {
       en: {
-        name: "Axiom Reset",
-        windowTitle: "Axiom Reset — Business Operating System (reset.axiomid.app)",
-        subtitle: "Vercel Production Deployment · 0% Commission · 100% Control · reset.axiomid.app",
-        mcpSummary: "Deploy specialized AI agents for business operations with 0% commission, 100% sovereign control, and bilingual EN/AR workflows.",
+        name: "AI Camera",
+        windowTitle: "AI Camera — Nano Banana Cam Studio (camera.axiomid.app)",
+        subtitle: "Nano Banana Cam v0 + Local WebRTC Studio · camera.axiomid.app",
+        mcpSummary: "Live WebRTC camera capture with Nano Banana style filters, platform permission diagnostics, and MCP Vision tools on camera.axiomid.app.",
       },
       ar: {
-        name: "أكسيوم ريسيت",
-        windowTitle: "أكسيوم ريسيت — نظام تشغيل الأعمال (reset.axiomid.app)",
-        subtitle: "نشر Vercel الإنتاجي · 0% عمولة · تحكم كامل 100% · reset.axiomid.app",
-        mcpSummary: "انشر وكلاء ذكاء اصطناعي متخصصين لإدارة وتشغيل أعمالك بعمولة 0% وتحكم سيادي كامل 100%.",
+        name: "الكاميرا الذكية",
+        windowTitle: "الكاميرا الذكية — استوديو Nano Banana Cam (camera.axiomid.app)",
+        subtitle: "قالب Nano Banana Cam v0 + بث WebRTC محلي · camera.axiomid.app",
+        mcpSummary: "التقاط مباشر عبر WebRTC مع فلاتر Nano Banana ودليل حل أذونات الكاميرا وتكامل MCP Vision عبر camera.axiomid.app.",
       },
       zh: {
-        name: "Axiom Reset",
-        windowTitle: "Axiom Reset — 智能体商业操作系统 (reset.axiomid.app)",
-        subtitle: "Vercel 生产部署 · 0% 佣金 · 100% 自主控制 · reset.axiomid.app",
-        mcpSummary: "为企业部署专业 AI 智能体，享受 0% 佣金与 100% 主权控制。",
+        name: "AI 相机",
+        windowTitle: "AI 相机 — Nano Banana 相机工作室 (camera.axiomid.app)",
+        subtitle: "Nano Banana Cam v0 + 本地 WebRTC 相机 · camera.axiomid.app",
+        mcpSummary: "部署于 camera.axiomid.app 的实时 WebRTC 相机，支持 Nano Banana 滤镜与 MCP 视觉分析。",
       },
       hi: {
-        name: "Axiom Reset",
-        windowTitle: "Axiom Reset — बिज़नेस ऑपरेटिंग सिस्टम (reset.axiomid.app)",
-        subtitle: "Vercel प्रोडक्शन डिप्लॉयमेंट · 0% कमीशन · 100% नियंत्रण · reset.axiomid.app",
-        mcpSummary: "0% कमीशन और 100% नियंत्रण के साथ व्यवसाय संचालन के लिए विशेष AI एजेंट डिप्लॉय करें।",
+        name: "AI कैमरा",
+        windowTitle: "AI कैमरा — Nano Banana कैम स्टूडियो (camera.axiomid.app)",
+        subtitle: "Nano Banana Cam v0 + लाइव WebRTC स्टूडियो · camera.axiomid.app",
+        mcpSummary: "camera.axiomid.app पर Nano Banana फ़िल्टर, अनुमति गाइड और MCP विज़न टूल के साथ लाइव WebRTC स्टूडियो।",
       },
     },
     actions: [
       {
-        id: "axiom-reset-discover",
-        toolName: "agent_fleet_orchestrate",
-        endpoint: "/agent.json",
-        sampleArgs: { app: "axiom-reset", domain: "reset.axiomid.app", control: "100%" },
-        label: { en: "Sync Business Agent Manifest", ar: "مزامنة وكلاء الأعمال", zh: "同步商业智能体清单", hi: "बिज़नेस एजेंट सिंक करें" },
+        id: "camera-vision-capture",
+        toolName: "camera_vision_capture",
+        endpoint: "/mcp.json",
+        sampleArgs: { preset: "nano-banana", mode: "nano-banana-studio", localFirst: true },
+        label: { en: "Run Vision Check", ar: "فحص الرؤية MCP", zh: "运行视觉检查", hi: "विज़न जांच चलाएं" },
         description: {
-          en: "Verify Axiom Reset sovereign agent capability manifest via MCP",
-          ar: "التحقق من قدرات وكلاء أكسيوم ريسيت عبر بروتوكول MCP",
-          zh: "通过 MCP 验证 Axiom Reset 商业智能体能力清单",
-          hi: "MCP के माध्यम से Axiom Reset एजेंट क्षमता मैनिफेस्ट सत्यापित करें",
+          en: "Verify Nano Banana AI Camera Studio & MCP vision bridge",
+          ar: "التحقق من جاهزية استوديو Nano Banana وجسر الرؤية MCP",
+          zh: "验证 Nano Banana AI 相机与 MCP 视觉网桥",
+          hi: "Nano Banana AI कैमरा और MCP विज़न ब्रिज सत्यापित करें",
         },
       },
     ],
     modules: [
       {
-        code: "RESET-OS",
+        code: "NANO-BANANA-V0",
         provider: "vercel",
-        metric: "reset.axiomid.app",
-        title: { en: "Axiom RESET Business OS", ar: "نظام تشغيل الأعمال Axiom RESET", zh: "Axiom RESET 商业操作系统", hi: "Axiom RESET बिज़नेस OS" },
+        metric: "v0 Cam Template",
+        title: { en: "Nano Banana Cam v0 Blueprint", ar: "قالب Nano Banana Cam v0", zh: "Nano Banana Cam v0 模板", hi: "Nano Banana Cam v0 टेम्पलेट" },
         detail: {
-          en: "Production Vercel Next.js deployment with 0% commission and full sovereign data ownership.",
-          ar: "نشر إنتاجي على Vercel بعمولة 0% وملكية سيادية كاملة لبيانات الأعمال.",
-          zh: "部署于 Vercel 的 Next.js 生产应用，0% 佣金与完整数据主权。",
-          hi: "0% कमीशन और पूर्ण डेटा स्वामित्व वाला प्रोडक्शन Vercel डिप्लॉयमेंट।",
+          en: "Integrated v0 camera experience with local WebRTC fallback requiring zero Vercel sign-in.",
+          ar: "تجربة كاميرا v0 مدمجة مع وضع محلي يعمل فوراً دون الحاجة لتسجيل الدخول.",
+          zh: "集成 v0 相机模板，同时内置无需 Vercel 登录的实时本地 WebRTC 模式。",
+          hi: "ज़ीरो-लॉगिन लाइव स्थानीय WebRTC मोड के साथ एकीकृत v0 कैमरा अनुभव।",
         },
       },
       {
-        code: "SOVEREIGN-CTRL",
-        provider: "pi-network",
-        metric: "0% Commission",
-        title: { en: "Zero-Commission Agent Fleet", ar: "أسطول وكلاء بلا عمولة", zh: "零佣金智能体集群", hi: "ज़ीरो-कमीशन एजेंट फ़्लीट" },
+        code: "WEBRTC-VISION",
+        provider: "google",
+        metric: "EN/AR/ZH/HI Guide",
+        title: { en: "Smart Camera Permission Engine", ar: "محرك أذونات الكاميرا الذكي", zh: "智能相机权限引导引擎", hi: "स्मार्ट कैमरा अनुमति इंजन" },
         detail: {
-          en: "Specialized operational agents anchored to verified AxiomID identity.",
-          ar: "وكلاء تشغيل متخصصون مرتبطون بهوية AxiomID الموثقة.",
-          zh: "锚定于经验证 AxiomID 身份的专业业务运营智能体。",
-          hi: "सत्यापित AxiomID पहचान से जुड़े विशेष संचालन एजेंट।",
+          en: "Detects blocked/busy devices, applies Overconstrained fallback, and guides Chrome, Safari & Pi Browser.",
+          ar: "يكتشف حظر أو انشغال الكاميرا ويوجه المستخدم خطوة بخطوة في Chrome وSafari ومتصفح Pi.",
+          zh: "自动诊断权限拦截与设备占用，并提供 Chrome、Safari 与 Pi 浏览器引导。",
+          hi: "ब्लॉक या व्यस्त कैमरा स्थिति पहचानता है और Chrome, Safari व Pi ब्राउज़र हेतु चरणबद्ध सहायता देता है।",
+        },
+      },
+    ],
+  },
+
+  trading: {
+    id: "trading",
+    href: AI_TRADING_URL,
+    isExternal: true,
+    embeddable: true,
+    primaryEcosystem: "vercel",
+    secondaryEcosystem: "pi-network",
+    mcpServer: "mcp://pai-trade/alpha-quantum",
+    mcpTool: "quantum_market_signal",
+    defaultEndpoint: "/api/telemetry",
+    defaultArgs: { market: "PI/USD", portal: "trade.axiomid.app", topology: "alpha-quan" },
+    locales: {
+      en: {
+        name: "AI Trading",
+        windowTitle: "AI Trading — AlphaQuanTopology Desk (trade.axiomid.app)",
+        subtitle: "Vercel Edge Trading Desk + Pi Network Settlement · trade.axiomid.app",
+        mcpSummary: "Live AlphaQuanTopology quantitative market analytics, liquidity signals, and Pi-settled agent desks.",
+      },
+      ar: {
+        name: "التداول الذكي",
+        windowTitle: "التداول الذكي — مكتب AlphaQuanTopology الكمي (trade.axiomid.app)",
+        subtitle: "منصة تداول Vercel Edge + تسوية Pi Network · trade.axiomid.app",
+        mcpSummary: "تحليلات AlphaQuanTopology الكمية الحية، إشارات السيولة، ومكاتب تداول الوكلاء المرتبطة بشبكة Pi.",
+      },
+      zh: {
+        name: "AI 交易",
+        windowTitle: "AI 交易 — AlphaQuanTopology 量化交易台 (trade.axiomid.app)",
+        subtitle: "Vercel 边缘交易台 + Pi Network 结算 · trade.axiomid.app",
+        mcpSummary: "实时 AlphaQuanTopology 量化市场拓扑分析、流动性信号与 Pi 结算台。",
+      },
+      hi: {
+        name: "AI ट्रेडिंग",
+        windowTitle: "AI ट्रेडिंग — AlphaQuanTopology डेस्क (trade.axiomid.app)",
+        subtitle: "Vercel एज ट्रेडिंग डेस्क + Pi नेटवर्क सेटलमेंट · trade.axiomid.app",
+        mcpSummary: "लाइव AlphaQuanTopology क्वांटम मार्केट एनालिटिक्स, लिक्विडिटी सिग्नल और Pi-सेटल डेस्क।",
+      },
+    },
+    actions: [
+      {
+        id: "quantum-signal-probe",
+        toolName: "quantum_market_signal",
+        endpoint: "/api/telemetry",
+        sampleArgs: { portal: "trade.axiomid.app", pair: "PI/USDC", mode: "topology" },
+        label: { en: "Fetch Topology Telemetry", ar: "جلب قياسات التداول", zh: "获取拓扑遥测", hi: "टोपोलॉजी टेलीमेट्री लाएं" },
+        description: {
+          en: "Query live AuraOS telemetry backing trade.axiomid.app",
+          ar: "استعلام بيانات القياس الحية الداعمة لمنصة trade.axiomid.app",
+          zh: "查询支持 trade.axiomid.app 的实时遥测信号",
+          hi: "trade.axiomid.app के लिए लाइव टेलीमेट्री जांचें",
+        },
+      },
+    ],
+    modules: [
+      {
+        code: "ALPHA-QUAN",
+        provider: "vercel",
+        metric: "trade.axiomid.app",
+        title: { en: "AlphaQuanTopology Trading UI", ar: "واجهة AlphaQuanTopology للتداول", zh: "AlphaQuanTopology 交易界面", hi: "AlphaQuanTopology ट्रेडिंग UI" },
+        detail: {
+          en: "Interactive market topology charts and risk rails embedded directly inside AuraOS.",
+          ar: "رسوم طوبولوجيا السوق التفاعلية وضوابط المخاطر مدمجة مباشرة داخل نافذة AuraOS.",
+          zh: "直接内嵌于 AuraOS 的交互式市场拓扑图表与风控轨道。",
+          hi: "AuraOS विंडो में सीधे एम्बेडेड इंटरैक्टिव मार्केट टोपोलॉजी चार्ट।",
+        },
+      },
+      {
+        code: "PI-SETTLE",
+        provider: "pi-network",
+        metric: "Verified Pioneer",
+        title: { en: "Pi Network Sovereign Execution", ar: "التنفيذ السيادي على شبكة Pi", zh: "Pi Network 主权结算执行", hi: "Pi नेटवर्क सॉवरेन निष्पादन" },
+        detail: {
+          en: "Zero-key scoped permissions and Pi escrow verification for autonomous trading strategies.",
+          ar: "أذونات مقيدة دون مفاتيح خام وتحقق ضمان Pi لاستراتيجيات التداول.",
+          zh: "零原始密钥作用域权限与 Pi 托管校验。",
+          hi: "स्वायत्त ट्रेडिंग हेतु ज़ीरो-की स्कोप्ड अनुमतियां और Pi एस्क्रो।",
+        },
+      },
+    ],
+  },
+
+  agency: {
+    id: "agency",
+    href: AI_AGENCY_URL,
+    isExternal: true,
+    embeddable: true,
+    primaryEcosystem: "vercel",
+    secondaryEcosystem: "google",
+    mcpServer: "mcp://pai-agency/saaaas-studio",
+    mcpTool: "agency_blueprint_launch",
+    defaultEndpoint: "/agent.json",
+    defaultArgs: { portal: "agency.axiomid.app", model: "saaaas", verifyDid: true },
+    locales: {
+      en: {
+        name: "AI Agency",
+        windowTitle: "AI Agency — Axiom Web SAAAAS Studio (agency.axiomid.app)",
+        subtitle: "Vercel Production Portal + Google Gemini Fleet · agency.axiomid.app",
+        mcpSummary: "Autonomous AI software agency & SAAAAS client portal powering delivery, orchestration, and sovereign deployment.",
+      },
+      ar: {
+        name: "الوكالة الذكية",
+        windowTitle: "الوكالة الذكية — استوديو Axiom Web للوكلاء (agency.axiomid.app)",
+        subtitle: "بوابة Vercel الإنتاجية + أسطول Google Gemini · agency.axiomid.app",
+        mcpSummary: "وكالة هندسة البرمجيات الذاتية وبوابة SAAAAS للعملاء لإدارة المشاريع ونشر الوكلاء المستقلين.",
+      },
+      zh: {
+        name: "AI 代理机构",
+        windowTitle: "AI 代理机构 — Axiom Web SAAAAS 工作室 (agency.axiomid.app)",
+        subtitle: "Vercel 生产门户 + Google Gemini 集群 · agency.axiomid.app",
+        mcpSummary: "自主 AI 软件工程代理机构与 SAAAAS 客户门户。",
+      },
+      hi: {
+        name: "AI एजेंसी",
+        windowTitle: "AI एजेंसी — Axiom Web SAAAAS स्टूडियो (agency.axiomid.app)",
+        subtitle: "Vercel प्रोडक्शन पोर्टल + Google Gemini फ़्लीट · agency.axiomid.app",
+        mcpSummary: "स्वायत्त AI सॉफ्टवेयर एजेंसी और SAAAAS क्लाइंट कंसोल।",
+      },
+    },
+    actions: [
+      {
+        id: "agency-blueprint-probe",
+        toolName: "agency_blueprint_launch",
+        endpoint: "/agent.json",
+        sampleArgs: { portal: "agency.axiomid.app", tier: "enterprise-agentic" },
+        label: { en: "Sync Agency Manifest", ar: "مزامنة بيان الوكالة", zh: "同步代理机构清单", hi: "एजेंसी मैनिफेस्ट सिंक करें" },
+        description: {
+          en: "Verify AxiomID A2A passport capabilities linked to agency.axiomid.app",
+          ar: "التحقق من قدرات جواز AxiomID المرتبط ببوابة agency.axiomid.app",
+          zh: "验证链接至 agency.axiomid.app 的 A2A 护照能力",
+          hi: "agency.axiomid.app से जुड़ी A2A पासपोर्ट क्षमताएं सत्यापित करें",
+        },
+      },
+    ],
+    modules: [
+      {
+        code: "SAAAAS-VERCEL",
+        provider: "vercel",
+        metric: "agency.axiomid.app",
+        title: { en: "Axiom Web SAAAAS Portal", ar: "بوابة Axiom Web SAAAAS", zh: "Axiom Web SAAAAS 门户", hi: "Axiom Web SAAAAS पोर्टल" },
+        detail: {
+          en: "Software-as-an-Autonomous-Agent-Service studio embedded seamlessly in AuraOS.",
+          ar: "منصة الخدمات البرمجية بالوكلاء المستقلين مدمجة بسلاسة داخل AuraOS.",
+          zh: "无缝内嵌于 AuraOS 的自主智能体软件服务工作室。",
+          hi: "AuraOS में सहज रूप से एम्बेडेड SAAAAS स्टूडियो पोर्टल।",
+        },
+      },
+      {
+        code: "GEMINI-FLEET",
+        provider: "google",
+        metric: "Multi-Agent",
+        title: { en: "Gemini Delivery Orchestrator", ar: "منسق التسليم عبر Gemini", zh: "Gemini 交付编排器", hi: "Gemini डिलीवरी ऑर्केस्ट्रेटर" },
+        detail: {
+          en: "Coordinates product specs, code review, and verified deployments under SOUL ethics.",
+          ar: "ينسق المواصفات ومراجعة الأكواد والنشر الموثق وفق ضوابط ميثاق SOUL.",
+          zh: "遵循 SOUL 准则协调需求规格、代码审查与验证部署。",
+          hi: "SOUL मानकों के अंतर्गत विनिर्देशों, कोड समीक्षा और डिप्लॉयमेंट का समन्वय।",
         },
       },
     ],

@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Wallet, Zap, Database, FileKey, LayoutGrid, ExternalLink, Cpu, Globe, MessageSquare, RotateCcw } from "lucide-react";
+import { Wallet, Zap, Database, FileKey, LayoutGrid, ExternalLink, Cpu, Globe, MessageSquare, Camera, TrendingUp, Building2 } from "lucide-react";
 import { useLanguage } from "@/app/context/language-context";
-import { AXIOM_RESET_URL, EVE_ASSISTANT_URL } from "./mcp-apps-catalog";
+import { AI_AGENCY_URL, AI_CAMERA_URL, AI_TRADING_URL, EVE_ASSISTANT_URL } from "./mcp-apps-catalog";
 
 export const LAUNCHERS = [
   { label: "Gspace", key: "desktop_gspace", href: "https://gspace.axiomid.app", icon: Globe },
   { label: "Assistant", key: "desktop_assistant", href: EVE_ASSISTANT_URL, icon: MessageSquare },
-  { label: "Axiom Reset", key: "desktop_axiom_reset", href: AXIOM_RESET_URL, icon: RotateCcw },
+  { label: "AI Camera", key: "desktop_camera", href: AI_CAMERA_URL, icon: Camera },
+  { label: "AI Trading", key: "desktop_trading", href: AI_TRADING_URL, icon: TrendingUp },
+  { label: "AI Agency", key: "desktop_agency", href: AI_AGENCY_URL, icon: Building2 },
   { label: "Earn", key: "earn", href: "https://earn.axiomid.app", icon: Wallet },
   { label: "Skills", key: "skills", href: "https://skills.axiomid.app", icon: Zap },
   { label: "Memory", key: "memory", href: "https://memory.axiomid.app", icon: Database },

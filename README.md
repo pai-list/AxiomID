@@ -41,25 +41,35 @@
 ## AuraOS Desktop Capabilities
 
 - **5 Procedural Canvas Themes (`src/lib/wallpapers.ts`)**: `aurora`, `deep-space`, `neon-grid`, `ocean`, and `axiom-void`, complete with reactive ambient orbs, constellation particle links, right-click/`Shift+F10` wallpaper picker, and a top `StatusBar` theme switcher button.
+- **Sovereign Boot & Accessible Loading (`src/components/pwa/SovereignSplash.tsx`, `src/app/loading.tsx`)**: Session-once AuraOS boot splash (with subsystem status pills, instant Skip, and `prefers-reduced-motion` support) plus accessible skeleton shimmer states.
 - **Unified macOS + Split-View Window Manager (`AuraWindowProvider.tsx`, `AuraAppWindow.tsx`, `aura-apps.ts`)**:
-  - **4 Native OS Modals**: `AI Agents` (`/dashboard` + endpoint health probes), `AI Notes` (`/memory` + local bitemporal 7-layer notes), `AI Terminal` (`/harness` + command shell), and `Subdomains` (searchable, categorized directory of **25 live `*.axiomid.app` portals**).
-  - **6 `?embed=aura` In-OS Iframe Windows**: `PAI Gspace`, `PAI Skills`, `MCP Gateway`, `PAI Earn`, `PAI Learn`, and `Settings` (`/dashboard/settings?embed=aura`) open inside draggable windows with `Cmd/Ctrl+Click` preserved for new-tab opening.
-  - **macOS & Split-View Chrome**: Red/Yellow/Green traffic-light controls (Close unmount, Minimize via CSS `hidden` preserving iframe state, Maximize), `Split Left (50%)`, `Split Right (50%)`, `Reload`, `Open in new tab (↗)`, transparent unfocused/drag iframe shield, and safe viewport bounds (`top-11 bottom-16`) below `StatusBar`/`Cyber Ops` and above `DesktopTaskbar`.
+  - **4 Native OS Modals**: `AI Agents` (`/dashboard` + endpoint health probes), `AI Notes` (`/memory` + local bitemporal 7-layer notes), `AI Camera` (`https://camera.axiomid.app` / `/camera` via [`AiCameraStudioPanel.tsx`](./src/components/os/AiCameraStudioPanel.tsx) — live WebRTC capture with 7 Nano Banana filter presets, front/rear lens flip, upload fallback, Nano Banana Cam v0 preview tab, and Chrome/Safari/Pi Browser permission recovery guidance backed by `Permissions-Policy` & CSP in [`vercel.json`](./vercel.json)), and `Subdomains` (searchable, categorized directory of **26 live `*.axiomid.app` portals**).
+  - **8 `?embed=aura` In-OS Iframe Windows**: `PAI Gspace`, `PAI Skills`, `MCP Gateway`, `PAI Earn`, `PAI Learn`, `Settings` (`/dashboard/settings?embed=aura`), `AI Trading` (`https://trade.axiomid.app/`), and `AI Agency` (`https://agency.axiomid.app/`) open inside draggable windows with `Cmd/Ctrl+Click` preserved for new-tab opening.
+  - **macOS & Split-View Chrome**: Red/Yellow/Green traffic-light controls (Close unmount, Minimize via CSS `hidden` preserving iframe state while releasing `AI Camera` hardware tracks, green-button tile popover, Maximize), `Split Left (50%)`, `Split Right (50%)`, `Reload`, `Open in new tab (↗)`, transparent unfocused/drag iframe shield, and safe viewport bounds (`top-11 bottom-16`) below `StatusBar`/`Cyber Ops` and above `DesktopTaskbar`.
   - **Mobile-First Responsive UX**: 4-column scrollable Springboard icon grid on `< 768px`, zero-overflow mobile Dock & `StatusBar`, and full-screen safe-area touch windows.
   - **`useAuraEmbedMode` (`src/hooks/useAuraEmbedMode.ts`)**: Hides duplicate navbars when `?embed=aura` or embedded in an iframe, syncs `EN/AR/ZH/HI` via `AURA_LANG_CHANGE`, and supports `AURA_OPEN_APP` `postMessage` navigation.
-- **16 Live Desktop Apps (`mcp-apps-catalog.ts`)**: All 16 desktop icons are wired live (including `AI Code Editor`, `AI File Manager`, `AI Automation`, `AI Autopilot`, `Eve AI Assistant` at `eve.axiomid.app`, and `Axiom Reset` at `reset.axiomid.app`) with MCP Studio & Edge Health tabs.
+- **17 Live Desktop Apps (`mcp-apps-catalog.ts`, `SubdomainIcons.tsx`, `SkillsMcpStudioPanel.tsx`)**: Bespoke 32×32 macOS-grade SVG icons (`PAI Skills`, `MCP Gateway`, `AI Camera`, `AI Trading`, `AI Agency`, `Eve AI`), filterable desktop grid (`All`, `AI & Apps`, `Protocol`, `Workspace`, `Identity`), `AI Code Editor` (`harness.axiomid.app` + standalone `/harness`), `AI File Manager` (`/llms.txt`), `AI Automation` (`ppp.axiomid.app`), `AI Autopilot` (`agdp.axiomid.app`), and passwordless/BYOK `Eve AI Assistant` (`eve.axiomid.app`) with MCP Studio & Edge Health tabs.
 - **Cyber Defense Center (`SecurityCenter.tsx`)**: 4-team simulation (`Red Team`, `Black Hat`, `Blue Team`, `Red Hat`) and desktop notification feed.
+
+## Pi Network Mainnet, Identity, Security & Protocol Capabilities
+
+- **Pi SDK v2 & Mainnet Payment Resilience**: Unified [`src/lib/pi-sdk.ts`](./src/lib/pi-sdk.ts), [`src/lib/pi-native-features.ts`](./src/lib/pi-native-features.ts), [`src/hooks/usePiConnection.ts`](./src/hooks/usePiConnection.ts), and [`src/lib/pimatic.ts`](./src/lib/pimatic.ts) for incomplete-payment recovery alongside `Pi.Ads` (`isAdReady`) ad-supported free tier support ([`/api/pi/ads/`](./src/app/api/pi/ads/)).
+- **Canonical `did:axiom:pi:<uid>` & PiVerify KYA Bridge**: [`src/lib/pi-signin.ts`](./src/lib/pi-signin.ts) and [`/api/pi/piverify/`](./src/app/api/pi/piverify/) issue verifiable KYA passports for both Pi Browser sessions and external PiVerify delegates, paired with PiNet & `.pi` domain readiness ([`/api/pi/pinet/`](./src/app/api/pi/pinet/)).
+- **Soroban Protocol 28 Batch Anchoring & Pi DataLab Evals**: [`src/lib/stellar-anchoring.ts`](./src/lib/stellar-anchoring.ts) batches agent identities and escrow commitments on Stellar/Soroban, while [`src/lib/pi-datalab.ts`](./src/lib/pi-datalab.ts), [`/api/pi/datalab/`](./src/app/api/pi/datalab/), and [`/api/evals/route.ts`](./src/app/api/evals/route.ts) route agent truth-check evals to KYA-verified Pioneers.
+- **Official Pi Developers MCP Interop**: `/mcp.json` and [`SkillsMcpStudioPanel.tsx`](./src/components/os/SkillsMcpStudioPanel.tsx) document OAuth 2.1 PKCE compatibility with `https://developers.minepi.com/mcp`.
+- **P0 Security Hardening & Linear-Time AST Guard**: Authenticated ownership checks across signing, checkout, anchor, and sandbox routes, plus linear-time comment/string stripping (`stripCommentsAndStringsLinear`) in [`src/lib/sandbox/ast-scanner.ts`](./src/lib/sandbox/ast-scanner.ts).
+- **Pi Desktop SoloHost Companion**: Self-hosted deployment template lives in the sibling `pai-list/PiWorker` repository (`solohost/docker-compose.yml`) to pair local agent runtimes with AxiomID identity.
 
 ## App Router Pages & Endpoints (Verified on Disk)
 
-The repository currently contains **35 Next.js App Router pages** (`src/app/**/page.tsx`) and **79 route handlers** (`src/app/**/route.ts`):
+The repository currently contains **37 Next.js App Router pages** (`src/app/**/page.tsx`) and **95 route handlers** (`src/app/**/route.ts`):
 
 ### Key Pages
 
 | Route | Purpose |
 |---|---|
 | `/` | AuraOS Sovereign AI Desktop (`en` / `ar` / `zh` / `hi`) |
-| `/harness` · `/memory` | Standalone views for AI Terminal (Harness Forge) and 7-Layer AI Notes |
+| `/harness` · `/memory` · `/camera` | Standalone views for AI Terminal (Harness Forge), 7-Layer AI Notes, and `camera.axiomid.app` Nano Banana AI Camera Studio |
 | `/claim` · `/onboarding` | Identity claim and 4-step Pi KYC onboarding flows |
 | `/dashboard` · `/dashboard/settings` · `/dashboard/marketplace` | Authenticated control center, VC settings, and skills marketplace |
 | `/passport/[slug]` · `/agent/[username]` | Public verifiable passport and agent profiles |
@@ -72,7 +82,7 @@ The repository currently contains **35 Next.js App Router pages** (`src/app/**/p
 | Endpoint | Source | Purpose |
 |---|---|---|
 | `/.well-known/openidentity` | `src/app/.well-known/openidentity/route.ts` | Dynamic OpenIdentity manifest endpoint |
-| `/.well-known/agent-card.json` | `src/app/.well-known/agent-card.json/route.ts` | Google A2A AgentCard descriptor (+ static `public/.well-known/{agents,llm,pai,security}.txt`) |
+| `/.well-known/agent-card.json` | `src/app/.well-known/agent-card.json/route.ts` | Google A2A AgentCard descriptor (DB-backed dynamic directory; static fallbacks live at `/agent.json` & `public/.well-known/{agents,llm,pai,security}.txt`) |
 | `/.well-known/did.json` · `/.well-known/jwks.json` | `src/app/.well-known/{did.json,jwks.json}/` | W3C DID document & JSON Web Key Set |
 | `/.well-known/oauth-authorization-server` · `oauth-protected-resource` | `src/app/.well-known/oauth-*/` | OAuth 2.1 / MCP protected resource metadata |
 | `/llms.txt` · `/agent.json` · `/agentic.txt` · `/mcp.json` · `/auth.md` | `src/app/*/route.ts` | Machine-readable AI agent & MCP discovery descriptors |
@@ -90,7 +100,7 @@ The repository currently contains **35 Next.js App Router pages** (`src/app/**/p
 | **Databases & State** | PostgreSQL via Prisma 6 (`prisma/`) · Cloudflare D1 (`DB`, `TRUTH_DB`) · Upstash Redis · TanStack Query v5 |
 | **Storage & AI** | Cloudflare KV (`CACHE_KV`) · Vectorize · Workers AI (`@cf/meta/llama-3.1-8b-instruct-fp8`, `@cf/baai/bge-base-en-v1.5`) · Vercel Blob |
 | **Auth & Crypto** | Pi Network SDK · Ed25519 keys · `did:axiom` W3C DID · scoped AIP tokens |
-| **Testing** | **200** Jest unit/component test files in `src/__tests__/` · **15** Playwright E2E files in `e2e/` |
+| **Testing** | **215** Jest unit/component test files in `src/__tests__/` · **14** Playwright E2E files in `e2e/` |
 
 ## Workspace Packages & Companion Worker
 

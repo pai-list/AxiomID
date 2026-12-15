@@ -13,7 +13,7 @@ export default function HarnessPage() {
     <main className="min-h-screen bg-[#0a0a0f] px-4 pt-16 pb-12" id="main-content" role="main">
       <StatusBar />
       <SecurityCenter />
-      <DesktopWindowManager initialApp="terminal" standalone />
+      <DesktopWindowManager initialApp="code" standalone />
     </main>
   );
 }

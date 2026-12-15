@@ -288,14 +288,16 @@ describe("BrandStrip — self-contained SVG partner icons", () => {
   });
 });
 describe("DesktopIcons — MCP app launcher grid", () => {
-  it("renders all 16 desktop icons as live MCP apps and supports Desktop Filter Strip", () => {
+  it("renders all 17 desktop icons as live MCP apps and supports Desktop Filter Strip", () => {
     render(
       <DesktopIcons
         labels={{
           agents: "Agents",
           code: "Code",
           assistant: "AI Assistant",
-          axiom_reset: "Axiom Reset",
+          camera: "AI Camera",
+          trading: "AI Trading",
+          agency: "AI Agency",
           soon: "soon",
         }}
       />,
@@ -309,19 +311,29 @@ describe("DesktopIcons — MCP app launcher grid", () => {
       "href",
       "https://eve.axiomid.app",
     );
-    expect(screen.getByRole("link", { name: "Axiom Reset" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "AI Camera" })).toHaveAttribute(
       "href",
-      "https://reset.axiomid.app",
+      "https://camera.axiomid.app",
     );
-    expect(screen.getAllByRole("listitem")).toHaveLength(16);
-    expect(screen.getAllByText("MCP")).toHaveLength(16);
+    expect(screen.getByRole("link", { name: "AI Trading" })).toHaveAttribute(
+      "href",
+      "https://trade.axiomid.app/",
+    );
+    expect(screen.getByRole("link", { name: "AI Agency" })).toHaveAttribute(
+      "href",
+      "https://agency.axiomid.app/",
+    );
+    expect(screen.queryByRole("link", { name: "Axiom Reset" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "AI Terminal" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(17);
+    expect(screen.getAllByText("MCP")).toHaveLength(17);
     expect(screen.queryByText("soon")).not.toBeInTheDocument();
 
     // Desktop Filter Strip filters and resets cleanly
     fireEvent.click(screen.getByTestId("desktop-filter-ai-apps"));
-    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getAllByRole("listitem")).toHaveLength(7);
     fireEvent.click(screen.getByTestId("desktop-filter-all"));
-    expect(screen.getAllByRole("listitem")).toHaveLength(16);
+    expect(screen.getAllByRole("listitem")).toHaveLength(17);
   });
 
   it("falls back to the id when a label is missing", () => {
