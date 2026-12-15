@@ -371,6 +371,120 @@ export function SubdomainIcon({
     );
   }
 
+  if (cleanId === "skills") {
+    const bgGrad = `${gradId}-skills-bg`;
+    const coreGrad = `${gradId}-skills-core`;
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        fill="none"
+        data-testid={scope === "desktop" ? "pai-skills-icon-svg" : undefined}
+        className={`${className} drop-shadow-[0_3px_14px_rgba(16,185,129,0.42)]`}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={bgGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#10b981" />
+            <stop offset="55%" stopColor="#06b6d4" />
+            <stop offset="100%" stopColor="#38bdf8" />
+          </linearGradient>
+          <linearGradient id={coreGrad} x1="20%" y1="0%" x2="80%" y2="100%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="100%" stopColor="#a7f3d0" />
+          </linearGradient>
+        </defs>
+        <rect
+          x="2.5"
+          y="2.5"
+          width="27"
+          height="27"
+          rx="8"
+          fill={`url(#${bgGrad})`}
+          fillOpacity="0.18"
+          stroke={`url(#${bgGrad})`}
+          strokeWidth="1.6"
+        />
+        <path
+          d="M16 5.4L24.8 10.5v11L16 26.6 7.2 21.5v-11L16 5.4z"
+          fill={`url(#${bgGrad})`}
+          fillOpacity="0.22"
+          stroke={`url(#${bgGrad})`}
+          strokeWidth="1.7"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M17.2 9.4l-5.2 7h3.8l-1 6.2 5.2-7h-3.8l1-6.2z"
+          fill={`url(#${coreGrad})`}
+        />
+        <circle cx="24.6" cy="10.6" r="1.7" fill="#34d399" />
+        <circle cx="7.4" cy="21.4" r="1.5" fill="#22d3ee" />
+        <circle cx="16" cy="5.5" r="1.4" fill="#ffffff" opacity="0.9" />
+      </svg>
+    );
+  }
+
+  if (cleanId === "mcp") {
+    const bgGrad = `${gradId}-mcp-bg`;
+    const coreGrad = `${gradId}-mcp-core`;
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        fill="none"
+        data-testid={scope === "desktop" ? "pai-mcp-icon-svg" : undefined}
+        className={`${className} drop-shadow-[0_3px_14px_rgba(139,92,246,0.45)]`}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={bgGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#a855f7" />
+            <stop offset="50%" stopColor="#6366f1" />
+            <stop offset="100%" stopColor="#06b6d4" />
+          </linearGradient>
+          <linearGradient id={coreGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="100%" stopColor="#67e8f9" />
+          </linearGradient>
+        </defs>
+        <rect
+          x="2.5"
+          y="2.5"
+          width="27"
+          height="27"
+          rx="8"
+          fill={`url(#${bgGrad})`}
+          fillOpacity="0.18"
+          stroke={`url(#${bgGrad})`}
+          strokeWidth="1.6"
+        />
+        <circle
+          cx="16"
+          cy="16"
+          r="9.2"
+          stroke={`url(#${bgGrad})`}
+          strokeWidth="1.35"
+          strokeDasharray="3.2 2.4"
+          opacity="0.7"
+        />
+        <path
+          d="M10.4 11.4L16 16M21.6 11.4L16 16M16 23.2V16"
+          stroke={`url(#${bgGrad})`}
+          strokeWidth="1.9"
+          strokeLinecap="round"
+        />
+        <circle cx="9.8" cy="10.8" r="2.5" fill="#1e1b4b" stroke="#c084fc" strokeWidth="1.7" />
+        <circle cx="22.2" cy="10.8" r="2.5" fill="#082f49" stroke="#38bdf8" strokeWidth="1.7" />
+        <circle cx="16" cy="23.4" r="2.5" fill="#064e3b" stroke="#34d399" strokeWidth="1.7" />
+        <polygon
+          points="16,12.2 19.6,16 16,19.8 12.4,16"
+          fill={`url(#${coreGrad})`}
+          stroke={`url(#${bgGrad})`}
+          strokeWidth="1.2"
+        />
+        <circle cx="16" cy="16" r="1.4" fill="#0f172a" />
+      </svg>
+    );
+  }
+
   if (cleanId === "axiom_reset" || cleanId === "reset") {
     return (
       <svg

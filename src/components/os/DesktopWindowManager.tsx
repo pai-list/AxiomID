@@ -42,6 +42,7 @@ import { APP_GRADIENTS, SubdomainIcon } from "./SubdomainIcons";
 import { AURA_APPS, buildAuraEmbedUrl, isCoreAuraAppId } from "./aura-apps";
 import { AuraAppWindow } from "./AuraAppWindow";
 import { ConnectUserAIModal } from "./ConnectUserAIModal";
+import { SkillsMcpStudioPanel } from "./SkillsMcpStudioPanel";
 import {
   AuraWindowProvider,
   useOptionalAuraWindows,
@@ -2391,17 +2392,31 @@ function DesktopWindowManagerInner({
                       data-testid={`iframe-loading-skeleton-${activeApp}`}
                       aria-busy="true"
                       aria-label={`${SPLASH_COPY[lang].opening} ${appSpec.locales[lang].name}`}
-                      className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-gradient-to-b from-[#0d1220] to-[#080b14] p-6 text-center"
+                      className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 overflow-hidden bg-gradient-to-b from-[#0c1222] via-[#090d18] to-[#060912] p-6 text-center"
                     >
                       <div
-                        className="flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/20 shadow-[0_14px_38px_rgba(0,0,0,0.5)] ring-1 ring-inset ring-white/20"
+                        aria-hidden="true"
+                        className="pointer-events-none absolute h-56 w-56 rounded-full blur-3xl opacity-25"
                         style={{
-                          background: `linear-gradient(135deg, ${splashStart}38 0%, ${splashEnd}24 100%)`,
+                          background: `radial-gradient(circle, ${splashStart}, ${splashEnd} 60%, transparent 100%)`,
                         }}
-                      >
-                        <SubdomainIcon id={activeApp} scope="desktop" className="h-9 w-9" />
+                      />
+                      <div className="relative">
+                        <div
+                          aria-hidden="true"
+                          className="absolute -inset-2 rounded-[26px] border opacity-35 animate-pulse"
+                          style={{ borderColor: splashStart }}
+                        />
+                        <div
+                          className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/25 shadow-[0_16px_42px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-white/25 backdrop-blur-xl"
+                          style={{
+                            background: `linear-gradient(135deg, ${splashStart}42 0%, ${splashEnd}28 100%)`,
+                          }}
+                        >
+                          <SubdomainIcon id={activeApp} scope="desktop" className="h-9 w-9" />
+                        </div>
                       </div>
-                      <div className="max-w-sm space-y-1">
+                      <div className="relative max-w-sm space-y-1">
                         <p className="font-sans text-sm font-semibold text-white">
                           {SPLASH_COPY[lang].opening} {appSpec.locales[lang].name}
                         </p>
@@ -2409,30 +2424,45 @@ function DesktopWindowManagerInner({
                           {appSpec.locales[lang].subtitle}
                         </p>
                       </div>
-                      <div className="flex flex-col items-center gap-2">
-                        <div className="h-1.5 w-40 overflow-hidden rounded-full bg-white/10">
+                      <div className="relative flex flex-col items-center gap-2">
+                        <div className="h-1.5 w-48 overflow-hidden rounded-full border border-white/10 bg-white/[0.08]">
                           <div
-                            className="h-full w-2/3 animate-pulse rounded-full"
+                            className="aura-loading-shimmer h-full w-2/5 rounded-full"
                             style={{
                               background: `linear-gradient(90deg, ${splashStart}, ${splashEnd})`,
                             }}
                           />
                         </div>
-                        <span className="font-sans text-[11px] text-white/45">
+                        <span className="font-mono text-[10px] text-white/50">
                           {SPLASH_COPY[lang].readyHint}
                         </span>
                       </div>
-                      {activeTargetUrl && (
-                        <a
-                          href={activeTargetUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 font-sans text-[11px] font-medium text-white/80 transition-colors hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                        >
-                          {SPLASH_COPY[lang].openNewTab}
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
+                      <div className="relative flex flex-wrap items-center justify-center gap-2">
+                        {!isCustomCoreApp && (
+                          <button
+                            type="button"
+                            data-testid={`splash-switch-mcp-${activeApp}`}
+                            onClick={() =>
+                              setAppTabs((prev) => ({ ...prev, [activeApp]: "mcp" }))
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                          >
+                            <Terminal className="h-3 w-3" />
+                            MCP Studio
+                          </button>
+                        )}
+                        {activeTargetUrl && (
+                          <a
+                            href={activeTargetUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 font-sans text-[11px] font-medium text-white/80 transition-colors hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                          >
+                            {SPLASH_COPY[lang].openNewTab}
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
                     </div>
                   );
                 })()}
@@ -2531,6 +2561,16 @@ function DesktopWindowManagerInner({
         {/* MCP Studio Tab (for non-core apps, OR non-core apps when switched to mcp tab) */}
         {!isCustomCoreApp && activeTab === "mcp" && (
           <div data-testid={`mcp-studio-${activeApp}`} className="space-y-4">
+            {(activeApp === "skills" || activeApp === "mcp") && (
+              <SkillsMcpStudioPanel
+                mode={activeApp}
+                lang={lang}
+                calling={mcpCalling}
+                onInvokeTool={(toolName, endpoint, sampleArgs) =>
+                  void invokeMcpTool(activeApp, toolName, endpoint, sampleArgs)
+                }
+              />
+            )}
             <div className="rounded-xl border border-cyan-400/25 bg-gradient-to-r from-cyan-500/10 via-indigo-500/10 to-emerald-500/10 p-3.5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono text-xs font-bold text-white">

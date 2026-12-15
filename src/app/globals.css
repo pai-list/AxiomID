@@ -145,6 +145,15 @@ body {
   }
 }
 
+@keyframes aura-loading-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
 .aura-macos-window-enter {
   animation: aura-macos-window-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -153,9 +162,14 @@ body {
   animation: aura-macos-dock-bounce 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.aura-loading-shimmer {
+  animation: aura-loading-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .aura-macos-window-enter,
-  .aura-macos-icon-bounce {
+  .aura-macos-icon-bounce,
+  .aura-loading-shimmer {
     animation: none;
   }
 }
