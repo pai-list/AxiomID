@@ -43,8 +43,12 @@ declare global {
   }
 
   interface PiAdsInstance {
-    isAdReady: (adType: "interstitial" | "rewarded") => Promise<boolean>;
-    requestAd: (adType: "interstitial" | "rewarded") => Promise<void>;
+    isAdReady: (
+      adType: "interstitial" | "rewarded"
+    ) => Promise<boolean | { type: "interstitial" | "rewarded"; ready: boolean }>;
+    requestAd: (
+      adType: "interstitial" | "rewarded"
+    ) => Promise<void | { type: "interstitial" | "rewarded"; result: string }>;
     showAd: (adType: "interstitial" | "rewarded") => Promise<{
       result: "AD_REWARDED" | "AD_CLOSED" | "AD_ERROR";
       adId?: string;
@@ -85,6 +89,7 @@ declare global {
       callbacks: PiPaymentCallbacks
     ) => Promise<PiPaymentDTO>;
     nativeFeature: PiNativeFeatures;
+    nativeFeaturesList?: () => Promise<string[]>;
     Ads: PiAdsInstance;
   }
 

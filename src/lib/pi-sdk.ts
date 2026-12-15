@@ -31,16 +31,103 @@ export interface PiSdkAuthResult {
 }
 
 let isInitialized = false;
+const initializedWindows = new WeakSet<Window>();
+
+const DEFAULT_PINET_ORIGIN = "https://axiomid8992.pinet.com";
+const DEFAULT_APP_HOST = "axiomid.app";
+
+/**
+ * Walks up same-origin parent frames to find the outermost AxiomID window.
+ *
+ * When `/dashboard/settings?embed=aura` runs inside an AuraOS desktop iframe,
+ * `window.parent` is the same-origin AuraOS top-level shell (which sits directly
+ * inside Pi Browser or the Pi Sandbox iframe). Running `Pi.init()` and
+ * `Pi.authenticate()` on that host window ensures `@pi:app:sdk:*` postMessages
+ * reach the Pi Browser / Pi Sandbox host instead of getting dropped by our own
+ * desktop shell.
+ */
+export function getPiHostWindow(): Window | null {
+  if (typeof window === "undefined") return null;
+  let current: Window = window;
+  try {
+    const currentOrigin = window.location?.origin;
+    if (!currentOrigin) return current;
+    let depth = 0;
+    while (current.parent && current.parent !== current && depth < 5) {
+      depth++;
+      try {
+        if (current.parent.location?.origin === currentOrigin) {
+          current = current.parent;
+        } else {
+          break;
+        }
+      } catch {
+        // Cross-origin parent (e.g. sandbox.minepi.com) — stop walking
+        break;
+      }
+    }
+  } catch {
+    return window;
+  }
+  return current;
+}
+
+/**
+ * Returns `true` when running inside a same-origin AuraOS child iframe
+ * (such as `/dashboard/settings?embed=aura`).
+ */
+export function isSameOriginChildFrame(): boolean {
+  if (typeof window === "undefined") return false;
+  const host = getPiHostWindow();
+  return Boolean(host && host !== window);
+}
+
+/**
+ * Builds canonical Pi Browser deep-link (`pi://`) and registered PiNet
+ * (`https://axiomid8992.pinet.com`) URLs for any AxiomID path.
+ */
+export function buildPiBrowserUrls(targetPath = "/dashboard/settings"): {
+  piNetUrl: string;
+  piBrowserDeepLink: string;
+  directHttpsUrl: string;
+} {
+  const normalizedPath = targetPath.startsWith("/") ? targetPath : `/${targetPath}`;
+  const rawPiNet =
+    process.env.NEXT_PUBLIC_PI_PINET_URL ||
+    process.env.NEXT_PUBLIC_DEV_URL ||
+    DEFAULT_PINET_ORIGIN;
+  const safePiNetBase =
+    rawPiNet.startsWith("https://") &&
+    !rawPiNet.includes("localhost") &&
+    !rawPiNet.includes("127.0.0.1")
+      ? rawPiNet.replace(/\/+$/, "")
+      : DEFAULT_PINET_ORIGIN;
+
+  const rawSite = process.env.NEXT_PUBLIC_SITE_URL || `https://${DEFAULT_APP_HOST}`;
+  const siteHost = safeGetHostname(rawSite);
+  const appHost =
+    siteHost && siteHost !== "localhost" && siteHost !== "127.0.0.1"
+      ? siteHost
+      : DEFAULT_APP_HOST;
+
+  return {
+    piNetUrl: `${safePiNetBase}${normalizedPath}`,
+    piBrowserDeepLink: `pi://${appHost}${normalizedPath}`,
+    directHttpsUrl: `https://${appHost}${normalizedPath}`,
+  };
+}
 
 export function loadPiSdk(): Promise<unknown> {
   if (typeof window === "undefined" || typeof document === "undefined" || process.env.NODE_ENV === "test") {
     return Promise.resolve(null);
   }
-  const win = window as unknown as { Pi?: unknown };
+  const hostWin = getPiHostWindow() ?? window;
+  const hostDoc = hostWin.document ?? document;
+  const win = hostWin as unknown as { Pi?: unknown };
   if (win.Pi) return Promise.resolve(win.Pi);
 
   return new Promise((resolve, reject) => {
-    const existing = document.querySelector('script[src*="minepi.com/pi-sdk.js"]');
+    const existing = hostDoc.querySelector('script[src*="minepi.com/pi-sdk.js"]');
     if (existing) {
       let attempts = 0;
       const interval = setInterval(() => {
@@ -59,7 +146,7 @@ export function loadPiSdk(): Promise<unknown> {
       return;
     }
 
-    const script = document.createElement("script");
+    const script = hostDoc.createElement("script");
     script.src = "https://sdk.minepi.com/pi-sdk.js";
     // ponytail: SRI removed — Pi SDK updates without semver; stale hash silently blocks script load.
     // CSP + HTTPS provide sufficient integrity. Pi SDK is loaded from sdk.minepi.com which is
@@ -79,7 +166,7 @@ export function loadPiSdk(): Promise<unknown> {
       PiSdkErrorCode.SDK_SCRIPT_LOAD_FAILED,
       "Failed to load Pi SDK script"
     ));
-    document.head.appendChild(script);
+    hostDoc.head.appendChild(script);
   });
 }
 
@@ -176,20 +263,31 @@ export function determineSandboxMode(): boolean {
  */
 function isPiSandboxIframe(): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") return false;
-  try {
-    if (window.self === window.top) return false;
-    const referrer = document.referrer || "";
-    if (!referrer) return false;
-    const host = safeGetHostname(referrer);
-    return host === "sandbox.minepi.com" || host.endsWith(".sandbox.minepi.com");
-  } catch {
-    return false;
+  const targets: Window[] = [window];
+  const hostWin = getPiHostWindow();
+  if (hostWin && hostWin !== window) targets.push(hostWin);
+
+  for (const target of targets) {
+    try {
+      if (target.self === target.top) continue;
+      const doc = target === window ? document : target.document;
+      const referrer = doc?.referrer || "";
+      if (!referrer) continue;
+      const host = safeGetHostname(referrer);
+      if (host === "sandbox.minepi.com" || host.endsWith(".sandbox.minepi.com")) {
+        return true;
+      }
+    } catch {
+      // Ignore cross-origin frame access errors
+    }
   }
+  return false;
 }
 
 export async function ensurePiInitialized(pushLog?: (msg: string) => void): Promise<unknown> {
   if (typeof window === "undefined") return null;
-  const win = window as unknown as { Pi?: { init: (args: { version: string; sandbox: boolean }) => void } };
+  const hostWin = getPiHostWindow() ?? window;
+  const win = hostWin as unknown as { Pi?: { init: (args: { version: string; sandbox: boolean }) => void } };
 
   if (process.env.NODE_ENV === "test" && win.Pi) {
     return win.Pi;
@@ -206,8 +304,9 @@ export async function ensurePiInitialized(pushLog?: (msg: string) => void): Prom
   }
 
   const piInstance = Pi as { init: (args: { version: string; sandbox: boolean }) => void };
+  const alreadyInit = isInitialized && initializedWindows.has(hostWin);
 
-  if (!isInitialized) {
+  if (!alreadyInit) {
     try {
       pushLog?.("Initializing Pi SDK v2.0...");
       // ponytail: defer to the sandbox parent's postMessage when in an iframe
@@ -218,11 +317,13 @@ export async function ensurePiInitialized(pushLog?: (msg: string) => void): Prom
         sandbox,
       });
       isInitialized = true;
+      initializedWindows.add(hostWin);
       pushLog?.("Pi SDK initialized successfully.");
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       if (errMsg.includes("already initialized")) {
         isInitialized = true;
+        initializedWindows.add(hostWin);
         pushLog?.("Pi SDK was already initialized.");
       } else {
         // A genuine init failure: surface it instead of returning an
@@ -239,27 +340,44 @@ export async function ensurePiInitialized(pushLog?: (msg: string) => void): Prom
   return Pi;
 }
 
+function isPiHostDomain(host: string): boolean {
+  return (
+    host === "minepi.com" ||
+    host.endsWith(".minepi.com") ||
+    host === "pinet.com" ||
+    host.endsWith(".pinet.com")
+  );
+}
+
 export function checkPiBrowser(): boolean {
   if (typeof window === "undefined") return false;
   if (typeof navigator === "undefined") return false;
-  const ua = navigator.userAgent;
-  if (/Pi Browser|minepi|PiApp/i.test(ua)) return true;
-  // win.Pi check removed to prevent false positives in regular browsers when SDK is loaded
-  try {
-    if (window.self !== window.top) {
-      const referrer = document.referrer || "";
-      if (referrer) {
-        const referrerHost = safeGetHostname(referrer);
-        if (referrerHost === "minepi.com" || referrerHost.endsWith(".minepi.com")) return true;
+  const ua = navigator.userAgent || "";
+  // Match both "Pi Browser" and mobile WebView "PiBrowser/x.y" (no space)
+  if (/Pi\s?Browser|minepi|PiApp/i.test(ua)) return true;
+
+  const targets: Window[] = [window];
+  const hostWin = getPiHostWindow();
+  if (hostWin && hostWin !== window) targets.push(hostWin);
+
+  for (const target of targets) {
+    try {
+      if (target.self !== target.top) {
+        const doc = target === window && typeof document !== "undefined" ? document : target.document;
+        const referrer = doc?.referrer || "";
+        if (referrer) {
+          const referrerHost = safeGetHostname(referrer);
+          if (isPiHostDomain(referrerHost)) return true;
+        }
       }
-    }
-  } catch {}
-  try {
-    if (typeof window.location !== "undefined") {
-      const host = window.location.hostname.toLowerCase();
-      if (host === "minepi.com" || host.endsWith(".minepi.com")) return true;
-    }
-  } catch {}
+    } catch {}
+    try {
+      if (typeof target.location !== "undefined" && target.location?.hostname) {
+        const host = target.location.hostname.toLowerCase();
+        if (isPiHostDomain(host)) return true;
+      }
+    } catch {}
+  }
   return false;
 }
 
@@ -378,6 +496,8 @@ export async function connectPi(pushLog?: (msg: string) => void): Promise<PiSdkA
         if (/not\s*initialized|init\(\)/i.test(authMsg)) {
           pushLog?.("[DEBUG] Pi SDK reported not initialized — re-initializing and retrying...");
           isInitialized = false;
+          const hostWin = getPiHostWindow() ?? window;
+          initializedWindows.delete(hostWin);
           await ensurePiInitialized(pushLog);
           result = await authenticateWithTimeout() as typeof result;
         } else {
@@ -444,7 +564,8 @@ export async function connectPi(pushLog?: (msg: string) => void): Promise<PiSdkA
 
 export function isPiSdkLoaded(): boolean {
   if (typeof window === "undefined") return false;
-  return !!(window.Pi && typeof window.Pi.authenticate === "function");
+  const hostWin = getPiHostWindow() ?? window;
+  return !!(hostWin.Pi && typeof hostWin.Pi.authenticate === "function");
 }
 
 function assertPiSdkLoaded(): void {
@@ -548,16 +669,40 @@ export async function showRewardedAd(pushLog?: (msg: string) => void): Promise<{
   try {
     if (typeof window !== "undefined" && typeof window.Pi?.Ads?.showAd === "function") {
       pushLog?.("Initializing rewarded ad request...");
-      
-      const isReady = await window.Pi.Ads.isAdReady("rewarded");
+
+      if (typeof window.Pi.nativeFeaturesList === "function") {
+        const supportedFeatures = await window.Pi.nativeFeaturesList().catch(() => null);
+        if (Array.isArray(supportedFeatures) && !supportedFeatures.includes("ad_network")) {
+          throw new PiSdkError(
+            PiSdkErrorCode.SDK_NOT_AVAILABLE,
+            "Pi Ad Network is not supported in this Pi Browser version"
+          );
+        }
+      }
+
+      // Pi SDK v2 returns `{ type: "rewarded", ready: boolean }` (while older mocks may return boolean).
+      const readyResult = await window.Pi.Ads.isAdReady("rewarded");
+      const isReady = typeof readyResult === "boolean" ? readyResult : Boolean(readyResult?.ready);
+
       if (!isReady) {
         pushLog?.("Ad not cached. Requesting ad load...");
-        await window.Pi.Ads.requestAd("rewarded");
+        const requestResult = await window.Pi.Ads.requestAd("rewarded");
+        if (
+          requestResult &&
+          typeof requestResult === "object" &&
+          "result" in requestResult &&
+          requestResult.result !== "AD_LOADED"
+        ) {
+          throw new PiSdkError(
+            PiSdkErrorCode.GENERIC_ERROR,
+            `Rewarded ad could not be loaded: ${requestResult.result}`
+          );
+        }
       }
 
       pushLog?.("Displaying rewarded ad...");
       const response = await window.Pi.Ads.showAd("rewarded");
-      
+
       if (response.result === "AD_REWARDED") {
         pushLog?.(`Ad watched successfully! adId: ${response.adId || "none"}`);
         return { success: true, adId: response.adId };
@@ -565,7 +710,10 @@ export async function showRewardedAd(pushLog?: (msg: string) => void): Promise<{
         pushLog?.("Ad was closed before completion.");
         return { success: false };
       } else {
-        throw new Error("Ad playback error occurred");
+        throw new PiSdkError(
+          PiSdkErrorCode.GENERIC_ERROR,
+          `Ad playback error occurred: ${response.result}`
+        );
       }
     }
     throw new PiSdkError(

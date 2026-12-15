@@ -5,6 +5,7 @@ import { StatusBar } from "@/components/os/StatusBar";
 import { AuraDock } from "@/components/os/AuraDock";
 import { BrandStrip } from "@/components/os/BrandStrip";
 import { CheckoutButton } from "@/components/plans/CheckoutButton";
+import { PiAdSupportedPassButton } from "@/components/plans/PiAdSupportedPassButton";
 
 export const revalidate = 300;
 
@@ -84,7 +85,7 @@ export default async function PlansPage() {
                 <div className="my-6 h-px w-full bg-white/10" aria-hidden="true" />
 
                 <ul className="flex flex-col gap-4">
-                  {ALLOCATION.map((row, i) => (
+                  {ALLOCATION.map((row) => (
                     <li key={row.key}>
                       <div className="flex items-center justify-between text-[13px]">
                         <span className="text-slate-400">{t(row.key)}</span>
@@ -101,12 +102,15 @@ export default async function PlansPage() {
                 </ul>
 
                 {tier.id === "hobby" ? (
-                  <a
-                    href="/claim"
-                    className="mt-7 rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-center font-mono text-sm text-white transition-all duration-200 hover:border-white/30"
-                  >
-                    {t("cta_free")}
-                  </a>
+                  <>
+                    <a
+                      href="/claim"
+                      className="mt-7 rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-center font-mono text-sm text-white transition-all duration-200 hover:border-white/30"
+                    >
+                      {t("cta_free")}
+                    </a>
+                    <PiAdSupportedPassButton />
+                  </>
                 ) : (
                   <CheckoutButton plan={tier.id} />
                 )}
