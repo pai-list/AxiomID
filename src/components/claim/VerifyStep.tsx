@@ -14,6 +14,8 @@ interface VerifyStepProps {
   isVerifying: boolean;
   verifiedTrustScore: number | null;
   user: User | null;
+  humanDid?: string | null;
+  kycProvider?: string | null;
 }
 
 export function VerifyStep({
@@ -25,6 +27,8 @@ export function VerifyStep({
   verifiedTrustScore,
   user,
   kycState,
+  humanDid,
+  kycProvider,
 }: VerifyStepProps) {
   return (
     <div className="text-center">
@@ -229,6 +233,26 @@ export function VerifyStep({
             </span>
             <span className="text-white/30"> · {t("verified on a 0–100 scale", "موثوق على مقياس من 0 إلى 100", "按 0–100 量表验证")}</span>
           </p>
+          {(humanDid || user?.did) && (
+            <div className="mt-3 pt-3 border-t border-neon-green/20 flex flex-col items-center gap-1">
+              <span className="font-mono text-[11px] text-cyan-300 break-all select-all">
+                {humanDid || user?.did}
+              </span>
+              <span className="font-mono text-[10px] text-white/45">
+                {kycProvider === "pi_verify"
+                  ? t(
+                      "Attested via PiVerify KYC-as-a-Service · piverify.axiomid.app",
+                      "موثّق عبر PiVerify KYC-as-a-Service · piverify.axiomid.app",
+                      "已通过 PiVerify KYC-as-a-Service 认证 · piverify.axiomid.app"
+                    )
+                  : t(
+                      "Canonical KYA Anchor · piverify.axiomid.app",
+                      "مرساة KYA القياسية · piverify.axiomid.app",
+                      "标准 KYA 锚点 · piverify.axiomid.app"
+                    )}
+              </span>
+            </div>
+          )}
         </motion.div>
       )}
     </div>

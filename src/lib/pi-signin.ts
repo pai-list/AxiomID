@@ -118,3 +118,97 @@ export async function fetchPiUser(accessToken: string): Promise<{ uid: string; u
   const data = await res.json();
   return { uid: data.uid, username: data.username || "" };
 }
+
+export interface ExternalAppContext {
+  name: string;
+  origin: string;
+}
+
+/**
+ * Sanitizes an internal return path so OAuth callbacks never redirect off-origin.
+ */
+export function sanitizeReturnToPath(path?: string): string {
+  if (
+    typeof path === "string" &&
+    path.startsWith("/") &&
+    !path.startsWith("//") &&
+    !path.includes("\\")
+  ) {
+    try {
+      const resolved = new URL(path, "https://axiomid.app");
+      if (resolved.origin === "https://axiomid.app") {
+        return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+      }
+    } catch {
+      return "/claim";
+    }
+  }
+  return "/claim";
+}
+
+/**
+ * Parses and strictly validates optional external-app delegation query params
+ * (`?app=MyApp&origin=https://myapp.com` or `?external_app=...&app_origin=...`).
+ * Rejects javascript:, data:, and non-HTTPS origins (except localhost).
+ */
+export function parseExternalAppContext(search: string): ExternalAppContext | null {
+  try {
+    const params = new URLSearchParams(search);
+    const rawName = (params.get("app") || params.get("external_app") || "").trim();
+    const rawOrigin = (params.get("origin") || params.get("app_origin") || "").trim();
+    if (!rawName || !rawOrigin) return null;
+    const parsed = new URL(rawOrigin);
+    const isLocal = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
+      return null;
+    }
+    return {
+      name: rawName.slice(0, 80),
+      origin: parsed.origin,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Initiates Pi Sign-In from any external Web2/Web3 browser (Chrome, Safari, Desktop)
+ * and persists a safe same-origin return path so `/signin/callback` routes back to `/claim`.
+ */
+export function initiateExternalPiSignIn(
+  options?: PiSignInOptions & { returnTo?: string },
+): { started: boolean; reason?: string } {
+  const clientId = getPiOAuthClientId();
+  if (!clientId) {
+    return {
+      started: false,
+      reason: "NEXT_PUBLIC_PI_OAUTH_CLIENT_ID is not configured",
+    };
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      sessionStorage.setItem("pi_oauth_return_to", sanitizeReturnToPath(options?.returnTo));
+    } catch {
+      return {
+        started: false,
+        reason: "Browser sessionStorage is unavailable for OAuth state protection",
+      };
+    }
+  }
+
+  try {
+    initiatePiSignIn({
+      redirectUri: options?.redirectUri,
+      scopes: options?.scopes || ["username"],
+      state: options?.state,
+    });
+  } catch (err) {
+    return {
+      started: false,
+      reason: err instanceof Error ? err.message : "Failed to initiate Pi Sign-In",
+    };
+  }
+
+  return { started: true };
+}

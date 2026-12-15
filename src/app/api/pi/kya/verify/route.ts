@@ -12,6 +12,7 @@ import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { getActionUseCount, computePristineMultiplier } from '@/lib/rewards/pristine-path';
 import { isPiMainnetPayment } from '@/lib/pi-network';
+import { createPiDid } from '@/lib/did';
 import { z } from 'zod';
 
 const VerifyKycSchema = z.object({
@@ -191,9 +192,17 @@ export async function POST(request: NextRequest) {
     }
 
     const computedTrustScore = computeTrustScore(stampsToScore, false, user.lastActive);
+    const kycProvider = piVerifyResult.verified
+      ? 'pi_verify'
+      : hasMainnetPayment
+        ? 'pi_mainnet_payment'
+        : 'pi_network';
 
     return apiSuccess({
       kycStatus,
+      kycProvider,
+      did: createPiDid(kycResult.uid),
+      piVerifyUrl: process.env.PIVERIFY_WORKER_URL || 'https://piverify.axiomid.app',
       uid: kycResult.uid,
       computedTrustScore,
     });
