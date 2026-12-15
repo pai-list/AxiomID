@@ -3,6 +3,8 @@
 import { useEffect, useState, useRef } from "react";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import {
+  Building2,
+  Camera,
   Compass,
   Cpu,
   Database,
@@ -12,14 +14,15 @@ import {
   MessageSquare,
   Monitor,
   NotebookPen,
-  RotateCcw,
-  Terminal,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { BUS_EVENTS, emit, on } from "./agent-bus";
 import { useOptionalAuraWindows } from "./AuraWindowProvider";
 import {
-  AXIOM_RESET_URL,
+  AI_AGENCY_URL,
+  AI_CAMERA_URL,
+  AI_TRADING_URL,
   EVE_ASSISTANT_URL,
   MCP_APPS_CATALOG,
   isDesktopAppId,
@@ -30,10 +33,11 @@ import { SubdomainIcon } from "./SubdomainIcons";
 const LAUNCHERS = [
   { key: "control_center", label: "Control Center", href: "/dashboard", icon: LayoutGrid, app: "agents" as const },
   { key: "desktop_gspace", label: "PAI Gspace", href: "https://gspace.axiomid.app", icon: Globe, app: "gspace" as const },
-  { key: "desktop_assistant", label: "Eve AI Assistant", href: EVE_ASSISTANT_URL, icon: MessageSquare, app: "assistant" as const },
-  { key: "desktop_axiom_reset", label: "Axiom Reset", href: AXIOM_RESET_URL, icon: RotateCcw, app: "axiom_reset" as const },
+  { key: "desktop_assistant", label: "PAI Agent", href: EVE_ASSISTANT_URL, icon: MessageSquare, app: "assistant" as const },
+  { key: "desktop_camera", label: "AI Camera", href: AI_CAMERA_URL, icon: Camera, app: "camera" as const },
+  { key: "desktop_trading", label: "AI Trading", href: AI_TRADING_URL, icon: TrendingUp, app: "trading" as const },
+  { key: "desktop_agency", label: "AI Agency", href: AI_AGENCY_URL, icon: Building2, app: "agency" as const },
   { key: "plans", label: "Plans", href: "/plans", icon: Cpu },
-  { key: "desktop_terminal", label: "AI Terminal", href: "https://harness.axiomid.app", icon: Terminal, app: "terminal" as const },
   { key: "desktop_notes", label: "AI Notes", href: "https://memory.axiomid.app", icon: NotebookPen, app: "notes" as const },
   { key: "desktop_subdomains", label: "Subdomains", href: "https://index.axiomid.app", icon: Compass, app: "subdomains" as const },
   { key: "github", label: "GitHub", href: "https://github.com/pai-list", icon: ExternalLink },
@@ -58,6 +62,7 @@ const LAUNCHER_SUBDOMAIN_IDS = new Set([
   "trade",
   "travel",
   "card",
+  "camera",
 ]);
 
 const SUBDOMAINS_SECTION_LABEL: Record<
@@ -66,28 +71,28 @@ const SUBDOMAINS_SECTION_LABEL: Record<
 > = {
   en: {
     core: "AuraOS Apps",
-    mesh: "Live *.axiomid.app Services (25)",
+    mesh: "Live *.axiomid.app Services (26)",
     subdomainsTab: "Subdomains",
     showDesktop: "Show Desktop",
     closeApp: "Close",
   },
   ar: {
     core: "تطبيقات AuraOS",
-    mesh: "خدمات النطاقات الحية (25)",
+    mesh: "خدمات النطاقات الحية (26)",
     subdomainsTab: "كل النطاقات",
     showDesktop: "إظهار سطح المكتب",
     closeApp: "إغلاق",
   },
   zh: {
     core: "AuraOS 应用",
-    mesh: "实时子域服务 (25)",
+    mesh: "实时子域服务 (26)",
     subdomainsTab: "全部子域",
     showDesktop: "显示桌面",
     closeApp: "关闭",
   },
   hi: {
     core: "AuraOS ऐप्स",
-    mesh: "लाइव सबडोमेन सेवाएँ (25)",
+    mesh: "लाइव सबडोमेन सेवाएँ (26)",
     subdomainsTab: "सबडोमेन",
     showDesktop: "डेस्कटॉप दिखाएँ",
     closeApp: "बंद करें",
@@ -96,7 +101,6 @@ const SUBDOMAINS_SECTION_LABEL: Record<
 
 const LANG_ORDER: readonly Language[] = ["en", "ar", "zh", "hi"];
 const APP_TITLE_KEYS: Record<string, string> = {
-  terminal: "desktop_terminal",
   notes: "desktop_notes",
   agents: "desktop_agents",
   gspace: "desktop_gspace",
@@ -111,7 +115,9 @@ const APP_TITLE_KEYS: Record<string, string> = {
   automation: "desktop_automation",
   autopilot: "desktop_autopilot",
   assistant: "desktop_assistant",
-  axiom_reset: "desktop_axiom_reset",
+  camera: "desktop_camera",
+  trading: "desktop_trading",
+  agency: "desktop_agency",
 };
 const DATE_LOCALES: Record<Language, string> = {
   en: "en-US",

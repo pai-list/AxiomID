@@ -100,6 +100,10 @@
   "deploy_agent": "部署代理",
   "pause_auto_play": "暂自动播放",
   "resume_auto_play": "恢复自动播放",
+  "desktop_assistant": "PAI 智能体",
+  "desktop_camera": "AI 相机",
+  "desktop_trading": "AI 交易",
+  "desktop_agency": "AI 代理机构",
   "footer": {
     "tagline": "代理经济的操作系统",
     "copyright": "© 2026 PAI. 以爱、诚信、信任与安全为本构建.",

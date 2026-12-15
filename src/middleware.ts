@@ -15,10 +15,30 @@ const RESERVED_SUBDOMAINS = new Set([
   "jobs", "email", "pai-docs", "pai-website", "connect", "pay",
   "youtube", "facebook", "twitter", "images", "video", "truth",
   "horizon", "scope", "send",
-  "eve", "reset", "site", "agency", "trade", "travel", "card"
+  "pai", "eve", "reset", "site", "agency", "trade", "travel", "card"
 ]);
 
 const PRODUCTION_PREVIEW_ANCHOR = "axiomid-app-axiom-id.vercel.app";
+
+const SUBDOMAIN_PASSTHROUGH_EXACT_PATHS = new Set([
+  "/mcp.json",
+  "/agent.json",
+  "/llms.txt",
+  "/agentic.txt",
+  "/manifest.webmanifest",
+  "/robots.txt",
+  "/sitemap.xml",
+]);
+
+function isCameraPassthroughPath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/.well-known/") ||
+    pathname === "/camera" ||
+    pathname.startsWith("/camera/") ||
+    SUBDOMAIN_PASSTHROUGH_EXACT_PATHS.has(pathname)
+  );
+}
 const VERCEL_PREVIEW_HOST =
   process.env.VERCEL_PREVIEW_HOST ||
   (process.env.VERCEL_URL ? process.env.VERCEL_URL.replace(/:\d+$/, "") : null);
@@ -114,18 +134,26 @@ export function middleware(request: NextRequest) {
     host !== ROOT_DOMAIN;
 
   if (isSubdomain) {
-    if (!url.pathname.startsWith("/api/")) {
-      const plainHost = host.replace(/:\d+$/, '');
-      const subdomain = plainHost.replace('.' + ROOT_DOMAIN, '');
-      
-      if (!/^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$/.test(subdomain) || subdomain.length > 63) {
-        return withCors(new NextResponse("Invalid subdomain", { status: 400 }));
+    const plainHost = host.replace(/:\d+$/, "");
+    const subdomain = plainHost.replace("." + ROOT_DOMAIN, "");
+
+    if (!/^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$/.test(subdomain) || subdomain.length > 63) {
+      return withCors(new NextResponse("Invalid subdomain", { status: 400 }));
+    }
+
+    if (subdomain.toLowerCase() === "camera") {
+      if (isCameraPassthroughPath(url.pathname)) {
+        return withCors(NextResponse.next());
       }
-      
+      url.pathname = "/camera";
+      return withCors(NextResponse.rewrite(url));
+    }
+
+    if (!url.pathname.startsWith("/api/")) {
       if (RESERVED_SUBDOMAINS.has(subdomain.toLowerCase())) {
         return withCors(new NextResponse("Subdomain not available", { status: 404 }));
       }
-      
+
       // AGENT SUBDOMAIN: Seamlessly rewrite username.axiomid.app to /agent/username
       url.pathname = `/agent/${subdomain}`;
       return withCors(NextResponse.rewrite(url));

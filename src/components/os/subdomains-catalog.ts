@@ -56,7 +56,7 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     embeddable: true,
     gradient: ["#06b6d4", "#8b5cf6"],
     shortTag: "FORGE",
-    windowApp: "terminal",
+    windowApp: "code",
     protocolStub: true,
     locales: {
       en: { name: "Harness Forge", tagline: "Eval suites, truth-check, sandboxes & centerboard gates" },
@@ -340,19 +340,19 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
   },
   {
     id: "eve",
-    host: "eve.axiomid.app",
-    href: "https://eve.axiomid.app",
+    host: "pai.axiomid.app",
+    href: "https://pai.axiomid.app",
     category: "vercel-apps",
     provider: "vercel",
     embeddable: true,
     gradient: ["#f59e0b", "#a855f7"],
-    shortTag: "EVE AI",
+    shortTag: "PAI AI",
     windowApp: "assistant",
     locales: {
-      en: { name: "Eve PAI Agent", tagline: "AuraOS sovereign conversational assistant & Gemini MCP bridge" },
-      ar: { name: "المساعد إيف — Eve", tagline: "المساعد الذكي السيادي في AuraOS وجسر Gemini MCP" },
-      zh: { name: "Eve PAI 智能体", tagline: "AuraOS 主权对话助手与 Gemini MCP 工具桥接" },
-      hi: { name: "Eve PAI एजेंट", tagline: "AuraOS सॉवरेन AI असिस्टेंट और Gemini MCP ब्रिज" },
+      en: { name: "PAI Agent", tagline: "AuraOS sovereign conversational assistant & Gemini MCP bridge" },
+      ar: { name: "وكيل PAI", tagline: "المساعد الذكي السيادي في AuraOS وجسر Gemini MCP" },
+      zh: { name: "PAI 智能体", tagline: "AuraOS 主权对话助手与 Gemini MCP 工具桥接" },
+      hi: { name: "PAI एजेंट", tagline: "AuraOS सॉवरेन AI असिस्टेंट और Gemini MCP ब्रिज" },
     },
   },
   {
@@ -364,7 +364,6 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     embeddable: false,
     gradient: ["#0A84FF", "#00C4B4"],
     shortTag: "0% FEE",
-    windowApp: "axiom_reset",
     locales: {
       en: { name: "Axiom Reset OS", tagline: "0% Commission · 100% Control bilingual Business Operating System" },
       ar: { name: "أكسيوم ريسيت", tagline: "نظام تشغيل الأعمال الذكي بعمولة 0% وتحكم سيادي 100%" },
@@ -397,6 +396,7 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     embeddable: true,
     gradient: ["#6366f1", "#ec4899"],
     shortTag: "SAAAAS",
+    windowApp: "agency",
     locales: {
       en: { name: "Axiom Web SaaS Studio", tagline: "SAAAAS autonomous AI engineering studio & client console" },
       ar: { name: "استوديو Axiom Web", tagline: "منصة الخدمات الذكية المدارة والوكلاء المستقلين للمؤسسات" },
@@ -413,6 +413,7 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     embeddable: true,
     gradient: ["#10b981", "#8b5cf6"],
     shortTag: "ALPHA Q",
+    windowApp: "trading",
     locales: {
       en: { name: "AlphaQuanTopology", tagline: "Quantum market topology analytics & live trading telemetry" },
       ar: { name: "لوحة التداول الكمي", tagline: "تحليلات طوبولوجيا الأسواق الكمية وقياس السيولة الحي" },
@@ -452,6 +453,23 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
       hi: { name: "Amrikyy डिजिटल ID", tagline: "इंटरैक्टिव सॉवरेन डिजिटल पहचान कार्ड और प्रोजेक्ट हब" },
     },
   },
+  {
+    id: "camera",
+    host: "camera.axiomid.app",
+    href: "https://camera.axiomid.app",
+    category: "vercel-apps",
+    provider: "vercel",
+    embeddable: true,
+    gradient: ["#facc15", "#f59e0b"],
+    shortTag: "NANO CAM",
+    windowApp: "camera",
+    locales: {
+      en: { name: "AI Camera", tagline: "Nano Banana Cam Studio & local-first WebRTC camera portal" },
+      ar: { name: "الكاميرا الذكية", tagline: "استوديو Nano Banana Cam وبث WebRTC المحلي مع دليل الأذونات" },
+      zh: { name: "AI 相机", tagline: "Nano Banana Cam 工作室与本地 WebRTC 相机门户" },
+      hi: { name: "AI कैमरा", tagline: "Nano Banana Cam स्टूडियो और लाइव WebRTC कैमरा पोर्टल" },
+    },
+  },
 ];
 
 export const SUBDOMAIN_CATEGORY_LABELS: Record<
@@ -459,7 +477,7 @@ export const SUBDOMAIN_CATEGORY_LABELS: Record<
   Record<"all" | SubdomainCategory, string>
 > = {
   en: {
-    all: "All (25)",
+    all: "All (26)",
     workspace: "Workspace",
     "ai-loop": "Learn → Earn → Skills",
     identity: "Identity & Auth",
@@ -467,7 +485,7 @@ export const SUBDOMAIN_CATEGORY_LABELS: Record<
     "vercel-apps": "Vercel Apps",
   },
   ar: {
-    all: "الكل (25)",
+    all: "الكل (26)",
     workspace: "مساحة العمل",
     "ai-loop": "تعلّم ← اكسب ← مهارات",
     identity: "الهوية والأمان",
@@ -475,7 +493,7 @@ export const SUBDOMAIN_CATEGORY_LABELS: Record<
     "vercel-apps": "تطبيقات Vercel",
   },
   zh: {
-    all: "全部 (25)",
+    all: "全部 (26)",
     workspace: "工作空间",
     "ai-loop": "学习 → 赚取 → 技能",
     identity: "身份与鉴权",
@@ -483,7 +501,7 @@ export const SUBDOMAIN_CATEGORY_LABELS: Record<
     "vercel-apps": "Vercel 应用",
   },
   hi: {
-    all: "सभी (25)",
+    all: "सभी (26)",
     workspace: "वर्कस्पेस",
     "ai-loop": "लर्न → अर्न → स्किल्स",
     identity: "पहचान और सुरक्षा",

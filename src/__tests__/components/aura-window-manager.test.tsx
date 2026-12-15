@@ -52,14 +52,23 @@ function renderAuraDesktop() {
 }
 
 describe("AURA_APPS unified registry", () => {
-  it("defines all 10 active desktop icons (4 native + 6 ?embed=aura iframes)", () => {
-    expect(CORE_AURA_APP_IDS).toHaveLength(10);
+  it("defines all 12 core desktop apps (4 native + 8 ?embed=aura iframes)", () => {
+    expect(CORE_AURA_APP_IDS).toHaveLength(12);
 
     const nativeIds = CORE_AURA_APP_IDS.filter((id) => AURA_APPS[id].kind === "native");
     const iframeIds = CORE_AURA_APP_IDS.filter((id) => AURA_APPS[id].kind === "iframe");
 
-    expect(nativeIds.sort()).toEqual(["agents", "notes", "subdomains", "terminal"]);
-    expect(iframeIds.sort()).toEqual(["earn", "gspace", "learn", "mcp", "settings", "skills"]);
+    expect(nativeIds.sort()).toEqual(["agents", "camera", "notes", "subdomains"]);
+    expect(iframeIds.sort()).toEqual([
+      "agency",
+      "earn",
+      "gspace",
+      "learn",
+      "mcp",
+      "settings",
+      "skills",
+      "trading",
+    ]);
 
     for (const id of iframeIds) {
       expect(AURA_APPS[id].embedUrl).toContain("embed=aura");

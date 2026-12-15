@@ -18,14 +18,14 @@
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
+        { "key": "Permissions-Policy", "value": "camera=(self \"https://camera.axiomid.app\" \"https://nano-banana-cam-20b129f6b2088fb9.v0.build\"), microphone=(self \"https://camera.axiomid.app\"), geolocation=()" },
         {
           "key": "Strict-Transport-Security",
           "value": "max-age=63072000; includeSubDomains; preload"
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; frame-ancestors 'self' https://axiomid.app https://www.axiomid.app https://sandbox.minepi.com https://app-cdn.minepi.com https://*.minepi.com https://*.pinet.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://sdk.minepi.com https://us.i.posthog.com https://vercel.live https://*.vercel.live; frame-src 'self' https://*.axiomid.app https://eve-pai-agent.vercel.app https://pai-website-teal.vercel.app https://axiom-web-steel.vercel.app https://v0-quantum-trading-dashboard-ten.vercel.app https://amrikyy-travel-agent.vercel.app https://amrikyy-ai.vercel.app https://vercel.live https://*.vercel.live https://accounts.pinet.com https://sandbox.minepi.com https://*.minepi.com; connect-src 'self' https://*.axiomid.app https://eve-pai-agent.vercel.app https://axiom-reset.vercel.app https://openrouter.ai https://api.groq.com https://generativelanguage.googleapis.com https://vercel.live https://*.vercel.live https://*.vercel.com https://*.minepi.com https://accounts.pinet.com https://us.i.posthog.com https://*.ingest.us.sentry.io wss:; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; base-uri 'self'; form-action 'self';"
+          "value": "default-src 'self'; frame-ancestors 'self' https://axiomid.app https://www.axiomid.app https://sandbox.minepi.com https://app-cdn.minepi.com https://*.minepi.com https://*.pinet.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://sdk.minepi.com https://us.i.posthog.com https://vercel.live https://*.vercel.live; frame-src 'self' https://*.axiomid.app https://nano-banana-cam-20b129f6b2088fb9.v0.build https://eve-pai-agent.vercel.app https://pai-website-teal.vercel.app https://axiom-web-steel.vercel.app https://v0-quantum-trading-dashboard-ten.vercel.app https://amrikyy-travel-agent.vercel.app https://amrikyy-ai.vercel.app https://vercel.live https://*.vercel.live https://accounts.pinet.com https://sandbox.minepi.com https://*.minepi.com; connect-src 'self' https://*.axiomid.app https://eve-pai-agent.vercel.app https://axiom-reset.vercel.app https://openrouter.ai https://api.groq.com https://generativelanguage.googleapis.com https://vercel.live https://*.vercel.live https://*.vercel.com https://*.minepi.com https://accounts.pinet.com https://us.i.posthog.com https://*.ingest.us.sentry.io wss:; img-src 'self' data: blob: https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; base-uri 'self'; form-action 'self';"
         },
         { "key": "Link", "value": "<https://sandbox.minepi.com>; rel=preconnect" }
       ]

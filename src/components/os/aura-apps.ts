@@ -1,19 +1,27 @@
 import type { Language } from "@/app/context/language-context";
-import { MCP_APPS_CATALOG, type DesktopAppId } from "./mcp-apps-catalog";
+import {
+  AI_AGENCY_URL,
+  AI_CAMERA_URL,
+  AI_TRADING_URL,
+  MCP_APPS_CATALOG,
+  type DesktopAppId,
+} from "./mcp-apps-catalog";
 
 export type AuraAppKind = "native" | "iframe";
 
 export type CoreAuraAppId =
   | "agents"
   | "notes"
-  | "terminal"
   | "subdomains"
+  | "camera"
   | "gspace"
   | "skills"
   | "mcp"
   | "earn"
   | "learn"
-  | "settings";
+  | "settings"
+  | "trading"
+  | "agency";
 
 export interface AuraAppDefinition {
   id: CoreAuraAppId;
@@ -41,9 +49,9 @@ export function buildAuraEmbedUrl(rawUrl: string): string {
 }
 
 /**
- * Unified registry for the 10 active Aura OS desktop icons:
- * - 4 native modals: AI Agents, AI Notes, AI Terminal, Subdomains
- * - 6 iframe-embedded apps: PAI Gspace, PAI Skills, MCP Gateway, PAI Earn, PAI Learn, Settings
+ * Unified registry for the 12 core Aura OS desktop apps:
+ * - 4 native modals: AI Agents, AI Notes, Subdomains, AI Camera
+ * - 8 iframe-embedded apps: PAI Gspace, PAI Skills, MCP Gateway, PAI Earn, PAI Learn, Settings, AI Trading, AI Agency
  */
 export const AURA_APPS: Record<CoreAuraAppId, AuraAppDefinition> = {
   agents: {
@@ -72,17 +80,17 @@ export const AURA_APPS: Record<CoreAuraAppId, AuraAppDefinition> = {
       hi: "AI नोट्स",
     },
   },
-  terminal: {
-    id: "terminal",
+  camera: {
+    id: "camera",
     kind: "native",
-    href: "https://harness.axiomid.app",
-    isExternal: false,
-    titleKey: "desktop_terminal",
+    href: AI_CAMERA_URL,
+    isExternal: true,
+    titleKey: "desktop_camera",
     fallbackTitle: {
-      en: "AI Terminal",
-      ar: "الطرفية الذكية",
-      zh: "AI 终端",
-      hi: "AI टर्मिनल",
+      en: "AI Camera",
+      ar: "الكاميرا الذكية",
+      zh: "AI 相机",
+      hi: "AI कैमरा",
     },
   },
   subdomains: {
@@ -180,6 +188,34 @@ export const AURA_APPS: Record<CoreAuraAppId, AuraAppDefinition> = {
       ar: "الإعدادات",
       zh: "设置",
       hi: "सेटिंग्स",
+    },
+  },
+  trading: {
+    id: "trading",
+    kind: "iframe",
+    href: AI_TRADING_URL,
+    embedUrl: buildAuraEmbedUrl(AI_TRADING_URL),
+    isExternal: true,
+    titleKey: "desktop_trading",
+    fallbackTitle: {
+      en: "AI Trading",
+      ar: "التداول الذكي",
+      zh: "AI 交易",
+      hi: "AI ट्रेडिंग",
+    },
+  },
+  agency: {
+    id: "agency",
+    kind: "iframe",
+    href: AI_AGENCY_URL,
+    embedUrl: buildAuraEmbedUrl(AI_AGENCY_URL),
+    isExternal: true,
+    titleKey: "desktop_agency",
+    fallbackTitle: {
+      en: "AI Agency",
+      ar: "الوكالة الذكية",
+      zh: "AI 代理机构",
+      hi: "AI एजेंसी",
     },
   },
 };

@@ -5,7 +5,9 @@ import { useLanguage, type Language } from "@/app/context/language-context";
 import { BUS_EVENTS, emit } from "./agent-bus";
 import { useOptionalAuraWindows } from "./AuraWindowProvider";
 import {
-  AXIOM_RESET_URL,
+  AI_AGENCY_URL,
+  AI_CAMERA_URL,
+  AI_TRADING_URL,
   DESKTOP_APP_IDS,
   ECOSYSTEM_PROVIDERS,
   EVE_ASSISTANT_URL,
@@ -19,28 +21,28 @@ type DesktopFilterCategory = "all" | "ai-apps" | "protocol" | "workspace" | "ide
 
 const FILTER_LABELS: Record<Language, Record<DesktopFilterCategory, string>> = {
   en: {
-    all: "All (16)",
+    all: "All (17)",
     "ai-apps": "AI & Apps",
     protocol: "Protocol",
     workspace: "Workspace",
     identity: "Identity",
   },
   ar: {
-    all: "الكل (16)",
+    all: "الكل (17)",
     "ai-apps": "الوكلاء والتطبيقات",
     protocol: "البروتوكول",
     workspace: "مساحة العمل",
     identity: "الهوية والأمان",
   },
   zh: {
-    all: "全部 (16)",
+    all: "全部 (17)",
     "ai-apps": "智能体与应用",
     protocol: "协议矩阵",
     workspace: "工作空间",
     identity: "身份与安全",
   },
   hi: {
-    all: "सभी (16)",
+    all: "सभी (17)",
     "ai-apps": "AI और ऐप्स",
     protocol: "प्रोटोकॉल",
     workspace: "वर्कस्पेस",
@@ -64,7 +66,6 @@ const APP_FILTER_CATEGORY: Record<DesktopAppId, Exclude<DesktopFilterCategory, "
   agents: "identity",
   gspace: "workspace",
   notes: "workspace",
-  terminal: "workspace",
   skills: "ai-apps",
   mcp: "protocol",
   earn: "ai-apps",
@@ -76,7 +77,9 @@ const APP_FILTER_CATEGORY: Record<DesktopAppId, Exclude<DesktopFilterCategory, "
   automation: "protocol",
   autopilot: "protocol",
   assistant: "ai-apps",
-  axiom_reset: "ai-apps",
+  camera: "ai-apps",
+  trading: "ai-apps",
+  agency: "ai-apps",
 };
 
 interface DesktopItemMeta {
@@ -114,7 +117,6 @@ export function DesktopIcons({ labels }: Props) {
     { id: "agents", href: "/dashboard", hostHint: "axiomid.app/dashboard" },
     { id: "gspace", href: "https://gspace.axiomid.app", hostHint: "gspace.axiomid.app", isExternal: true, featured: true },
     { id: "notes", href: "https://memory.axiomid.app", hostHint: "memory.axiomid.app" },
-    { id: "terminal", href: "https://harness.axiomid.app", hostHint: "harness.axiomid.app" },
     ...SUBDOMAIN_SHORTCUT_IDS.map((id) => {
       const entry = subdomainById[id];
       return {
@@ -125,14 +127,16 @@ export function DesktopIcons({ labels }: Props) {
         featured: id === "skills" || id === "mcp",
       };
     }),
-    { id: "subdomains", href: "https://index.axiomid.app", hostHint: "25 *.axiomid.app", featured: true },
+    { id: "subdomains", href: "https://index.axiomid.app", hostHint: "26 *.axiomid.app", featured: true },
     { id: "settings", href: "/dashboard/settings", hostHint: "dashboard/settings" },
     { id: "code", href: "https://harness.axiomid.app", hostHint: "harness.axiomid.app" },
     { id: "files", href: "/llms.txt", hostHint: "axiomid.app/llms.txt" },
     { id: "automation", href: "https://ppp.axiomid.app", hostHint: "ppp.axiomid.app" },
     { id: "autopilot", href: "https://agdp.axiomid.app", hostHint: "agdp.axiomid.app" },
-    { id: "assistant", href: EVE_ASSISTANT_URL, hostHint: "eve.axiomid.app", isExternal: true, featured: true },
-    { id: "axiom_reset", href: AXIOM_RESET_URL, hostHint: "reset.axiomid.app", isExternal: true, featured: true },
+    { id: "assistant", href: EVE_ASSISTANT_URL, hostHint: "pai.axiomid.app", isExternal: true, featured: true },
+    { id: "camera", href: AI_CAMERA_URL, hostHint: "camera.axiomid.app", isExternal: true, featured: true },
+    { id: "trading", href: AI_TRADING_URL, hostHint: "trade.axiomid.app", isExternal: true, featured: true },
+    { id: "agency", href: AI_AGENCY_URL, hostHint: "agency.axiomid.app", isExternal: true, featured: true },
   ];
 
   const items =

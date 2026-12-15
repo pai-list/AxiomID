@@ -79,12 +79,15 @@ describe("vercel.json — global security headers on /(.*)", () => {
     expect(findHeader(globalRule, "X-Content-Type-Options")).toBe("nosniff");
   });
 
-  it("sets Content-Security-Policy with frame-ancestors for Pi sandbox and production domains", () => {
+  it("sets Content-Security-Policy with frame-ancestors, AI Camera v0 frame-src, blob images, and media-src", () => {
     const csp = findHeader(globalRule, "Content-Security-Policy");
     expect(csp).toContain("frame-ancestors");
     expect(csp).toContain("sandbox.minepi.com");
     expect(csp).toContain("app-cdn.minepi.com");
     expect(csp).toContain("*.minepi.com");
+    expect(csp).toContain("https://nano-banana-cam-20b129f6b2088fb9.v0.build");
+    expect(csp).toContain("img-src 'self' data: blob: https:");
+    expect(csp).toContain("media-src 'self' blob:");
   });
 
   it("sets Referrer-Policy to strict-origin-when-cross-origin", () => {
@@ -93,10 +96,10 @@ describe("vercel.json — global security headers on /(.*)", () => {
     );
   });
 
-  it("sets Permissions-Policy restricting camera, microphone and geolocation", () => {
+  it("sets Permissions-Policy allowing camera and microphone for self, camera.axiomid.app, and Nano Banana v0, while blocking geolocation", () => {
     const policy = findHeader(globalRule, "Permissions-Policy");
-    expect(policy).toContain("camera=()");
-    expect(policy).toContain("microphone=()");
+    expect(policy).toContain('camera=(self "https://camera.axiomid.app" "https://nano-banana-cam-20b129f6b2088fb9.v0.build")');
+    expect(policy).toContain('microphone=(self "https://camera.axiomid.app")');
     expect(policy).toContain("geolocation=()");
   });
 

@@ -1,0 +1,1233 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Camera,
+  Download,
+  ExternalLink,
+  FlipHorizontal,
+  HelpCircle,
+  ImagePlus,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  SwitchCamera,
+  Timer,
+  Trash2,
+  VideoOff,
+} from "lucide-react";
+import type { Language } from "@/app/context/language-context";
+
+export type CameraPermissionState =
+  | "checking"
+  | "prompt"
+  | "granted"
+  | "denied"
+  | "unsupported"
+  | "insecure";
+
+export type CameraErrorKind =
+  | "denied"
+  | "not_found"
+  | "in_use"
+  | "overconstrained"
+  | "insecure"
+  | "unknown";
+
+export type CameraGuidePlatform = "chrome" | "safari" | "pi";
+
+export type NanoBananaPresetId =
+  | "original"
+  | "nano-banana"
+  | "cyber-aura"
+  | "vinyl-3d"
+  | "studio-bw"
+  | "polaroid"
+  | "neon-noir";
+
+interface CapturedPhoto {
+  id: string;
+  dataUrl: string;
+  preset: NanoBananaPresetId;
+  width: number;
+  height: number;
+  createdAt: string;
+}
+
+export interface AiCameraStudioPanelProps {
+  lang: Language;
+  templateUrl: string;
+  isMinimized?: boolean;
+  onRunVisionMcp?: (args: Record<string, string | number | boolean>) => void;
+}
+
+const PRESETS: readonly {
+  id: NanoBananaPresetId;
+  cssFilter: string;
+  badgeColor: string;
+  label: Record<Language, string>;
+}[] = [
+  {
+    id: "original",
+    cssFilter: "none",
+    badgeColor: "border-white/25 bg-white/10 text-white",
+    label: { en: "Original", ar: "الأصلي", zh: "原图", hi: "मूल" },
+  },
+  {
+    id: "nano-banana",
+    cssFilter: "saturate(1.45) contrast(1.12) brightness(1.06) sepia(0.18)",
+    badgeColor: "border-amber-400/40 bg-amber-500/20 text-amber-200",
+    label: { en: "Nano Banana Pop", ar: "نانو بنانا بوب", zh: "Nano 香蕉流行", hi: "नैनो बनाना पॉप" },
+  },
+  {
+    id: "cyber-aura",
+    cssFilter: "contrast(1.22) saturate(1.35) hue-rotate(165deg)",
+    badgeColor: "border-cyan-400/40 bg-cyan-500/20 text-cyan-200",
+    label: { en: "Cyber Aura", ar: "هالة سايبر", zh: "赛博光环", hi: "साइबर ऑरा" },
+  },
+  {
+    id: "vinyl-3d",
+    cssFilter: "contrast(1.18) saturate(1.5) brightness(1.08)",
+    badgeColor: "border-purple-400/40 bg-purple-500/20 text-purple-200",
+    label: { en: "3D Vinyl", ar: "فينيل ثلاثي", zh: "3D 潮玩", hi: "3D विनाइल" },
+  },
+  {
+    id: "studio-bw",
+    cssFilter: "grayscale(1) contrast(1.3) brightness(1.04)",
+    badgeColor: "border-slate-300/40 bg-slate-500/20 text-slate-100",
+    label: { en: "Studio B&W", ar: "استوديو أبيض وأسود", zh: "影棚黑白", hi: "स्टूडियो B&W" },
+  },
+  {
+    id: "polaroid",
+    cssFilter: "sepia(0.32) contrast(0.96) saturate(1.15) brightness(1.05)",
+    badgeColor: "border-orange-400/40 bg-orange-500/20 text-orange-200",
+    label: { en: "Retro Polaroid", ar: "بولارويد كلاسيك", zh: "复古拍立得", hi: "रेट्रो पोलरॉइड" },
+  },
+  {
+    id: "neon-noir",
+    cssFilter: "contrast(1.38) brightness(0.92) saturate(1.45) hue-rotate(-25deg)",
+    badgeColor: "border-pink-400/40 bg-pink-500/20 text-pink-200",
+    label: { en: "Neon Noir", ar: "نيون نوار", zh: "霓虹暗夜", hi: "नियॉन नोयर" },
+  },
+];
+
+interface CameraCopy {
+  nativeTab: string;
+  templateTab: string;
+  statusLabels: Record<CameraPermissionState, string>;
+  privacyTitle: string;
+  privacyBody: string;
+  enableBtn: string;
+  retryBtn: string;
+  stopBtn: string;
+  flipBtn: string;
+  mirrorBtn: string;
+  timerBtn: string;
+  captureBtn: string;
+  uploadBtn: string;
+  analyzeMcpBtn: string;
+  guideToggleBtn: string;
+  guideTitle: string;
+  platformTabs: Record<CameraGuidePlatform, string>;
+  platformSteps: Record<CameraGuidePlatform, readonly string[]>;
+  errorTitles: Record<CameraErrorKind, string>;
+  errorBodies: Record<CameraErrorKind, string>;
+  templateNotice: string;
+  templateBackBtn: string;
+  templateOpenExt: string;
+  galleryTitle: string;
+  galleryEmpty: string;
+  downloadLabel: string;
+  removeLabel: string;
+  presetsLabel: string;
+  liveReadyHint: string;
+}
+
+const CAMERA_COPY: Record<Language, CameraCopy> = {
+  en: {
+    nativeTab: "Live AI Camera",
+    templateTab: "Nano Banana v0 Template",
+    statusLabels: {
+      checking: "Checking Camera",
+      prompt: "Permission Prompt Ready",
+      granted: "Camera Granted",
+      denied: "Camera Blocked",
+      unsupported: "Camera Unavailable",
+      insecure: "HTTPS Required",
+    },
+    privacyTitle: "Local-First WebRTC Camera & Nano Banana Studio",
+    privacyBody:
+      "Frames stay inside your browser canvas and are never uploaded unless you click Download or Analyze via MCP.",
+    enableBtn: "Enable Camera",
+    retryBtn: "Retry Camera",
+    stopBtn: "Stop Camera",
+    flipBtn: "Flip Lens",
+    mirrorBtn: "Mirror",
+    timerBtn: "Timer",
+    captureBtn: "Capture Photo",
+    uploadBtn: "Upload Photo Instead",
+    analyzeMcpBtn: "Analyze via MCP Vision",
+    guideToggleBtn: "Permission Help",
+    guideTitle: "Camera Permission & Troubleshooting Guide",
+    platformTabs: {
+      chrome: "Chrome / Desktop",
+      safari: "Safari / iOS",
+      pi: "Pi Browser",
+    },
+    platformSteps: {
+      chrome: [
+        "1. Click the padlock or camera icon in the address bar next to axiomid.app.",
+        "2. Set Camera permission to 'Allow', then click 'Retry Camera' below.",
+        "3. On macOS, check System Settings → Privacy & Security → Camera for your browser.",
+      ],
+      safari: [
+        "1. Tap the 'AA' or Site Settings icon in the Safari address bar → Website Settings.",
+        "2. Switch Camera from 'Deny' or 'Ask' to 'Allow' and reload if needed.",
+        "3. On iOS, ensure Settings → Safari → Camera is set to Ask or Allow.",
+      ],
+      pi: [
+        "1. Inside Pi Browser, tap the top-right menu (⋮) → Site Permissions → Camera.",
+        "2. Grant Camera permission to https://www.axiomid.app and return to AuraOS.",
+        "3. On Android/iOS, confirm Pi Browser itself has OS-level Camera permission.",
+      ],
+    },
+    errorTitles: {
+      denied: "Camera Permission Denied",
+      not_found: "No Camera Device Detected",
+      in_use: "Camera In Use by Another App",
+      overconstrained: "Requested Resolution Unsupported",
+      insecure: "Secure Context (HTTPS) Required",
+      unknown: "Could Not Access Camera",
+    },
+    errorBodies: {
+      denied:
+        "Your browser or OS blocked camera access. Follow the platform steps below to allow Camera for axiomid.app, or upload a photo.",
+      not_found:
+        "No webcam or front/rear camera was found on this device. Connect a camera or use Upload Photo Instead.",
+      in_use:
+        "Another application or tab (Zoom, Meet, FaceTime) holds the camera lock. Close it and click Retry Camera.",
+      overconstrained:
+        "This lens did not accept HD constraints. Click Retry Camera for automatic safe resolution fallback.",
+      insecure:
+        "Browsers require HTTPS (or localhost) for WebRTC getUserMedia camera streaming.",
+      unknown:
+        "Camera initialization failed unexpectedly. Check device permissions or upload an image file.",
+    },
+    templateNotice:
+      "Note: nano-banana-cam-20b129f6b2088fb9.v0.build preview may prompt for Vercel authentication. Use Live AI Camera anytime with zero login.",
+    templateBackBtn: "Switch to Live AI Camera",
+    templateOpenExt: "Open v0 Template ↗",
+    galleryTitle: "Nano Banana Captures",
+    galleryEmpty: "Capture from the live lens or upload a photo to preview Nano Banana presets.",
+    downloadLabel: "Download PNG",
+    removeLabel: "Remove capture",
+    presetsLabel: "Nano Banana Filter Presets",
+    liveReadyHint: "Live hardware stream active — click Capture Photo to freeze & style a frame.",
+  },
+  ar: {
+    nativeTab: "الكاميرا الذكية المباشرة",
+    templateTab: "قالب Nano Banana v0",
+    statusLabels: {
+      checking: "جارٍ فحص الكاميرا",
+      prompt: "جاهز لطلب الإذن",
+      granted: "إذن الكاميرا مفعّل",
+      denied: "الكاميرا محجوبة",
+      unsupported: "الكاميرا غير متوفرة",
+      insecure: "يتطلب HTTPS",
+    },
+    privacyTitle: "استوديو الكاميرا المحلي — خصوصية كاملة داخل المتصفح",
+    privacyBody:
+      "تبقى الصور محلياً في متصفحك ولا يتم رفعها أبداً إلا إذا اخترت التنزيل أو التحليل عبر MCP.",
+    enableBtn: "تشغيل الكاميرا",
+    retryBtn: "إعادة المحاولة",
+    stopBtn: "إيقاف الكاميرا",
+    flipBtn: "تبديل العدسة",
+    mirrorBtn: "انعكاس",
+    timerBtn: "مؤقت",
+    captureBtn: "التقاط صورة",
+    uploadBtn: "رفع صورة بدلاً من ذلك",
+    analyzeMcpBtn: "تحليل عبر MCP Vision",
+    guideToggleBtn: "دليل أذونات الكاميرا",
+    guideTitle: "دليل تفعيل وحل مشكلات أذونات الكاميرا",
+    platformTabs: {
+      chrome: "Chrome / سطح المكتب",
+      safari: "Safari / iOS",
+      pi: "متصفح Pi",
+    },
+    platformSteps: {
+      chrome: [
+        "١. اضغط على أيقونة القفل أو الكاميرا في شريط العنوان بجوار axiomid.app.",
+        "٢. غيّر إذن الكاميرا إلى «سماح / Allow» ثم اضغط «إعادة المحاولة» بالأسفل.",
+        "٣. على macOS، تأكد من السماح للمتصفح في إعدادات النظام ← الخصوصية والأمان ← الكاميرا.",
+      ],
+      safari: [
+        "١. اضغط على أيقونة «AA» أو إعدادات الموقع في شريط Safari ← إعدادات الموقع.",
+        "٢. بدّل الكاميرا من «رفض» إلى «سماح / Allow» وأعد تحميل النافذة إذا لزم.",
+        "٣. في iPhone/iPad: الإعدادات ← Safari ← الكاميرا ← اختر «سؤال» أو «سماح».",
+      ],
+      pi: [
+        "١. داخل متصفح Pi، افتح القائمة (⋮) ← أذونات الموقع ← الكاميرا.",
+        "٢. امنح إذن الكاميرا للنطاق https://www.axiomid.app ثم ارجع إلى AuraOS.",
+        "٣. تأكد من منح تطبيق Pi Browser نفسه صلاحية الكاميرا في إعدادات الهاتف.",
+      ],
+    },
+    errorTitles: {
+      denied: "تم رفض إذن الكاميرا",
+      not_found: "لم يتم العثور على كاميرا متصلة",
+      in_use: "الكاميرا قيد الاستخدام في تطبيق آخر",
+      overconstrained: "دقة الكاميرا المطلوبة غير مدعومة",
+      insecure: "يلزم اتصال آمن HTTPS لتشغيل الكاميرا",
+      unknown: "تعذّر الوصول إلى الكاميرا",
+    },
+    errorBodies: {
+      denied:
+        "قام المتصفح أو النظام بحظر الكاميرا. اتبع الخطوات أدناه لمنح الإذن لموقع axiomid.app أو ارفع صورة مباشرة.",
+      not_found:
+        "لا توجد كاميرا ويب متصلة بهذا الجهاز. وصّل كاميرا أو استخدم خيار رفع صورة من الجهاز.",
+      in_use:
+        "تطبيق أو تبويب آخر (مثل Zoom أو Meet) يستخدم الكاميرا حالياً. أغلقه ثم اضغط إعادة المحاولة.",
+      overconstrained:
+        "العدسة لم تقبل الدقة العالية. اضغط إعادة المحاولة للتبديل التلقائي إلى الوضع المتوافق.",
+      insecure:
+        "تتطلب المتصفحات نطاق HTTPS آمن (أو localhost) لتشغيل البث المباشر للكاميرا.",
+      unknown:
+        "حدث خطأ غير متوقع أثناء تشغيل الكاميرا. راجع أذونات المتصفح أو ارفع صورة محلية.",
+    },
+    templateNotice:
+      "ملاحظة: رابط المعاينة nano-banana-cam-20b129f6b2088fb9.v0.build قد يطلب تسجيل دخول Vercel. استخدم «الكاميرا الذكية المباشرة» هنا فوراً بدون أي تسجيل.",
+    templateBackBtn: "العودة للكاميرا المباشرة",
+    templateOpenExt: "فتح قالب v0 في تبويب ↗",
+    galleryTitle: "لقطات Nano Banana",
+    galleryEmpty: "التقط صورة من العدسة المباشرة أو ارفع صورة لتجربة فلاتر Nano Banana.",
+    downloadLabel: "تنزيل PNG",
+    removeLabel: "حذف اللقطة",
+    presetsLabel: "فلاتر Nano Banana",
+    liveReadyHint: "البث المباشر نشط — اضغط «التقاط صورة» لتجميد الإطار وتطبيق الفلتر.",
+  },
+  zh: {
+    nativeTab: "实时 AI 相机",
+    templateTab: "Nano Banana v0 模板",
+    statusLabels: {
+      checking: "检测相机中",
+      prompt: "等待授权",
+      granted: "相机已授权",
+      denied: "相机被阻止",
+      unsupported: "相机不可用",
+      insecure: "需要 HTTPS",
+    },
+    privacyTitle: "本地优先 WebRTC 相机与 Nano Banana 工作室",
+    privacyBody: "画面仅在本地浏览器画布中处理，除非点击下载或 MCP 视觉分析，否则不会上传。",
+    enableBtn: "开启相机",
+    retryBtn: "重试相机",
+    stopBtn: "停止相机",
+    flipBtn: "切换镜头",
+    mirrorBtn: "镜像",
+    timerBtn: "定时",
+    captureBtn: "拍照",
+    uploadBtn: "改为上传照片",
+    analyzeMcpBtn: "MCP 视觉分析",
+    guideToggleBtn: "权限指南",
+    guideTitle: "相机权限与故障排查指南",
+    platformTabs: {
+      chrome: "Chrome / 桌面",
+      safari: "Safari / iOS",
+      pi: "Pi 浏览器",
+    },
+    platformSteps: {
+      chrome: [
+        "1. 点击地址栏 axiomid.app 旁的锁或相机图标。",
+        "2. 将相机权限设为「允许」，然后点击下方「重试相机」。",
+        "3. macOS 用户请在 系统设置 → 隐私与安全性 → 相机 中允许浏览器。",
+      ],
+      safari: [
+        "1. 点击 Safari 地址栏「大小」图标 → 网站设置。",
+        "2. 将相机从「拒绝/询问」改为「允许」。",
+        "3. iOS 设备请在 设置 → Safari 浏览器 → 相机 中开启权限。",
+      ],
+      pi: [
+        "1. 在 Pi 浏览器中打开右上角菜单 (⋮) → 网站权限 → 相机。",
+        "2. 允许 https://www.axiomid.app 使用相机后返回 AuraOS。",
+        "3. 确认手机系统已授予 Pi Browser 应用相机权限。",
+      ],
+    },
+    errorTitles: {
+      denied: "相机权限被拒绝",
+      not_found: "未检测到相机设备",
+      in_use: "相机正被其他应用占用",
+      overconstrained: "分辨率不受支持",
+      insecure: "需要安全上下文 (HTTPS)",
+      unknown: "无法访问相机",
+    },
+    errorBodies: {
+      denied: "浏览器或系统阻止了相机访问。请按下方步骤为 axiomid.app 开启权限，或上传本地照片。",
+      not_found: "未找到可用摄像头。请连接相机设备或点击「改为上传照片」。",
+      in_use: "其他程序或标签页正在使用摄像头，请关闭后重试。",
+      overconstrained: "当前镜头不支持高清参数，点击「重试相机」将自动回退到兼容分辨率。",
+      insecure: "浏览器要求在 HTTPS 或 localhost 环境下才能启动 WebRTC 相机。",
+      unknown: "相机初始化失败，请检查权限或使用本地图片上传。",
+    },
+    templateNotice:
+      "提示：nano-banana-cam-20b129f6b2088fb9.v0.build 预览可能要求 Vercel 登录。可随时使用无需登录的「实时 AI 相机」。",
+    templateBackBtn: "切换回实时 AI 相机",
+    templateOpenExt: "新窗口打开 v0 模板 ↗",
+    galleryTitle: "Nano Banana 照片集",
+    galleryEmpty: "点击拍照或上传照片即可应用 Nano Banana 滤镜。",
+    downloadLabel: "下载 PNG",
+    removeLabel: "删除照片",
+    presetsLabel: "Nano Banana 风格滤镜",
+    liveReadyHint: "相机流已激活 — 点击「拍照」定格并保存滤镜画作。",
+  },
+  hi: {
+    nativeTab: "लाइव AI कैमरा",
+    templateTab: "Nano Banana v0 टेम्पलेट",
+    statusLabels: {
+      checking: "कैमरा जांच रहा है",
+      prompt: "अनुमति के लिए तैयार",
+      granted: "कैमरा स्वीकृत",
+      denied: "कैमरा अवरुद्ध",
+      unsupported: "कैमरा अनुपलब्ध",
+      insecure: "HTTPS आवश्यक",
+    },
+    privacyTitle: "लोकल-फर्स्ट WebRTC कैमरा और Nano Banana स्टूडियो",
+    privacyBody:
+      "फोटो आपके ब्राउज़र में ही रहते हैं और डाउनलोड या MCP विज़न विश्लेषण के बिना कहीं अपलोड नहीं होते।",
+    enableBtn: "कैमरा चालू करें",
+    retryBtn: "पुनः प्रयास करें",
+    stopBtn: "कैमरा रोकें",
+    flipBtn: "लेंस बदलें",
+    mirrorBtn: "मिरर",
+    timerBtn: "टाइमर",
+    captureBtn: "फोटो खींचें",
+    uploadBtn: "फोटो अपलोड करें",
+    analyzeMcpBtn: "MCP विज़न से जांचें",
+    guideToggleBtn: "अनुमति सहायता",
+    guideTitle: "कैमरा अनुमति और समस्या निवारण गाइड",
+    platformTabs: {
+      chrome: "Chrome / डेस्कटॉप",
+      safari: "Safari / iOS",
+      pi: "Pi ब्राउज़र",
+    },
+    platformSteps: {
+      chrome: [
+        "1. एड्रेस बार में axiomid.app के पास लॉक या कैमरा आइकन पर क्लिक करें।",
+        "2. कैमरा अनुमति को 'Allow' करें और नीचे 'पुनः प्रयास करें' दबाएं।",
+        "3. macOS पर System Settings → Privacy & Security → Camera जांचें।",
+      ],
+      safari: [
+        "1. Safari एड्रेस बार में 'AA' आइकन → Website Settings पर टैप करें।",
+        "2. Camera को 'Allow' पर सेट करें।",
+        "3. iOS पर Settings → Safari → Camera में अनुमति सक्षम करें।",
+      ],
+      pi: [
+        "1. Pi Browser में ऊपर-दाएं मेनू (⋮) → Site Permissions → Camera खोलें।",
+        "2. https://www.axiomid.app को कैमरा अनुमति दें।",
+        "3. सुनिश्चित करें कि फोन सेटिंग्स में Pi Browser के पास कैमरा एक्सेस है।",
+      ],
+    },
+    errorTitles: {
+      denied: "कैमरा अनुमति अस्वीकृत",
+      not_found: "कोई कैमरा डिवाइस नहीं मिला",
+      in_use: "कैमरा किसी अन्य ऐप में व्यस्त है",
+      overconstrained: "कैमरा रिज़ॉल्यूशन असमर्थित",
+      insecure: "सुरक्षित HTTPS कनेक्शन आवश्यक",
+      unknown: "कैमरा एक्सेस विफल",
+    },
+    errorBodies: {
+      denied:
+        "ब्राउज़र या OS ने कैमरा एक्सेस रोक दिया है। नीचे दिए गए चरण अपनाएं या स्थानीय फोटो अपलोड करें।",
+      not_found: "इस डिवाइस पर कोई कैमरा नहीं मिला। कैमरा जोड़ें या 'फोटो अपलोड करें' चुनें।",
+      in_use: "कोई अन्य ऐप या टैब कैमरा उपयोग कर रहा है। उसे बंद करके पुनः प्रयास करें।",
+      overconstrained: "HD रिज़ॉल्यूशन समर्थित नहीं है — सुरक्षित फ़ॉलबैक के लिए पुनः प्रयास करें।",
+      insecure: "वेब कैमरा चलाने के लिए HTTPS (या localhost) आवश्यक है।",
+      unknown: "कैमरा शुरू करने में त्रुटि हुई। अनुमति जांचें या फोटो अपलोड करें।",
+    },
+    templateNotice:
+      "नोट: nano-banana-cam-20b129f6b2088fb9.v0.build प्रीव्यू में Vercel लॉगिन मांगा जा सकता है। बिना लॉगिन के 'लाइव AI कैमरा' का उपयोग करें।",
+    templateBackBtn: "लाइव AI कैमरा पर लौटें",
+    templateOpenExt: "v0 टेम्पलेट खोलें ↗",
+    galleryTitle: "Nano Banana कैप्चर",
+    galleryEmpty: "फोटो खींचें या अपलोड करें और Nano Banana प्रीसेट आज़माएं।",
+    downloadLabel: "PNG डाउनलोड करें",
+    removeLabel: "हटाएं",
+    presetsLabel: "Nano Banana फ़िल्टर प्रीसेट",
+    liveReadyHint: "लाइव कैमरा चालू है — फ़िल्टर के साथ सेव करने के लिए 'फोटो खींचें' दबाएं।",
+  },
+};
+
+function mapMediaError(err: unknown): CameraErrorKind {
+  const name =
+    typeof err === "object" && err !== null && "name" in err
+      ? String((err as { name: unknown }).name)
+      : "";
+  switch (name) {
+    case "NotAllowedError":
+    case "PermissionDeniedError":
+      return "denied";
+    case "NotFoundError":
+    case "DevicesNotFoundError":
+      return "not_found";
+    case "NotReadableError":
+    case "TrackStartError":
+      return "in_use";
+    case "OverconstrainedError":
+      return "overconstrained";
+    case "SecurityError":
+      return "insecure";
+    default:
+      return "unknown";
+  }
+}
+
+function stopMediaStream(stream: MediaStream | null): void {
+  if (!stream) return;
+  for (const track of stream.getTracks()) {
+    try {
+      track.stop();
+    } catch {
+      // Ignore already-stopped track cleanup failures
+    }
+  }
+}
+
+function safePlayVideo(videoEl: HTMLVideoElement | null): void {
+  if (!videoEl || typeof videoEl.play !== "function") return;
+  try {
+    const playPromise = videoEl.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      void playPromise.catch(() => {});
+    }
+  } catch {
+    // Ignore autoplay restriction or unimplemented media play in headless DOM
+  }
+}
+
+const emptySubscribe = () => () => {};
+
+function getEnvCapabilitiesSnapshot(): string {
+  if (typeof window === "undefined") return "ok:chrome";
+  const insecure = window.isSecureContext === false;
+  const unsupported = typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia;
+  const ua = typeof navigator !== "undefined" && typeof navigator.userAgent === "string" ? navigator.userAgent : "";
+  const platform: CameraGuidePlatform = /PiBrowser/i.test(ua)
+    ? "pi"
+    : /Safari/i.test(ua) && !/Chrome|Chromium/i.test(ua)
+      ? "safari"
+      : "chrome";
+  const cap = insecure ? "insecure" : unsupported ? "unsupported" : "ok";
+  return `${cap}:${platform}`;
+}
+
+export function AiCameraStudioPanel({
+  lang,
+  templateUrl,
+  isMinimized = false,
+  onRunVisionMcp,
+}: AiCameraStudioPanelProps) {
+  const copy = CAMERA_COPY[lang];
+  const envSnap = useSyncExternalStore(emptySubscribe, getEnvCapabilitiesSnapshot, () => "ok:chrome");
+  const [capState, detectedPlatform] = envSnap.split(":") as ["ok" | "insecure" | "unsupported", CameraGuidePlatform];
+  const [studioMode, setStudioMode] = useState<"native" | "template">("native");
+  const [permState, setPermState] = useState<CameraPermissionState>("checking");
+  const [errorKind, setErrorKind] = useState<CameraErrorKind | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [manualGuidePlatform, setManualGuidePlatform] = useState<CameraGuidePlatform | null>(null);
+  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
+  const [mirrored, setMirrored] = useState(true);
+  const [timerSeconds, setTimerSeconds] = useState<0 | 3>(0);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const [preset, setPreset] = useState<NanoBananaPresetId>("nano-banana");
+  const [cameraActive, setCameraActive] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const userTriggeredRef = useRef(false);
+
+  const guidePlatform = manualGuidePlatform ?? detectedPlatform;
+  const effectivePermState: CameraPermissionState =
+    capState === "insecure" ? "insecure" : capState === "unsupported" ? "unsupported" : permState;
+
+  const clearShutterTimer = useCallback(() => {
+    if (timerIntervalRef.current) {
+      clearInterval(timerIntervalRef.current);
+      timerIntervalRef.current = null;
+    }
+    setCountdown(null);
+  }, []);
+
+  const stopHardwareStream = useCallback(() => {
+    if (timerIntervalRef.current) {
+      clearInterval(timerIntervalRef.current);
+      timerIntervalRef.current = null;
+    }
+    stopMediaStream(streamRef.current);
+    streamRef.current = null;
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
+  const releaseStream = useCallback(() => {
+    clearShutterTimer();
+    stopHardwareStream();
+    setCameraActive(false);
+  }, [clearShutterTimer, stopHardwareStream]);
+
+  // Probe Permissions API asynchronously when browser supports secure getUserMedia
+  useEffect(() => {
+    if (capState !== "ok") return;
+    let cancelled = false;
+    let permStatus: PermissionStatus | null = null;
+
+    const probePermissions = async () => {
+      try {
+        if (navigator.permissions?.query) {
+          const queryDescriptor = { name: "camera" } as unknown as PermissionDescriptor;
+          permStatus = await navigator.permissions.query(queryDescriptor);
+          if (cancelled || userTriggeredRef.current) return;
+          if (
+            permStatus.state === "granted" ||
+            permStatus.state === "denied" ||
+            permStatus.state === "prompt"
+          ) {
+            setPermState(permStatus.state);
+            if (permStatus.state === "denied") {
+              setErrorKind("denied");
+              setGuideOpen(true);
+            }
+          } else {
+            setPermState("prompt");
+          }
+          permStatus.onchange = () => {
+            if (!permStatus || cancelled) return;
+            setPermState(permStatus.state);
+            if (permStatus.state === "denied") {
+              setErrorKind("denied");
+              setGuideOpen(true);
+            } else if (permStatus.state === "granted") {
+              setErrorKind(null);
+            }
+          };
+          return;
+        }
+      } catch {
+        // Safari/Firefox may reject query({ name: 'camera' }) -> fallback cleanly to prompt
+      }
+      if (!cancelled && !userTriggeredRef.current) {
+        setPermState("prompt");
+      }
+    };
+
+    void probePermissions();
+    return () => {
+      cancelled = true;
+      if (permStatus) {
+        permStatus.onchange = null;
+      }
+    };
+  }, [capState]);
+
+  // Release camera tracks immediately when window minimizes or unmounts (privacy LED off)
+  useEffect(() => {
+    if (!isMinimized) return;
+    stopHardwareStream();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        setCountdown(null);
+        setCameraActive(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isMinimized, stopHardwareStream]);
+
+  useEffect(() => {
+    return () => {
+      if (timerIntervalRef.current) {
+        clearInterval(timerIntervalRef.current);
+      }
+      stopHardwareStream();
+    };
+  }, [stopHardwareStream]);
+
+  const attachStream = useCallback((stream: MediaStream) => {
+    stopMediaStream(streamRef.current);
+    streamRef.current = stream;
+    setCameraActive(true);
+    setPermState("granted");
+    setErrorKind(null);
+    setGuideOpen(false);
+    if (videoRef.current) {
+      videoRef.current.srcObject = stream;
+      safePlayVideo(videoRef.current);
+    }
+  }, []);
+
+  // Re-attach srcObject if video element mounts right after cameraActive toggles true
+  useEffect(() => {
+    if (cameraActive && videoRef.current && streamRef.current && videoRef.current.srcObject !== streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      safePlayVideo(videoRef.current);
+    }
+  }, [cameraActive, studioMode]);
+
+  const startCamera = useCallback(
+    async (requestedFacing: "user" | "environment" = facingMode) => {
+      userTriggeredRef.current = true;
+      if (typeof window !== "undefined" && window.isSecureContext === false) {
+        setPermState("insecure");
+        setErrorKind("insecure");
+        setGuideOpen(true);
+        return;
+      }
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        setPermState("unsupported");
+        setErrorKind("not_found");
+        setGuideOpen(true);
+        return;
+      }
+
+      setStarting(true);
+      setErrorKind(null);
+      releaseStream();
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: requestedFacing },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+          audio: false,
+        });
+        attachStream(stream);
+      } catch (firstErr) {
+        const firstKind = mapMediaError(firstErr);
+        if (firstKind === "overconstrained") {
+          try {
+            const fallbackStream = await navigator.mediaDevices.getUserMedia({
+              video: true,
+              audio: false,
+            });
+            attachStream(fallbackStream);
+            setStarting(false);
+            return;
+          } catch (retryErr) {
+            const retryKind = mapMediaError(retryErr);
+            setErrorKind(retryKind);
+            if (retryKind === "denied") setPermState("denied");
+            setGuideOpen(true);
+            setStarting(false);
+            return;
+          }
+        }
+        setErrorKind(firstKind);
+        if (firstKind === "denied") {
+          setPermState("denied");
+        } else if (firstKind === "insecure") {
+          setPermState("insecure");
+        }
+        setGuideOpen(true);
+      } finally {
+        setStarting(false);
+      }
+    },
+    [attachStream, facingMode, releaseStream],
+  );
+
+  const activePreset = PRESETS.find((p) => p.id === preset) ?? PRESETS[1];
+
+  const captureFrameNow = useCallback(() => {
+    const videoEl = videoRef.current;
+    if (!videoEl || !cameraActive) return;
+
+    const width = videoEl.videoWidth > 0 ? videoEl.videoWidth : 1280;
+    const height = videoEl.videoHeight > 0 ? videoEl.videoHeight : 720;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    if (activePreset.cssFilter !== "none") {
+      ctx.filter = activePreset.cssFilter;
+    }
+    if (mirrored && facingMode === "user") {
+      ctx.translate(width, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(videoEl, 0, 0, width, height);
+
+    const dataUrl = canvas.toDataURL("image/png");
+    const photo: CapturedPhoto = {
+      id: `cam-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      dataUrl,
+      preset,
+      width,
+      height,
+      createdAt: new Date().toISOString(),
+    };
+    setPhotos((prev) => [photo, ...prev].slice(0, 8));
+  }, [activePreset.cssFilter, cameraActive, facingMode, mirrored, preset]);
+
+  const handleCaptureClick = () => {
+    if (!cameraActive || countdown !== null) return;
+    if (timerSeconds === 0) {
+      captureFrameNow();
+      return;
+    }
+    let remaining = timerSeconds;
+    setCountdown(remaining);
+    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+    timerIntervalRef.current = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        if (timerIntervalRef.current) {
+          clearInterval(timerIntervalRef.current);
+          timerIntervalRef.current = null;
+        }
+        setCountdown(null);
+        captureFrameNow();
+      } else {
+        setCountdown(remaining);
+      }
+    }, 1000);
+  };
+
+  const handleFlipCamera = () => {
+    const nextFacing = facingMode === "user" ? "environment" : "user";
+    setFacingMode(nextFacing);
+    setMirrored(nextFacing === "user");
+    if (cameraActive) {
+      void startCamera(nextFacing);
+    }
+  };
+
+  const handleUploadFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      if (!result) return;
+      setPhotos((prev) => [
+        {
+          id: `up-${Date.now()}`,
+          dataUrl: result,
+          preset,
+          width: 1024,
+          height: 1024,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ].slice(0, 8));
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const statusTone =
+    effectivePermState === "granted"
+      ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
+      : effectivePermState === "denied" || effectivePermState === "insecure"
+        ? "border-rose-400/35 bg-rose-500/15 text-rose-200"
+        : effectivePermState === "unsupported"
+          ? "border-amber-400/35 bg-amber-500/15 text-amber-200"
+          : "border-cyan-400/35 bg-cyan-500/15 text-cyan-200";
+
+  return (
+    <div data-testid="ai-camera-studio" className="space-y-3">
+      {/* Studio Mode Tabs + Permission Status Pill (Mobile & Desktop responsive) */}
+      <div className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/50 p-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="grid grid-cols-2 items-center gap-1 rounded-full border border-white/10 bg-black/45 p-0.5 sm:flex">
+          <button
+            type="button"
+            data-testid="camera-mode-native"
+            onClick={() => setStudioMode("native")}
+            className={`min-h-9 rounded-full px-3 py-1.5 font-sans text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 sm:min-h-0 sm:py-1 sm:text-[11px] ${
+              studioMode === "native"
+                ? "bg-amber-400/25 text-amber-100 ring-1 ring-inset ring-amber-300/40"
+                : "text-white/65 hover:text-white"
+            }`}
+          >
+            {copy.nativeTab}
+          </button>
+          <button
+            type="button"
+            data-testid="camera-mode-template"
+            onClick={() => {
+              clearShutterTimer();
+              setStudioMode("template");
+            }}
+            className={`min-h-9 rounded-full px-3 py-1.5 font-sans text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 sm:min-h-0 sm:py-1 sm:text-[11px] ${
+              studioMode === "template"
+                ? "bg-cyan-500/20 text-cyan-100 ring-1 ring-inset ring-cyan-400/40"
+                : "text-white/65 hover:text-white"
+            }`}
+          >
+            {copy.templateTab}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end">
+          <span
+            data-testid="camera-permission-status"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold sm:py-0.5 ${statusTone}`}
+          >
+            {effectivePermState === "granted" ? (
+              <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+            ) : (
+              <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
+            )}
+            {copy.statusLabels[effectivePermState]}
+          </span>
+          <button
+            type="button"
+            data-testid="camera-guide-toggle-btn"
+            onClick={() => setGuideOpen((open) => !open)}
+            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-white/15 bg-white/5 px-3 py-1 font-sans text-[11px] font-medium text-white/85 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 sm:min-h-0 sm:px-2.5 sm:py-0.5 sm:text-[10px]"
+          >
+            <HelpCircle className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
+            {copy.guideToggleBtn}
+          </button>
+        </div>
+      </div>
+
+      {/* Interactive Camera Permission Recovery Guide (works in both Native and Template modes) */}
+      {(guideOpen || errorKind !== null || effectivePermState === "denied") && (
+        <div
+          data-testid="camera-permission-guide"
+          className="rounded-xl border border-amber-400/30 bg-amber-500/[0.08] p-3 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 font-sans text-xs font-semibold text-amber-100">
+              <ShieldAlert className="h-4 w-4 text-amber-300" aria-hidden="true" />
+              {copy.guideTitle}
+            </span>
+            <div className="flex items-center gap-1">
+              {(["chrome", "safari", "pi"] as const).map((platform) => (
+                <button
+                  key={platform}
+                  type="button"
+                  data-testid={`camera-guide-tab-${platform}`}
+                  onClick={() => setManualGuidePlatform(platform)}
+                  className={`rounded-lg border px-2 py-1 font-mono text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
+                    guidePlatform === platform
+                      ? "border-amber-300/50 bg-amber-400/20 text-white"
+                      : "border-white/10 bg-black/30 text-white/65 hover:text-white"
+                  }`}
+                >
+                  {copy.platformTabs[platform]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <ul className="space-y-1 font-sans text-[11px] text-white/80">
+            {copy.platformSteps[guidePlatform].map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Hidden File Input Fallback (gallery picker independent of live camera) */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleUploadFile}
+        data-testid="camera-file-input"
+        className="hidden"
+      />
+
+      {studioMode === "template" ? (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 font-sans text-[11px] text-amber-100">
+            <span className="flex-1 min-w-[200px]">{copy.templateNotice}</span>
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setStudioMode("native")}
+                className="rounded-lg border border-amber-300/40 bg-amber-400/20 px-2.5 py-1 font-mono text-[10px] font-semibold text-white hover:bg-amber-400/30"
+              >
+                {copy.templateBackBtn}
+              </button>
+              <a
+                href={templateUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 font-mono text-[10px] text-white hover:bg-white/20"
+              >
+                {copy.templateOpenExt}
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-xl border border-amber-400/25 bg-[#050811] shadow-[0_14px_45px_rgba(0,0,0,0.65)]">
+            <iframe
+              src={templateUrl}
+              title={copy.templateTab}
+              data-testid="nano-banana-template-iframe"
+              loading="lazy"
+              allow="camera *; microphone *; clipboard-write"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+              className="h-[60dvh] min-h-[360px] max-h-[600px] w-full border-0 bg-[#050811] sm:h-[440px]"
+            />
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Live Viewfinder / Pre-Permission Card (Portrait-friendly on mobile, 16:9 on desktop) */}
+          <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-[#070a14] shadow-[0_16px_48px_rgba(0,0,0,0.65)]">
+            {cameraActive ? (
+              <div className="relative flex aspect-[3/4] max-h-[54dvh] w-full items-center justify-center bg-black sm:aspect-video sm:max-h-[380px]">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  data-testid="ai-camera-video"
+                  className="h-full w-full object-cover transition-[filter] duration-200"
+                  style={{
+                    filter: activePreset.cssFilter,
+                    transform: mirrored && facingMode === "user" ? "scaleX(-1)" : undefined,
+                  }}
+                />
+                {countdown !== null && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/45 backdrop-blur-[2px]">
+                    <span className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-amber-300 bg-black/75 font-mono text-3xl font-bold text-amber-200 shadow-lg">
+                      {countdown}
+                    </span>
+                  </div>
+                )}
+                <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-black/65 px-2.5 py-1 font-mono text-[10px] text-emerald-200 backdrop-blur-md">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+                  <span>{activePreset.label[lang]}</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label={copy.flipBtn}
+                  onClick={handleFlipCamera}
+                  className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white backdrop-blur-md transition-transform hover:bg-black/80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 sm:hidden"
+                >
+                  <SwitchCamera className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-3.5 px-4 py-10 text-center sm:py-9">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-400/35 bg-gradient-to-br from-amber-400/25 via-yellow-400/15 to-cyan-500/20 text-amber-200 shadow-[0_10px_28px_rgba(250,204,21,0.2)]">
+                  <Camera className="h-8 w-8" aria-hidden="true" />
+                </div>
+                <div className="max-w-md space-y-1.5">
+                  <h3 className="font-sans text-base font-semibold text-white sm:text-sm">
+                    {errorKind ? copy.errorTitles[errorKind] : copy.privacyTitle}
+                  </h3>
+                  <p className="font-sans text-xs leading-relaxed text-white/75">
+                    {errorKind ? copy.errorBodies[errorKind] : copy.privacyBody}
+                  </p>
+                </div>
+                <div className="flex w-full max-w-xs flex-col items-stretch justify-center gap-2 pt-1 sm:w-auto sm:max-w-none sm:flex-row sm:items-center">
+                  <button
+                    type="button"
+                    disabled={starting}
+                    data-testid="camera-enable-btn"
+                    onClick={() => void startCamera(facingMode)}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-300/50 bg-gradient-to-r from-amber-500/35 to-yellow-500/25 px-5 py-2.5 font-sans text-sm font-semibold text-white shadow-sm transition-all hover:from-amber-500/45 hover:to-yellow-500/35 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 disabled:opacity-50 sm:min-h-0 sm:px-4 sm:py-2 sm:text-xs"
+                  >
+                    {starting ? (
+                      <RefreshCw className="h-4 w-4 animate-spin sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Camera className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                    )}
+                    {errorKind ? copy.retryBtn : copy.enableBtn}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="camera-upload-trigger"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-4 py-2.5 font-sans text-sm font-medium text-white/90 transition-colors hover:bg-white/[0.15] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 sm:min-h-0 sm:px-3.5 sm:py-2 sm:text-xs"
+                  >
+                    <ImagePlus className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                    {copy.uploadBtn}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Studio Shutter & Lens Controls (Touch-friendly 44px targets on mobile) */}
+          <div className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/50 p-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start sm:gap-1.5">
+              {cameraActive ? (
+                <>
+                  <button
+                    type="button"
+                    data-testid="camera-capture-btn"
+                    disabled={countdown !== null}
+                    onClick={handleCaptureClick}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-amber-300/75 bg-gradient-to-r from-amber-500/40 to-yellow-500/30 px-5 py-2 font-sans text-xs font-bold text-white shadow-[0_0_20px_rgba(250,204,21,0.25)] transition-all hover:from-amber-500/50 hover:to-yellow-500/40 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-50 sm:min-h-9 sm:px-4 sm:py-1.5"
+                  >
+                    <Camera className="h-4 w-4" aria-hidden="true" />
+                    {copy.captureBtn}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="camera-flip-btn"
+                    onClick={handleFlipCamera}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 font-mono text-[11px] text-white/90 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 sm:min-h-0 sm:px-2.5 sm:text-[10px]"
+                  >
+                    <SwitchCamera className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                    {copy.flipBtn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMirrored((m) => !m)}
+                    aria-pressed={mirrored}
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 sm:min-h-0 sm:px-2.5 sm:text-[10px] ${
+                      mirrored
+                        ? "border-cyan-400/40 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25"
+                        : "border-white/15 bg-white/5 text-white/75 hover:bg-white/15"
+                    }`}
+                  >
+                    <FlipHorizontal className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                    {copy.mirrorBtn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTimerSeconds((t) => (t === 0 ? 3 : 0))}
+                    aria-pressed={timerSeconds === 3}
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 sm:min-h-0 sm:px-2.5 sm:text-[10px] ${
+                      timerSeconds === 3
+                        ? "border-amber-400/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
+                        : "border-white/15 bg-white/5 text-white/75 hover:bg-white/15"
+                    }`}
+                  >
+                    <Timer className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                    {copy.timerBtn}: {timerSeconds}s
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="camera-stop-btn"
+                    onClick={releaseStream}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 font-mono text-[11px] text-rose-200 transition-colors hover:bg-rose-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/70 sm:min-h-0 sm:px-2.5 sm:text-[10px]"
+                  >
+                    <VideoOff className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                    {copy.stopBtn}
+                  </button>
+                </>
+              ) : (
+                <span className="font-mono text-[10px] text-white/55">
+                  {copy.presetsLabel}
+                </span>
+              )}
+            </div>
+
+            {onRunVisionMcp && (
+              <button
+                type="button"
+                data-testid="camera-mcp-vision-btn"
+                onClick={() =>
+                  onRunVisionMcp({
+                    preset,
+                    facingMode,
+                    captures: photos.length,
+                    mode: "nano-banana-studio",
+                  })
+                }
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 sm:min-h-0 sm:px-3 sm:text-[10px]"
+              >
+                <Sparkles className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
+                {copy.analyzeMcpBtn}
+              </button>
+            )}
+          </div>
+
+          {cameraActive && (
+            <p className="font-mono text-[10px] text-emerald-300/80 px-1">
+              {copy.liveReadyHint}
+            </p>
+          )}
+
+          {/* 7 Nano Banana Filter Presets (Horizontal swipe strip on mobile, wrapped on desktop) */}
+          <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+            {PRESETS.map((item) => {
+              const selected = preset === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={`camera-preset-${item.id}`}
+                  aria-pressed={selected}
+                  onClick={() => setPreset(item.id)}
+                  className={`min-h-9 shrink-0 rounded-full border px-3 py-1.5 font-sans text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 sm:min-h-0 sm:px-2.5 sm:py-1 sm:text-[11px] ${
+                    selected
+                      ? `${item.badgeColor} ring-1 ring-inset ring-white/25`
+                      : "border-white/10 bg-white/[0.04] text-white/65 hover:bg-white/[0.09] hover:text-white"
+                  }`}
+                >
+                  {item.label[lang]}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Captured Photo Gallery */}
+          <div data-testid="camera-gallery" className="space-y-2">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-white/55">
+              {copy.galleryTitle} ({photos.length})
+            </div>
+            {photos.length === 0 ? (
+              <div className="rounded-xl border border-white/10 bg-black/40 p-3 text-center font-sans text-[11px] text-white/50">
+                {copy.galleryEmpty}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {photos.map((photo) => (
+                  <div
+                    key={photo.id}
+                    className="group relative overflow-hidden rounded-xl border border-white/15 bg-black/60"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={photo.dataUrl}
+                      alt={`Nano Banana ${photo.preset}`}
+                      className="h-24 w-full object-cover"
+                    />
+                    <div className="flex items-center justify-between gap-1 bg-black/75 px-2 py-1 text-[10px]">
+                      <a
+                        href={photo.dataUrl}
+                        download={`aura-${photo.preset}-${photo.id}.png`}
+                        aria-label={copy.downloadLabel}
+                        className="inline-flex items-center gap-1 font-mono text-cyan-300 hover:text-cyan-200"
+                      >
+                        <Download className="h-3 w-3" aria-hidden="true" />
+                        PNG
+                      </a>
+                      <button
+                        type="button"
+                        aria-label={copy.removeLabel}
+                        onClick={() =>
+                          setPhotos((prev) => prev.filter((item) => item.id !== photo.id))
+                        }
+                        className="rounded p-0.5 text-white/55 hover:text-rose-300"
+                      >
+                        <Trash2 className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

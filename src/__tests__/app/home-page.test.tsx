@@ -3,10 +3,10 @@
  *
  * The landing is now a full-viewport desktop:
  * - ambient particle canvas (DesktopCanvas) + blurred orbs + cyan grid
- * - desktop icon grid (DesktopIcons): all 16 Aura OS MCP desktop apps
+ * - desktop icon grid (DesktopIcons): all 17 Aura OS MCP desktop apps
  *   wired live (including AI Agents -> /dashboard, AI Notes -> memory.axiomid.app,
- *   AI Terminal -> harness.axiomid.app, AI Assistant -> eve-pai-agent.vercel.app,
- *   Axiom Reset -> axiom-reset.vercel.app, Settings -> /dashboard/settings)
+ *   AI Assistant -> eve.axiomid.app, AI Camera -> Nano Banana Cam Studio,
+ *   AI Trading -> trade.axiomid.app, AI Agency -> agency.axiomid.app, Settings -> /dashboard/settings)
  * - taskbar (DesktopTaskbar) with logo, status pill and live clock
  * - brand strip removed from the desktop (taskbar owns the bottom chrome)
  */
@@ -127,9 +127,22 @@ describe("Home — Aura OS Desktop (English)", () => {
     expect(screen.getByRole("link", { name: "AI Notes" })).toHaveAttribute("href", "https://memory.axiomid.app");
   });
 
-  it("wires AI Terminal to the harness forge", async () => {
+  it("wires AI Camera, AI Trading, and AI Agency and removes Axiom Reset & AI Terminal", async () => {
     await renderHome();
-    expect(screen.getByRole("link", { name: "AI Terminal" })).toHaveAttribute("href", "https://harness.axiomid.app");
+    expect(screen.getByRole("link", { name: "AI Camera" })).toHaveAttribute(
+      "href",
+      "https://camera.axiomid.app",
+    );
+    expect(screen.getByRole("link", { name: "AI Trading" })).toHaveAttribute(
+      "href",
+      "https://trade.axiomid.app/",
+    );
+    expect(screen.getByRole("link", { name: "AI Agency" })).toHaveAttribute(
+      "href",
+      "https://agency.axiomid.app/",
+    );
+    expect(screen.queryByRole("link", { name: "Axiom Reset" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "AI Terminal" })).not.toBeInTheDocument();
   });
 
   it("wires Settings to the dashboard settings", async () => {
@@ -152,13 +165,9 @@ describe("Home — Aura OS Desktop (English)", () => {
       "href",
       "https://agdp.axiomid.app",
     );
-    expect(screen.getByRole("link", { name: "AI Assistant" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "PAI Agent" })).toHaveAttribute(
       "href",
-      "https://eve.axiomid.app",
-    );
-    expect(screen.getByRole("link", { name: "Axiom Reset" })).toHaveAttribute(
-      "href",
-      "https://reset.axiomid.app",
+      "https://pai.axiomid.app",
     );
     expect(screen.queryByText("Soon")).not.toBeInTheDocument();
   });

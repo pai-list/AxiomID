@@ -28,6 +28,7 @@ import {
   ECOSYSTEM_PROVIDERS,
   EVE_ASSISTANT_URL,
   MCP_APPS_CATALOG,
+  NANO_BANANA_TEMPLATE_URL,
   isDesktopAppId,
   type DesktopAppId,
 } from "./mcp-apps-catalog";
@@ -40,6 +41,7 @@ import {
 } from "./subdomains-catalog";
 import { APP_GRADIENTS, SubdomainIcon } from "./SubdomainIcons";
 import { AURA_APPS, buildAuraEmbedUrl, isCoreAuraAppId } from "./aura-apps";
+import { AiCameraStudioPanel } from "./AiCameraStudioPanel";
 import { AuraAppWindow } from "./AuraAppWindow";
 import { ConnectUserAIModal } from "./ConnectUserAIModal";
 import { SkillsMcpStudioPanel } from "./SkillsMcpStudioPanel";
@@ -318,10 +320,10 @@ const COPY: Record<Language, WindowCopy> = {
       ],
     },
     eve: {
-      badge: "Eve PAI Agent",
+      badge: "PAI Agent",
       reload: "Reload",
       openFullApp: "Open Full App",
-      iframeTitle: "Eve PAI Agent — AuraOS AI Assistant",
+      iframeTitle: "PAI Agent — AuraOS Sovereign AI Assistant",
       mcpPlaceholder: "Run local MCP context_get probe (JSON-RPC 2.0)...",
       mcpSubmit: "Ask MCP",
     },
@@ -436,10 +438,10 @@ const COPY: Record<Language, WindowCopy> = {
       ],
     },
     eve: {
-      badge: "المساعد إيف (Eve PAI)",
+      badge: "وكيل باي (PAI Agent)",
       reload: "إعادة التحميل",
       openFullApp: "فتح التطبيق بالكامل",
-      iframeTitle: "المساعد الذكي إيف (Eve) — AuraOS",
+      iframeTitle: "وكيل باي (PAI Agent) — AuraOS",
       mcpPlaceholder: "فحص سياق MCP المحلي context_get (JSON-RPC 2.0)...",
       mcpSubmit: "فحص MCP",
     },
@@ -554,10 +556,10 @@ const COPY: Record<Language, WindowCopy> = {
       ],
     },
     eve: {
-      badge: "Eve PAI 智能体",
+      badge: "PAI 智能体",
       reload: "重新加载",
       openFullApp: "打开完整应用",
-      iframeTitle: "Eve PAI 智能体 — AuraOS AI 助手",
+      iframeTitle: "PAI 智能体 — AuraOS AI 助手",
       mcpPlaceholder: "执行本地 MCP context_get 探测 (JSON-RPC 2.0)...",
       mcpSubmit: "调用 MCP",
     },
@@ -672,10 +674,10 @@ const COPY: Record<Language, WindowCopy> = {
       ],
     },
     eve: {
-      badge: "Eve PAI एजेंट",
+      badge: "PAI एजेंट",
       reload: "रीलोड करें",
       openFullApp: "पूरा ऐप खोलें",
-      iframeTitle: "Eve PAI एजेंट — AuraOS AI असिस्टेंट",
+      iframeTitle: "PAI एजेंट — AuraOS AI असिस्टेंट",
       mcpPlaceholder: "लोकल MCP context_get प्रोब चलाएं (JSON-RPC 2.0)...",
       mcpSubmit: "MCP चलाएं",
     },
@@ -719,7 +721,9 @@ const DEFAULT_NOTES: AiNote[] = [
 
 const DEFAULT_LIVE_APPS = new Set<DesktopAppId>([
   "assistant",
-  "axiom_reset",
+  "camera",
+  "trading",
+  "agency",
   "gspace",
   "skills",
   "mcp",
@@ -756,14 +760,14 @@ function saveNotes(notes: AiNote[]): void {
 }
 
 function loadPinnedSubdomains(): string[] {
-  if (typeof window === "undefined") return ["eve", "reset", "gspace", "skills"];
+  if (typeof window === "undefined") return ["eve", "gspace", "skills", "mcp"];
   try {
     const raw = window.localStorage.getItem(PINNED_SUBDOMAINS_KEY);
-    if (!raw) return ["eve", "reset", "gspace", "skills"];
+    if (!raw) return ["eve", "gspace", "skills", "mcp"];
     const parsed = JSON.parse(raw) as unknown;
     return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
   } catch {
-    return ["eve", "reset", "gspace", "skills"];
+    return ["eve", "gspace", "skills", "mcp"];
   }
 }
 
@@ -1117,7 +1121,7 @@ function DesktopWindowManagerInner({
       if (cmd === "vercel" || cmd === "cloudflare" || cmd === "pi" || cmd === "google") {
         const msgMap: Record<string, string> = {
           vercel: "▲ Vercel Cloud: Next.js 16 · AI SDK · Fluid Compute · Firecracker Sandbox [READY]",
-          cloudflare: "☁ Cloudflare Edge: Workers · Durable Objects · D1 · R2 · Vectorize (25 *.axiomid.app) [READY]",
+          cloudflare: "☁ Cloudflare Edge: Workers · Durable Objects · D1 · R2 · Vectorize (26 *.axiomid.app) [READY]",
           pi: "π Pi Network: Pi KYC Oracle · Pi Wallet Escrow · x402 Fuel Caps · W3C DID [READY]",
           google: "✦ Google AI: Gemini 2.5 · ADK · A2A Protocol · PublicMCP Bridge [READY]",
         };
@@ -1511,12 +1515,12 @@ function DesktopWindowManagerInner({
     const coreApp = isCoreAuraAppId(activeApp) ? AURA_APPS[activeApp] : null;
     const isIframeCoreApp = coreApp?.kind === "iframe";
 
-    // The 4 native modals stay native; the 6 navigating icons (gspace, skills, mcp, earn, learn, settings) open as iframe windows
+    // The 4 native modals stay native; the 8 navigating icons (gspace, skills, mcp, earn, learn, settings, trading, agency) open as iframe windows
     const isCustomCoreApp =
-      activeApp === "terminal" ||
       activeApp === "notes" ||
       activeApp === "agents" ||
-      activeApp === "subdomains";
+      activeApp === "subdomains" ||
+      (activeApp === "code" && standalone);
 
     const activeTab: WindowTab = appTabs[activeApp] ?? getDefaultWindowTab(activeApp);
     const inSubdomainPreview = activeApp === "subdomains" && selectedSubdomain !== null;
@@ -1540,12 +1544,13 @@ function DesktopWindowManagerInner({
     const eveVisible = activeApp === "assistant" && activeTab === "live";
     const hasIframe =
       activeTab === "live" &&
+      activeApp !== "camera" &&
       activeEmbeddable &&
       (Boolean(embedIframeUrl) || activeApp === "assistant");
 
     const title = inSubdomainPreview
       ? selectedSubdomain.locales[lang].name
-      : activeApp === "terminal"
+      : activeApp === "code" && standalone
         ? copy.terminal.title
         : activeApp === "notes"
           ? copy.notes.title
@@ -1559,7 +1564,7 @@ function DesktopWindowManagerInner({
 
     const subtitle = inSubdomainPreview
       ? `${selectedSubdomain.host} · ${selectedSubdomain.locales[lang].tagline}`
-      : activeApp === "terminal"
+      : activeApp === "code" && standalone
         ? copy.terminal.subtitle
         : activeApp === "notes"
           ? copy.notes.subtitle
@@ -1588,21 +1593,23 @@ function DesktopWindowManagerInner({
     const headerRightExtra = (
       <>
         {standalone && (
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            AuraOS Desktop
-          </Link>
-        )}
-        {activeApp === "terminal" && !standalone && (
-          <a
-            href="/harness"
-            className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-          >
-            {copy.openFullPage}
-          </a>
+          activeApp === "camera" ? (
+            <a
+              href="https://www.axiomid.app"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              AuraOS Desktop
+            </a>
+          ) : (
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              AuraOS Desktop
+            </Link>
+          )
         )}
         {activeApp === "notes" && !standalone && (
           <a
@@ -1768,8 +1775,8 @@ function DesktopWindowManagerInner({
           </div>
         )}
 
-        {/* Custom Core App: AI Terminal (when on mcp/default workspace) */}
-        {activeApp === "terminal" && activeTab === "mcp" && (
+        {/* Custom Core App: Standalone Harness Forge Shell (/harness) */}
+        {activeApp === "code" && standalone && activeTab === "mcp" && (
           <>
             <div className="flex flex-wrap gap-1.5">
               {(["help", "status", "truth-check", "evals", "sandbox", "memory", "agents", "clear"] as const).map(
@@ -1978,7 +1985,7 @@ function DesktopWindowManagerInner({
               </button>
               <button
                 type="button"
-                onClick={() => openApp("terminal")}
+                onClick={() => openApp("code")}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
                 <Terminal className="h-3.5 w-3.5" />
@@ -2058,7 +2065,7 @@ function DesktopWindowManagerInner({
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => openApp("terminal")}
+                  onClick={() => openApp("code")}
                   className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
                   <Terminal className="h-3.5 w-3.5" />
@@ -2147,6 +2154,7 @@ function DesktopWindowManagerInner({
                     title={selectedSubdomain.locales[lang].name}
                     data-testid={`live-app-iframe-${selectedSubdomain.id}`}
                     loading="lazy"
+                    allow={selectedSubdomain.id === "camera" ? "camera; microphone; clipboard-write" : undefined}
                     sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
                     className="h-[400px] w-full border-0 bg-[#050811]"
                   />
@@ -2361,9 +2369,22 @@ function DesktopWindowManagerInner({
           )
         )}
 
-        {/* Generic Live View for Embeddable Subdomain / Web Apps (including the 6 ?embed=aura iframe portals) */}
+        {/* Custom Core App: AI Camera Studio (Nano Banana Cam + Local WebRTC + Permission Guide) */}
+        {activeApp === "camera" && activeTab === "live" && (
+          <AiCameraStudioPanel
+            lang={lang}
+            templateUrl={NANO_BANANA_TEMPLATE_URL}
+            isMinimized={win.minimized}
+            onRunVisionMcp={(args) =>
+              void invokeMcpTool("camera", "camera_vision_capture", "/mcp.json", args)
+            }
+          />
+        )}
+
+        {/* Generic Live View for Embeddable Subdomain / Web Apps (including ?embed=aura iframe portals) */}
         {!isCustomCoreApp &&
           activeApp !== "assistant" &&
+          activeApp !== "camera" &&
           activeTab === "live" &&
           externalAppUrl &&
           (activeEmbeddable && embedIframeUrl ? (
@@ -2483,13 +2504,12 @@ function DesktopWindowManagerInner({
             </div>
           ) : (
             renderSecureLaunchCard({
-              testId: activeApp === "axiom_reset" ? "axiom-reset-panel" : `secure-launch-panel-${activeApp}`,
+              testId: `secure-launch-panel-${activeApp}`,
               iconId: activeApp,
-              heading: activeApp === "axiom_reset" ? "Axiom RESET | نظام تشغيل الأعمال" : appSpec.locales[lang].name,
-              subline: activeApp === "axiom_reset" ? copy.axiomReset.subtitle : appSpec.locales[lang].subtitle,
+              heading: appSpec.locales[lang].name,
+              subline: appSpec.locales[lang].subtitle,
               href: externalAppUrl,
-              btnTestId: activeApp === "axiom_reset" ? "axiom-reset-launch-btn" : undefined,
-              btnLabel: activeApp === "axiom_reset" ? copy.axiomReset.launchBtn : copy.windowChrome.launchSecureBtn,
+              btnLabel: copy.windowChrome.launchSecureBtn,
               descPrefix: copy.axiomReset.descriptionPrefix,
               policyCode: "X-Frame-Options: SAMEORIGIN",
               descSuffix: copy.axiomReset.descriptionSuffix,
@@ -2761,7 +2781,7 @@ function DesktopWindowManagerInner({
                 </span>
               ) : (
                 <span>
-                  Connect your free AI (OpenRouter 1-Click, Gemini, or Groq) so Eve runs at $0 server cost.
+                  Connect your free AI (OpenRouter 1-Click, Gemini, or Groq) so PAI Agent runs at $0 server cost.
                 </span>
               )}
               <button
@@ -2802,7 +2822,7 @@ function DesktopWindowManagerInner({
                     className={msg.role === "user" ? "text-cyan-200" : "text-emerald-200"}
                   >
                     <span className="font-bold uppercase text-[9px] opacity-75">
-                      {msg.role === "user" ? "You" : `Eve (${msg.meta ?? "BYOK"})`}:{" "}
+                      {msg.role === "user" ? "You" : `PAI Agent (${msg.meta ?? "BYOK"})`}:{" "}
                     </span>
                     <span className="whitespace-pre-wrap">{msg.content}</span>
                   </div>
@@ -2815,7 +2835,7 @@ function DesktopWindowManagerInner({
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" aria-hidden="true" />
                   <span className="font-semibold text-amber-200">{copy.eve.badge}</span>
-                  <span className="text-white/50">eve.axiomid.app</span>
+                  <span className="text-white/50">pai.axiomid.app</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -2858,7 +2878,7 @@ function DesktopWindowManagerInner({
                   void invokeMcpTool("assistant", "context_get", "https://mcp.axiomid.app/mcp", {
                     prompt: "Synthesize AuraOS MCP ecosystem status",
                     agent: "eve-pai-agent",
-                    domain: "eve.axiomid.app",
+                    domain: "pai.axiomid.app",
                   });
                   return;
                 }

@@ -451,3 +451,26 @@ describe("middleware — reserved subdomains (PR change: 'build' added to RESERV
     expect(res.headers.get("x-middleware-rewrite")).toContain("/agent/buildmaster");
   });
 });
+
+describe("middleware — camera.axiomid.app subdomain rewrite", () => {
+  it("rewrites camera.axiomid.app root to /camera", () => {
+    const req = makeRequest("https://camera.axiomid.app/", {
+      headers: { host: "camera.axiomid.app" },
+    });
+    const res = middleware(req);
+    expect(res.status).not.toBe(403);
+    expect(res.status).not.toBe(404);
+    expect(res.headers.get("x-middleware-rewrite")).toContain("/camera");
+  });
+
+  it("passes through /api/, /mcp.json, and /camera paths on camera.axiomid.app without rewrite", () => {
+    for (const pathname of ["/api/telemetry", "/mcp.json", "/camera"]) {
+      const req = makeRequest(`https://camera.axiomid.app${pathname}`, {
+        headers: { host: "camera.axiomid.app" },
+      });
+      const res = middleware(req);
+      expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+      expect(res.status).not.toBe(403);
+    }
+  });
+});
