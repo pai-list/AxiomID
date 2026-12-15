@@ -82,4 +82,14 @@ describe("Pimatic idempotent payment handshake", () => {
     expect(res.alreadyCompleted).toBe(true);
     expect(PimaticApiError).toBeDefined();
   });
+
+  it("rejects unsafe paymentId characters to prevent SSRF/path traversal", async () => {
+    await expect(
+      pimaticApprovePayment({
+        paymentId: "../../admin",
+        apiKey: "pi-key",
+        expectedPiUid: "uid-1",
+      }),
+    ).rejects.toMatchObject({ status: 400, name: "PimaticApiError" });
+  });
 });

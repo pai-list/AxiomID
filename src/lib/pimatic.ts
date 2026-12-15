@@ -1,6 +1,34 @@
 import { logger } from "@/lib/logger";
 
-const PI_API_BASE = "https://api.minepi.com/v2";
+const PI_API_ORIGIN = "https://api.minepi.com";
+const SAFE_PI_PAYMENT_ID_RE = /^[A-Za-z0-9_-]{3,128}$/;
+
+function assertSafePaymentId(paymentId: string): string {
+  const trimmed = paymentId.trim();
+  if (!SAFE_PI_PAYMENT_ID_RE.test(trimmed)) {
+    throw new PimaticApiError(400, "Invalid Pi payment identifier");
+  }
+  return trimmed;
+}
+
+function buildPiPaymentUrl(paymentId: string, action?: "approve" | "complete"): string {
+  const safeId = assertSafePaymentId(paymentId);
+  const path = action ? `/v2/payments/${safeId}/${action}` : `/v2/payments/${safeId}`;
+  return new URL(path, PI_API_ORIGIN).toString();
+}
+
+function assertPiPlatformUrl(url: string): string {
+  const parsed = new URL(url);
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.hostname !== "api.minepi.com" ||
+    !parsed.pathname.startsWith("/v2/payments/") ||
+    parsed.pathname.includes("..")
+  ) {
+    throw new PimaticApiError(400, "Disallowed Pi Platform API URL");
+  }
+  return parsed.toString();
+}
 
 export interface PiPlatformPayment {
   identifier: string;
@@ -45,11 +73,12 @@ export async function fetchPiApiWithRetry(
   init: RequestInit,
   maxRetries = process.env.NODE_ENV === "test" ? 0 : 2,
 ): Promise<Response> {
+  const validatedUrl = assertPiPlatformUrl(url);
   let lastError: unknown = null;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      const response = await fetch(url, {
+      const response = await fetch(validatedUrl, {
         ...init,
         signal: init.signal ?? AbortSignal.timeout(10000),
       });
@@ -84,7 +113,7 @@ export async function pimaticGetPayment(
   maxRetries?: number,
 ): Promise<PiPlatformPayment> {
   const res = await fetchPiApiWithRetry(
-    `${PI_API_BASE}/payments/${paymentId}`,
+    buildPiPaymentUrl(paymentId),
     {
       method: "GET",
       headers: { Authorization: `Key ${apiKey}` },
@@ -122,7 +151,7 @@ export async function pimaticApprovePayment(params: {
   }
 
   const approveRes = await fetchPiApiWithRetry(
-    `${PI_API_BASE}/payments/${params.paymentId}/approve`,
+    buildPiPaymentUrl(params.paymentId, "approve"),
     {
       method: "POST",
       headers: {
@@ -155,7 +184,7 @@ export async function pimaticCompletePayment(params: {
   maxRetries?: number;
 }): Promise<{ alreadyCompleted: boolean; data: { network?: unknown } & Record<string, unknown> }> {
   const completeRes = await fetchPiApiWithRetry(
-    `${PI_API_BASE}/payments/${params.paymentId}/complete`,
+    buildPiPaymentUrl(params.paymentId, "complete"),
     {
       method: "POST",
       headers: {
