@@ -3,6 +3,14 @@ import { Rocket, CheckCircle2, ChevronRight, Sparkles, Globe } from "lucide-reac
 import Link from "next/link";
 import { determineSandboxMode } from "@/lib/pi-sdk";
 import type { User } from "@/app/context/wallet-context";
+import type { ExternalAppContext } from "@/lib/pi-signin";
+
+export interface DelegatedPassportInfo {
+  humanDid: string;
+  agentDid: string;
+  verifyUrl: string;
+  source: string;
+}
 
 interface DeployStepProps {
   t: (en: string, ar: string, zh: string) => string;
@@ -13,6 +21,10 @@ interface DeployStepProps {
   user: User | null;
   agentName: string;
   setAgentName: (name: string) => void;
+  humanDid?: string | null;
+  delegatedPassport?: DelegatedPassportInfo | null;
+  externalApp?: ExternalAppContext | null;
+  skipPaymentForPiVerify?: boolean;
 }
 
 export function DeployStep({
@@ -24,6 +36,10 @@ export function DeployStep({
   user,
   agentName,
   setAgentName,
+  humanDid,
+  delegatedPassport,
+  externalApp,
+  skipPaymentForPiVerify,
 }: DeployStepProps) {
   return (
     <div className="text-center">
@@ -118,15 +134,21 @@ export function DeployStep({
              <Rocket className="w-5 h-5" />
              <span>{t("ACTIVATE AGENT", "تفعيل الوكيل", "激活代理")}</span>
              <span className="ml-1 rounded-md bg-black/30 px-2 py-0.5 text-[10px] font-bold">
-               1 π
+               {skipPaymentForPiVerify ? "PiVerify" : "1 π"}
              </span>
            </motion.button>
           <p className="text-white/30 font-mono text-[10px] mt-2">
-            {t(
-              "Pay 1 π once — your DID document is created and linked to your verified Pi identity.",
-              "ادفع 1 π مرة واحدة — يتم إنشاء مستند DID المرتبط بهويتك الموثقة في Pi.",
-              "支付 1 π 一次 — 将创建您的 DID 文档并关联到已认证的 Pi 身份。"
-            )}
+            {skipPaymentForPiVerify
+              ? t(
+                  "Verified via Pi Sign-In & PiVerify — issues did:axiom:pi:<uid> KYA delegation for your agent without requiring Pi Browser.",
+                  "موثّق عبر Pi Sign-In وPiVerify — يُصدر تفويض KYA لوكيلك بشهادة did:axiom:pi:<uid> دون الحاجة لمتصفح Pi.",
+                  "已通过 Pi Sign-In 与 PiVerify 验证 — 无需 Pi 浏览器即可签发 did:axiom:pi:<uid> 代理授权。"
+                )
+              : t(
+                  "Pay 1 π once — your DID document is created and linked to your verified Pi identity.",
+                  "ادفع 1 π مرة واحدة — يتم إنشاء مستند DID المرتبط بهويتك الموثقة في Pi.",
+                  "支付 1 π 一次 — 将创建您的 DID 文档并关联到已认证的 Pi 身份。"
+                )}
           </p>
         </div>
       ) : (
@@ -165,8 +187,41 @@ export function DeployStep({
                   {t("DID", "المعرّف", "DID")}
                 </span>
                 <span className="font-mono text-[10px] text-white/80 truncate select-all">
-                  {user?.did || user?.agent?.id || "did:axiom:…"}
+                  {delegatedPassport?.humanDid || humanDid || user?.did || user?.agent?.id || "did:axiom:…"}
                 </span>
+              </div>
+              {delegatedPassport?.agentDid && (
+                <div className="flex justify-between items-center gap-2">
+                  <span className="font-mono text-[10px] text-white/40">
+                    {t("Agent KYA", "شهادة الوكيل", "代理 KYA")}
+                  </span>
+                  <span className="font-mono text-[10px] text-neon-green truncate select-all">
+                    {delegatedPassport.agentDid}
+                  </span>
+                </div>
+              )}
+              {externalApp && (
+                <div className="flex justify-between items-center gap-2">
+                  <span className="font-mono text-[10px] text-white/40">
+                    {t("External App", "التطبيق الخارجي", "外部应用")}
+                  </span>
+                  <span className="font-mono text-[10px] text-cyan-300 truncate">
+                    {externalApp.name} ({externalApp.origin})
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between items-center gap-2">
+                <span className="font-mono text-[10px] text-white/40">
+                  {t("PiVerify", "التحقق عبر PiVerify", "PiVerify 验证")}
+                </span>
+                <a
+                  href={delegatedPassport?.verifyUrl || "https://piverify.axiomid.app/.well-known/piverify.json"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-[10px] text-cyan-300 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded truncate"
+                >
+                  {delegatedPassport?.verifyUrl || "https://piverify.axiomid.app"}
+                </a>
               </div>
               <div className="flex justify-between items-center gap-2">
                 <span className="font-mono text-[10px] text-white/40">
