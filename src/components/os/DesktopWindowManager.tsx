@@ -2146,7 +2146,7 @@ function DesktopWindowManagerInner({
                     title={selectedSubdomain.locales[lang].name}
                     data-testid={`live-app-iframe-${selectedSubdomain.id}`}
                     loading="lazy"
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
                     className="h-[400px] w-full border-0 bg-[#050811]"
                   />
                 </div>
@@ -2446,7 +2446,7 @@ function DesktopWindowManagerInner({
                   onLoad={() =>
                     setLoadedIframes((prev) => ({ ...prev, [iframeKey]: true }))
                   }
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
                   className="w-full h-full flex-1 border-0 bg-[#050811]"
                 />
               </div>

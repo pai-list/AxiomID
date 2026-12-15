@@ -7,6 +7,7 @@ import LanguageToggle from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { PiConnectFallbackModal } from "@/components/PiConnectFallbackModal";
 import { checkPiBrowser } from "@/lib/pi-sdk";
+import { getPiOAuthClientId } from "@/lib/pi-signin";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
@@ -29,7 +30,7 @@ interface HeaderActionsProps {
  * @returns The header actions navigation.
  */
 export function HeaderActions({ showBack, showWallet, minimal, onConnect, isConnecting: externalConnecting }: HeaderActionsProps) {
-  const { user, connectWallet, connectDemo, isConnecting: walletConnecting, logout } = useWallet();
+  const { user, connectWallet, connectDemo, isConnecting: walletConnecting, isPiBrowser, logout } = useWallet();
   const { t } = useLanguage();
   const [showPiFallback, setShowPiFallback] = useState(false);
   const connecting = externalConnecting ?? walletConnecting;
@@ -39,7 +40,9 @@ export function HeaderActions({ showBack, showWallet, minimal, onConnect, isConn
       onConnect();
       return;
     }
-    if (typeof window !== "undefined" && !checkPiBrowser()) {
+    const detectedPiEnv =
+      isPiBrowser || (typeof window !== "undefined" && checkPiBrowser());
+    if (typeof window !== "undefined" && !detectedPiEnv && !getPiOAuthClientId()) {
       setShowPiFallback(true);
       return;
     }
@@ -107,6 +110,9 @@ export function HeaderActions({ showBack, showWallet, minimal, onConnect, isConn
       <PiConnectFallbackModal
         isOpen={showPiFallback}
         onClose={() => setShowPiFallback(false)}
+        onRetryDirectAuth={() => {
+          void connectWallet();
+        }}
         onExploreDemo={() => {
           void connectDemo();
         }}

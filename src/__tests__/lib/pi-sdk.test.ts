@@ -7,6 +7,8 @@ import {
   createPiPayment,
   connectPi,
   checkPiBrowser,
+  buildPiBrowserUrls,
+  getPiHostWindow,
 } from '@/lib/pi-sdk';
 
 interface MutableGlobals {
@@ -350,6 +352,53 @@ describe('pi-sdk', () => {
       g.navigator = { userAgent: '' };
       g.document = { referrer: 'invalid-scheme://foo' };
       expect(checkPiBrowser()).toBe(false);
+    });
+
+    it('returns true for mobile PiBrowser userAgent without space', () => {
+      g.window = {};
+      g.navigator = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) PiBrowser/1.8.0' };
+      expect(checkPiBrowser()).toBe(true);
+    });
+
+    it('returns true on registered pinet.com hostname and rejects spoofed evil-pinet.com', () => {
+      g.navigator = { userAgent: 'Mozilla/5.0' };
+      g.window = { location: { hostname: 'axiomid8992.pinet.com' } } as unknown as MutableGlobals['window'];
+      expect(checkPiBrowser()).toBe(true);
+
+      g.window = { location: { hostname: 'evil-pinet.com' } } as unknown as MutableGlobals['window'];
+      expect(checkPiBrowser()).toBe(false);
+    });
+
+    it('detects Pi sandbox parent through same-origin Settings iframe via getPiHostWindow', () => {
+      const parentWin = {
+        self: {} as unknown,
+        top: {} as unknown,
+        location: { origin: 'https://axiomid.app', hostname: 'axiomid.app' },
+        document: { referrer: 'https://sandbox.minepi.com/app' },
+      } as Record<string, unknown>;
+      parentWin.parent = parentWin;
+
+      const childWin = {
+        self: {} as unknown,
+        top: {} as unknown,
+        parent: parentWin,
+        location: { origin: 'https://axiomid.app', hostname: 'axiomid.app' },
+        document: { referrer: 'https://axiomid.app/' },
+      };
+
+      g.window = childWin as unknown as MutableGlobals['window'];
+      g.navigator = { userAgent: 'Mozilla/5.0' };
+      g.document = childWin.document;
+
+      expect(getPiHostWindow()).toBe(parentWin);
+      expect(checkPiBrowser()).toBe(true);
+    });
+
+    it('builds canonical pi:// deep link and registered axiomid8992.pinet.com URL', () => {
+      const urls = buildPiBrowserUrls('/dashboard/settings');
+      expect(urls.piBrowserDeepLink).toBe('pi://axiomid.app/dashboard/settings');
+      expect(urls.piNetUrl).toBe('https://axiomid8992.pinet.com/dashboard/settings');
+      expect(urls.directHttpsUrl).toBe('https://axiomid.app/dashboard/settings');
     });
   });
 
