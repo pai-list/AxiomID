@@ -17,9 +17,11 @@ mockUseLanguage.mockReturnValue({
 describe("CheckoutButton — plan provisioning flow", () => {
   beforeEach(() => {
     global.fetch = jest.fn() as unknown as typeof fetch;
+    window.localStorage.clear();
   });
 
   afterEach(() => {
+    window.localStorage.clear();
     jest.restoreAllMocks();
   });
 
@@ -56,6 +58,38 @@ describe("CheckoutButton — plan provisioning flow", () => {
       await Promise.resolve();
     });
     expect(fetchMock).toHaveBeenCalledWith("/api/plans/checkout?plan=power", { method: "POST" });
+  });
+
+  it("attaches Bearer authorization header when pi_access_token is stored", async () => {
+    window.localStorage.setItem("pi_access_token", "tok_live_123");
+    const fetchMock = (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: async () => ({ message: "ok" }),
+    });
+    render(<CheckoutButton plan="creator" />);
+    fireEvent.click(screen.getByRole("button"));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalledWith("/api/plans/checkout?plan=creator", {
+      method: "POST",
+      headers: { Authorization: "Bearer tok_live_123" },
+    });
+  });
+
+  it("surfaces apiError.error when message is absent", async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      json: async () => ({ error: "Payment required" }),
+    });
+    render(<CheckoutButton plan="creator" />);
+    fireEvent.click(screen.getByRole("button"));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByText("Payment required")).toBeInTheDocument();
   });
 
   it("surfaces the retry state when provisioning fails", async () => {

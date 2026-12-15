@@ -1,29 +1,44 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-middleware";
 import { checkRateLimit } from "@/lib/rate-limiter";
 import { getClientIp } from "@/lib/ip";
+import { logger } from "@/lib/logger";
+import { canonicalize } from "@/lib/sanitize";
+import { rateLimitHeaders } from "@/lib/errors";
+import { getIssuerPrivateKey } from "@/lib/crypto";
+import { resolveDid } from "@/lib/did-resolver";
+import { deriveUserRootKey } from "@/lib/sovereign-keys";
+
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 
 // PAI Verification Request Schema
 const PaiVerifyRequestSchema = z.object({
   did: z.string().min(1, "DID is required"),
   credential: z.object({
+    "@context": z.array(z.string()).optional(),
+    id: z.string().optional(),
     type: z.array(z.string()).min(1),
-    issuer: z.string().url("Issuer must be a valid URL"),
+    issuer: z.string().min(1, "Issuer is required"),
     issuanceDate: z.string().datetime("Invalid issuance date"),
     expirationDate: z.string().datetime().optional(),
-    credentialSubject: z.object({
-      id: z.string().min(1),
-      paiHandle: z.string().optional(),
-      verified: z.boolean().optional(),
-    }),
+    credentialSubject: z
+      .object({
+        id: z.string().min(1),
+        paiHandle: z.string().optional(),
+        verified: z.boolean().optional(),
+      })
+      .passthrough(),
     proof: z.object({
       type: z.string(),
       created: z.string().datetime(),
-      verificationMethod: z.string().url(),
+      verificationMethod: z.string().min(1),
       proofPurpose: z.string(),
-      proofValue: z.string(),
+      proofValue: z.string().min(1),
+      challenge: z.string().optional(),
     }),
   }),
   challenge: z.string().optional(),
@@ -45,12 +60,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (!rateResult.allowed) {
       return NextResponse.json(
         { success: false, verified: false, did: "", timestamp: new Date().toISOString(), message: "Rate limit exceeded" },
-        { status: 429 }
+        { status: 429, headers: rateLimitHeaders(rateResult) }
       );
     }
 
     // Parse and validate request body
-    const body = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, verified: false, did: "", timestamp: new Date().toISOString(), message: "Invalid JSON body" },
+        { status: 400 }
+      );
+    }
+
     const validationResult = PaiVerifyRequestSchema.safeParse(body);
     if (!validationResult.success) {
       return NextResponse.json(
@@ -61,13 +85,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const { did, credential, challenge } = validationResult.data;
 
-    // Optional auth — if token provided, verify DID matches
-    const auth = await requireAuth(request);
-    if (auth.user && auth.user.did !== did) {
-      return NextResponse.json(
-        { success: false, verified: false, did, timestamp: new Date().toISOString(), message: "DID mismatch" },
-        { status: 403 }
-      );
+    // Optional auth — if Authorization header is provided, enforce valid token & DID ownership
+    let authenticated = false;
+    if (request.headers.get("authorization")) {
+      const auth = await requireAuth(request);
+      if (auth.error) {
+        return NextResponse.json(
+          { success: false, verified: false, did, timestamp: new Date().toISOString(), message: "Invalid authentication token" },
+          { status: 401 }
+        );
+      }
+      authenticated = true;
+      if (!auth.user.did || auth.user.did !== did) {
+        return NextResponse.json(
+          { success: false, verified: false, did, timestamp: new Date().toISOString(), message: "DID mismatch" },
+          { status: 403 }
+        );
+      }
     }
 
     // Perform PAI credential verification
@@ -86,12 +120,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           message: verificationResult.message,
           errors: verificationResult.errors ?? [],
           clientIp,
-          authenticated: !!auth.user,
+          authenticated,
           durationMs: Date.now() - startTime,
         },
       });
     } catch (dbErr) {
-      console.error("[PAI Verify] DB store failed:", dbErr);
+      logger.error("[PAI Verify] DB store failed:", dbErr);
     }
 
     return NextResponse.json({
@@ -104,7 +138,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       errors: verificationResult.errors,
     });
   } catch (error) {
-    console.error("[PAI Verify] Error:", error);
+    logger.error("[PAI Verify] Error:", error);
     return NextResponse.json(
       { success: false, verified: false, did: "", timestamp: new Date().toISOString(), message: "Internal verification error" },
       { status: 500 }
@@ -113,7 +147,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 }
 
 /**
- * Verify PAI credential — checks DID match, expiry, proof, issuer trust
+ * Verify PAI credential — checks DID match, expiry, proof, challenge, issuer trust
  */
 async function verifyPaiCredential(
   credential: PaiVerifyRequest["credential"],
@@ -142,70 +176,205 @@ async function verifyPaiCredential(
     errors.push("Missing proofValue or verificationMethod");
   }
 
-  // 5. Cryptographic proof
+  // 5. Trusted issuer (evaluated strictly by parsed hostname or canonical DID)
+  if (!isTrustedPaiIssuer(credential.issuer)) {
+    errors.push("Issuer is not trusted");
+  }
+
+  // 6. Challenge freshness & cryptographic binding
+  if (challenge !== undefined && !verifyChallenge(credential, challenge)) {
+    errors.push("Challenge verification failed");
+  }
+
+  // 7. Cryptographic proof (deterministic Ed25519 verification)
   if (!(await verifyProof(credential))) {
     errors.push("Cryptographic proof verification failed");
   }
 
-  // 6. Challenge freshness
-  if (challenge && !(await verifyChallenge(credential, challenge))) {
-    errors.push("Challenge verification failed");
-  }
-
-  // 7. Trusted issuer
-  if (!(await isTrustedPaiIssuer(credential.issuer))) {
-    errors.push("Issuer is not trusted");
-  }
-
   const verified = errors.length === 0;
-  return { verified, message: verified ? "PAI credential verified" : "PAI credential verification failed", errors: errors.length > 0 ? errors : undefined };
+  return {
+    verified,
+    message: verified ? "PAI credential verified" : "PAI credential verification failed",
+    errors: errors.length > 0 ? errors : undefined,
+  };
 }
 
-/** Verify cryptographic proof on credential using Ed25519 */
+function base58Decode(input: string): Buffer | null {
+  if (!input || input.length > 64) return null;
+  let num = BigInt(0);
+  for (const ch of input) {
+    const idx = BASE58_ALPHABET.indexOf(ch);
+    if (idx === -1) return null;
+    num = num * BigInt(58) + BigInt(idx);
+  }
+  const hex = num === BigInt(0) ? "" : num.toString(16);
+  const paddedHex = hex.length % 2 === 1 ? `0${hex}` : hex;
+  const decoded = paddedHex ? Buffer.from(paddedHex, "hex") : Buffer.alloc(0);
+
+  let leadingZeros = 0;
+  for (const ch of input) {
+    if (ch === "1") leadingZeros++;
+    else break;
+  }
+  return Buffer.concat([Buffer.alloc(leadingZeros), decoded]);
+}
+
+function getAxiomIssuerPublicKey(): crypto.KeyObject | null {
+  try {
+    if (process.env.ISSUER_PUBLIC_KEY) {
+      return crypto.createPublicKey({
+        key: process.env.ISSUER_PUBLIC_KEY,
+        format: "pem",
+        type: "spki",
+      });
+    }
+    const { key: pemKey } = getIssuerPrivateKey();
+    return crypto.createPublicKey({ key: pemKey, format: "pem" });
+  } catch {
+    return null;
+  }
+}
+
+async function resolveVerificationPublicKey(
+  credential: PaiVerifyRequest["credential"],
+): Promise<crypto.KeyObject | null> {
+  const vm = credential.proof.verificationMethod;
+
+  // Case 1: did:key:z... (Ed25519 multicodec 0xed01) — must bind to issuer or subject DID
+  if (vm.startsWith("did:key:z")) {
+    const baseDid = vm.split("#")[0];
+    if (
+      credential.issuer !== baseDid &&
+      credential.issuer !== credential.credentialSubject.id
+    ) {
+      return null;
+    }
+    const multibase = baseDid.slice("did:key:z".length);
+    const decoded = base58Decode(multibase);
+    if (!decoded || decoded.length !== 34 || decoded[0] !== 0xed || decoded[1] !== 0x01) {
+      return null;
+    }
+    const rawKey = decoded.subarray(2);
+    return crypto.createPublicKey({
+      key: Buffer.concat([ED25519_SPKI_PREFIX, rawKey]),
+      format: "der",
+      type: "spki",
+    });
+  }
+
+  // Case 2: AxiomID protocol issuer (did:axiom:issuer or axiomid.app issuer URL)
+  if (
+    credential.issuer === "did:axiom:issuer" ||
+    isAxiomIssuerUrl(credential.issuer)
+  ) {
+    if (!vm.startsWith("did:axiom:issuer#") && !isAxiomIssuerUrl(vm.split("#")[0])) {
+      return null;
+    }
+    return getAxiomIssuerPublicKey();
+  }
+
+  // Case 3: Registered AxiomID user DID (did:axiom:...) — must belong to credential issuer/subject
+  if (vm.startsWith("did:axiom:")) {
+    const baseDid = vm.split("#")[0];
+    if (credential.issuer !== baseDid && credential.credentialSubject.id !== baseDid) {
+      return null;
+    }
+    const user = await resolveDid(baseDid);
+    if (!user) return null;
+    const keys = deriveUserRootKey(user.piUid || user.id);
+    return crypto.createPublicKey({
+      key: keys.publicKey,
+      format: "pem",
+      type: "spki",
+    });
+  }
+
+  return null;
+}
+
+function decodeEd25519Signature(proofValue: string): Buffer | null {
+  if (/^[0-9a-fA-F]{128}$/.test(proofValue)) {
+    return Buffer.from(proofValue, "hex");
+  }
+  const base64Buf = Buffer.from(proofValue, "base64");
+  return base64Buf.length === 64 ? base64Buf : null;
+}
+
+/** Verify cryptographic proof on credential using deterministic Ed25519 */
 async function verifyProof(credential: PaiVerifyRequest["credential"]): Promise<boolean> {
   if (!credential.proof?.proofValue || !credential.proof?.verificationMethod) return false;
   if (credential.proof.type !== "Ed25519Signature2020") return false;
 
   try {
-    // ponytail: cryptographic verification — NOT LLM-judged.
-    // This is a security boundary. Deterministic crypto only.
-    const proofValue = credential.proof.proofValue;
-    const doc = JSON.stringify({
-      type: credential.type,
-      issuer: credential.issuer,
-      issuanceDate: credential.issuanceDate,
-      credentialSubject: credential.credentialSubject,
-    });
-    const encoder = new TextEncoder();
-    const keyBytes = new Uint8Array(
-      (credential.proof.verificationMethod.match(/.{1,2}/g) ?? [])
-        .map((b: string) => parseInt(b, 16))
-        .filter((n: number) => !isNaN(n))
-    );
+    const signature = decodeEd25519Signature(credential.proof.proofValue);
+    if (!signature) return false;
 
-    // Use Web Crypto API for Ed25519 verification
-    const signature = Uint8Array.from(atob(proofValue), (c) => c.charCodeAt(0));
-    const key = await crypto.subtle.importKey(
-      "raw",
-      keyBytes,
-      { name: "Ed25519" },
-      false,
-      ["verify"]
-    );
-    return await crypto.subtle.verify("Ed25519", key, signature, encoder.encode(doc));
+    const publicKey = await resolveVerificationPublicKey(credential);
+    if (!publicKey || publicKey.asymmetricKeyType !== "ed25519") return false;
+
+    // Canonical unsigned credential (matches src/lib/vc.ts signing payload)
+    const unsignedCredential: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(credential)) {
+      if (key !== "proof" && value !== undefined) {
+        unsignedCredential[key] = value;
+      }
+    }
+    const canonicalDoc = JSON.stringify(canonicalize(unsignedCredential), null, 0);
+
+    // When a challenge is attached to proof, enforce challenge-bound signature verification.
+    if (credential.proof.challenge) {
+      const challengeDoc = JSON.stringify(
+        canonicalize({ ...unsignedCredential, challenge: credential.proof.challenge }),
+        null,
+        0,
+      );
+      return crypto.verify(null, Buffer.from(challengeDoc, "utf8"), publicKey, signature);
+    }
+
+    return crypto.verify(null, Buffer.from(canonicalDoc, "utf8"), publicKey, signature);
   } catch {
     return false;
   }
 }
 
-/** Verify challenge binding */
-async function verifyChallenge(_credential: PaiVerifyRequest["credential"], _challenge: string): Promise<boolean> {
-  // TODO: Implement challenge verification
-  return true;
+/** Verify challenge binding using constant-time equality */
+function verifyChallenge(credential: PaiVerifyRequest["credential"], challenge: string): boolean {
+  const proofChallenge = credential.proof?.challenge;
+  if (!proofChallenge || !challenge) return false;
+
+  const expectedBuf = Buffer.from(challenge, "utf8");
+  const actualBuf = Buffer.from(proofChallenge, "utf8");
+  if (expectedBuf.length !== actualBuf.length) return false;
+
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
 }
 
-/** Check if issuer is a trusted PAI issuer */
-async function isTrustedPaiIssuer(issuer: string): Promise<boolean> {
-  const trustedIssuers = ["https://identity.pai.network", "https://verifier.axiomid.app"];
-  return trustedIssuers.includes(issuer) || issuer.endsWith(".pai.network");
+function isAxiomIssuerUrl(issuer: string): boolean {
+  try {
+    const parsed = new URL(issuer);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === "axiomid.app" || host.endsWith(".axiomid.app");
+  } catch {
+    return false;
+  }
+}
+
+/** Check if issuer is a trusted PAI / AxiomID issuer using strict URL hostname parsing */
+function isTrustedPaiIssuer(issuer: string): boolean {
+  if (issuer === "did:axiom:issuer") return true;
+
+  try {
+    const parsed = new URL(issuer);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === "axiomid.app" ||
+      host.endsWith(".axiomid.app") ||
+      host === "pai.network" ||
+      host.endsWith(".pai.network")
+    );
+  } catch {
+    return false;
+  }
 }

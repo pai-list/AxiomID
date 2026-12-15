@@ -6,7 +6,8 @@ import { requireAuth } from '@/lib/auth-middleware';
 import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { hashPiUid } from '@/lib/crypto';
-import { deriveUserRootKey } from '@axiomid/crypto';
+import { deriveUserRootKey, signPayload } from '@axiomid/crypto';
+import { canonicalize } from '@/lib/sanitize';
 import { calculateActionHash, GENESIS_HASH } from '@/lib/trust-chain';
 
 export const dynamic = 'force-dynamic';
@@ -73,12 +74,41 @@ export async function POST(request: NextRequest) {
     };
 
     const created = new Date().toISOString();
-    const proofValue = `signed-by:aip:${created}`;
+    const signingDoc = JSON.stringify(
+      canonicalize({
+        type: 'AIPIdentityCredential',
+        did,
+        created,
+        credentialSubject,
+      }),
+      null,
+      0,
+    );
+    const proofValue = signPayload(signingDoc, keypair.privateKey);
 
-    // Anchor onto the trust chain inside a transaction
+    // Append onto the TrustChain immutably on first issue; return existing anchor
+    // verbatim on repeat sign-in without mutating hash/parentHash/timestamp.
     let anchored: { hash: string; parentHash: string | null; timestamp: Date };
     try {
       anchored = await prisma.$transaction(async (tx) => {
+        const existingAipAction = await tx.action.findFirst({
+          where: { userId: user.id, type: 'aip_did_issue' },
+          select: { id: true, hash: true, parentHash: true, timestamp: true },
+        });
+
+        await tx.user.update({
+          where: { id: user.id },
+          data: { did, didMethod: user.didMethod ?? 'did:axiom' },
+        });
+
+        if (existingAipAction?.hash) {
+          return {
+            hash: existingAipAction.hash,
+            parentHash: existingAipAction.parentHash,
+            timestamp: existingAipAction.timestamp,
+          };
+        }
+
         const lastAction = await tx.action.findFirst({
           where: { userId: user.id },
           orderBy: { timestamp: 'desc' },
@@ -86,21 +116,17 @@ export async function POST(request: NextRequest) {
         });
         const parentHash = lastAction?.hash || GENESIS_HASH;
         const timestamp = new Date();
+        const metadata = JSON.stringify({ subject: did, proofCreated: created });
         const hash = calculateActionHash(parentHash, {
           type: 'aip_did_issue',
           xp: 0,
-          metadata: JSON.stringify({ subject: did }),
+          metadata,
           userId: user.id,
           timestamp,
         });
 
         const action = await tx.action.create({
-          data: { userId: user.id, type: 'aip_did_issue', xp: 0, metadata: JSON.stringify({ subject: did }), hash, parentHash, timestamp },
-        });
-
-        await tx.user.update({
-          where: { id: user.id },
-          data: { did, didMethod: user.didMethod ?? 'did:axiom' },
+          data: { userId: user.id, type: 'aip_did_issue', xp: 0, metadata, hash, parentHash, timestamp },
         });
 
         return { hash: action.hash!, parentHash, timestamp: action.timestamp };
@@ -143,8 +169,14 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** Resolves an AIP DID document from the trust chain. */
+/** Resolves an AIP DID document from the trust chain (public, rate-limited, PII-redacted). */
 export async function GET(request: NextRequest) {
+  const ip = getClientIp(request);
+  const rateLimit = await checkRateLimit(`aip-resolve:${ip}`, RATE_LIMITS.public);
+  if (!rateLimit.allowed) {
+    return apiError('RATE_LIMITED', 'Too many requests. Try again later.', undefined, rateLimitHeaders(rateLimit));
+  }
+
   const { searchParams } = new URL(request.url);
   const did = searchParams.get('did');
   if (!did || !did.startsWith('did:axiom')) {
@@ -174,9 +206,8 @@ export async function GET(request: NextRequest) {
 
   return apiSuccess({
     did,
-    piUid: user.piUid,
+    kycUidHash: hashPiUid(user.piUid),
     username: user.piUsername,
-    walletAddress: user.walletAddress,
     kycStatus: user.kycStatus,
     hasAgent: !!user.agent,
     publicKey: keypair.publicKey,

@@ -37,27 +37,55 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const didParts = parsed.data.did.split(":");
-    const uid = didParts[didParts.length - 1];
+    const requestedDid = parsed.data.did;
 
-    const user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { did: parsed.data.did },
-          { piUid: uid }
-        ]
-      },
-      select: { id: true, piUid: true }
+    // Never allow user-supplied requests to sign as the protocol issuer.
+    if (requestedDid === "did:axiom:issuer") {
+      return apiError("FORBIDDEN", "Cannot sign payloads as the protocol issuer");
+    }
+
+    // Look up ONLY the authenticated user's own record — never look up or
+    // derive keys for an arbitrary caller-supplied DID.
+    const dbUser = await prisma.user.findFirst({
+      where: { id: auth.user.id },
+      select: { id: true, did: true, piUid: true, piUsername: true },
     });
 
-    const signingUid = user ? (user.piUid || user.id) : uid;
+    const ownerDid = dbUser?.did ?? auth.user.did;
+    const ownerPiUid = dbUser?.piUid ?? auth.user.piUid;
+    const ownerUsername = dbUser?.piUsername ?? auth.user.piUsername;
+
+    const allowedDids = new Set<string>();
+    if (ownerDid) {
+      allowedDids.add(ownerDid);
+    }
+    if (ownerPiUid) {
+      allowedDids.add(`did:axiom:${ownerPiUid}`);
+      allowedDids.add(`did:axiom:pi:${ownerPiUid}`);
+      allowedDids.add(`did:axiom:pi:${encodeURIComponent(ownerPiUid)}`);
+      allowedDids.add(`did:axiom:axiomid.app:pi:${ownerPiUid}`);
+      allowedDids.add(`did:axiom:axiomid.app:pi:${encodeURIComponent(ownerPiUid)}`);
+    }
+    if (ownerUsername) {
+      allowedDids.add(`did:axiom:pi:${ownerUsername}`);
+      allowedDids.add(`did:axiom:pi:${encodeURIComponent(ownerUsername)}`);
+      allowedDids.add(`did:axiom:axiomid.app:pi:${ownerUsername}`);
+      allowedDids.add(`did:axiom:axiomid.app:pi:${encodeURIComponent(ownerUsername)}`);
+    }
+
+    if (!allowedDids.has(requestedDid)) {
+      return apiError("FORBIDDEN", "DID does not belong to authenticated user");
+    }
+
+    // Derive keypair strictly from the authenticated user's identity.
+    const signingUid = ownerPiUid || auth.user.id;
 
     const keys = deriveSovereignAgentKeypair(signingUid, ROOT_AGENT_ID);
     const signature = signPayloadWithAgentKey(parsed.data.payload, keys.privateKey);
 
     return apiSuccess({
       signature,
-      did: parsed.data.did,
+      did: requestedDid,
       keyVersion: 1,
     });
   } catch (error) {

@@ -13,10 +13,25 @@ export function CheckoutButton({ plan }: { plan: Plan }) {
   const checkout = async () => {
     setState("pending");
     try {
-      const res = await fetch(`/api/plans/checkout?plan=${plan}`, { method: "POST" });
-      const body = (await res.json()) as { message?: string };
-      if (!res.ok) throw new Error(body.message ?? "checkout failed");
-      setMessage(body.message ?? t("plan_provision_pending"));
+      let token: string | null = null;
+      try {
+        token = typeof window !== "undefined" ? window.localStorage.getItem("pi_access_token") : null;
+      } catch {
+        token = null;
+      }
+      const init: RequestInit = token
+        ? { method: "POST", headers: { Authorization: `Bearer ${token}` } }
+        : { method: "POST" };
+      const res = await fetch(`/api/plans/checkout?plan=${plan}`, init);
+      const rawBody: unknown = await res.json().catch(() => null);
+      const body =
+        rawBody && typeof rawBody === "object"
+          ? (rawBody as { message?: unknown; error?: unknown })
+          : {};
+      const msg = typeof body.message === "string" ? body.message : undefined;
+      const errMsg = typeof body.error === "string" ? body.error : undefined;
+      if (!res.ok) throw new Error(msg ?? errMsg ?? t("plan_provision_failed"));
+      setMessage(msg ?? t("plan_provision_pending"));
       setState("ok");
     } catch (err) {
       setMessage(err instanceof Error ? err.message : t("plan_provision_failed"));

@@ -33,29 +33,41 @@ jest.mock("@/lib/logger", () => ({
 }));
 
 jest.mock("@/lib/stellar-anchoring", () => ({
-  anchorVcHash: jest.fn(),
+  buildAnchorTransaction: jest.fn(),
+  computeVcHash: jest.fn(() => "a".repeat(64)),
+  submitSignedAnchorXdr: jest.fn(),
+}));
+
+jest.mock("@/lib/vc", () => ({
+  verifyIssuedCredential: jest.fn(),
 }));
 
 import { POST } from "@/app/api/stellar/anchor/route";
 import { requireAuth } from "@/lib/auth-middleware";
 import { checkRateLimit } from "@/lib/rate-limiter";
-import { anchorVcHash } from "@/lib/stellar-anchoring";
+import { buildAnchorTransaction, submitSignedAnchorXdr } from "@/lib/stellar-anchoring";
+import { verifyIssuedCredential } from "@/lib/vc";
 import { prisma } from "@/lib/prisma";
 
 const mockRequireAuth = requireAuth as jest.Mock;
 const mockCheckRateLimit = checkRateLimit as jest.Mock;
-const mockAnchorVcHash = anchorVcHash as jest.Mock;
+const mockBuildAnchor = buildAnchorTransaction as jest.Mock;
+const mockSubmitSignedXdr = submitSignedAnchorXdr as jest.Mock;
+const mockVerifyVc = verifyIssuedCredential as jest.Mock;
 const mockPrisma = prisma as jest.Mocked<typeof prisma>;
 
 const mockUser = {
   id: "user-123",
-  did: "did:example:user123",
-  walletAddress: "GABC123",
+  did: "did:axiom:pi:user123",
+  walletAddress: "G" + "A".repeat(55),
   piUid: "pi-123",
   piUsername: "testuser",
   xp: 100,
   tier: "citizen",
 };
+
+const VALID_STELLAR_ADDRESS = "G" + "A".repeat(55);
+const VALID_SIGNED_XDR = "AAAAAgAAAABvalidSignedStellarTransactionXdrBase64Payload==";
 
 function mockRequest(body?: unknown) {
   return new Request("http://localhost/api/stellar/anchor", {
@@ -74,6 +86,7 @@ describe("POST /api/stellar/anchor", () => {
       resetAt: Date.now() + 60000,
     });
     mockRequireAuth.mockResolvedValue({ error: null, user: mockUser });
+    mockVerifyVc.mockReturnValue(true);
   });
 
   it("returns 401 without auth", async () => {
@@ -82,7 +95,7 @@ describe("POST /api/stellar/anchor", () => {
       user: null,
     });
 
-    const req = mockRequest({ signedVc: {}, userSecretKey: "S" + "A".repeat(55) });
+    const req = mockRequest({ signedVc: {}, signedXdr: VALID_SIGNED_XDR });
     const res = await POST(req);
     const data = await res.json();
 
@@ -97,7 +110,7 @@ describe("POST /api/stellar/anchor", () => {
       resetAt: Date.now() + 60000,
     });
 
-    const req = mockRequest({ signedVc: {}, userSecretKey: "S" + "A".repeat(55) });
+    const req = mockRequest({ signedVc: {}, signedXdr: VALID_SIGNED_XDR });
     const res = await POST(req);
     const data = await res.json();
 
@@ -105,7 +118,21 @@ describe("POST /api/stellar/anchor", () => {
     expect(data.code).toBe("RATE_LIMITED");
   });
 
-  it("returns 400 for validation error (missing fields)", async () => {
+  it("rejects raw userSecretKey payloads with 400 (Zero Raw Keys Policy)", async () => {
+    const req = mockRequest({
+      signedVc: { credentialSubject: { id: mockUser.did } },
+      userSecretKey: "S" + "A".repeat(55),
+    });
+    const res = await POST(req);
+    const data = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(data.code).toBe("VALIDATION_ERROR");
+    expect(data.error).toContain("Zero Raw Keys Policy");
+    expect(mockSubmitSignedXdr).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 for missing fields", async () => {
     const req = mockRequest({});
     const res = await POST(req);
     const data = await res.json();
@@ -114,65 +141,109 @@ describe("POST /api/stellar/anchor", () => {
     expect(data.code).toBe("VALIDATION_ERROR");
   });
 
-  it("returns 400 when secret key is too short", async () => {
-    const req = mockRequest({ signedVc: {}, userSecretKey: "tooshort" });
-    const res = await POST(req);
-    const data = await res.json();
+  it("returns 403 when VC subject does not match authenticated user or user has no DID", async () => {
+    const req1 = mockRequest({
+      signedVc: { credentialSubject: { id: "did:axiom:pi:other" } },
+      signedXdr: VALID_SIGNED_XDR,
+    });
+    expect((await POST(req1)).status).toBe(403);
 
-    expect(res.status).toBe(400);
-    expect(data.code).toBe("VALIDATION_ERROR");
+    mockRequireAuth.mockResolvedValue({ error: null, user: { ...mockUser, did: null } });
+    const req2 = mockRequest({
+      signedVc: { credentialSubject: {} },
+      signedXdr: VALID_SIGNED_XDR,
+    });
+    expect((await POST(req2)).status).toBe(403);
   });
 
-  it("returns 403 when VC subject does not match authenticated user", async () => {
+  it("returns 403 when VC cryptographic signature fails verification", async () => {
+    mockVerifyVc.mockReturnValue(false);
     const req = mockRequest({
-      signedVc: {
-        credentialSubject: { id: "did:example:other" },
-      },
-      userSecretKey: "S" + "A".repeat(55),
+      signedVc: { credentialSubject: { id: mockUser.did } },
+      signedXdr: VALID_SIGNED_XDR,
     });
     const res = await POST(req);
     const data = await res.json();
 
     expect(res.status).toBe(403);
     expect(data.code).toBe("FORBIDDEN");
+    expect(mockSubmitSignedXdr).not.toHaveBeenCalled();
   });
 
-  it("anchors VC successfully and returns result", async () => {
-    const mockResult = {
-      txHash: "abc123hash",
-      stellarTxId: "tx123",
-      memo: "abc123hash",
-      timestamp: "2026-01-01T00:00:00.000Z",
-    };
-    mockAnchorVcHash.mockResolvedValue(mockResult);
-    mockPrisma.stamp.updateMany.mockResolvedValue({ count: 0 } as never);
+  it("prepares an unsigned XDR when stellarAddress is provided (Mode 1)", async () => {
+    mockBuildAnchor.mockResolvedValue({ toXDR: () => "UNSIGNED_XDR_BASE64" });
 
     const req = mockRequest({
-      signedVc: {
-        credentialSubject: { id: "did:example:user123" },
-      },
-      userSecretKey: "S" + "A".repeat(55),
+      signedVc: { credentialSubject: { id: mockUser.did } },
+      stellarAddress: VALID_STELLAR_ADDRESS,
     });
     const res = await POST(req);
     const data = await res.json();
 
     expect(res.status).toBe(200);
-    expect(data.txHash).toBe("abc123hash");
+    expect(data.status).toBe("unsigned");
+    expect(data.unsignedXdr).toBe("UNSIGNED_XDR_BASE64");
+    expect(data.memo).toBe("a".repeat(28));
+  });
+
+  it("submits client-signed XDR and creates vc_anchored stamp when updateMany returns count 0", async () => {
+    const mockResult = {
+      txHash: "a".repeat(64),
+      stellarTxId: "tx123",
+      memo: "a".repeat(28),
+      timestamp: "2026-01-01T00:00:00.000Z",
+    };
+    mockSubmitSignedXdr.mockResolvedValue(mockResult);
+    (mockPrisma.stamp.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+    (mockPrisma.stamp.create as jest.Mock).mockResolvedValue({ id: "stamp-1" });
+
+    const req = mockRequest({
+      signedVc: { credentialSubject: { id: mockUser.did } },
+      signedXdr: VALID_SIGNED_XDR,
+    });
+    const res = await POST(req);
+    const data = await res.json();
+
+    expect(res.status).toBe(200);
     expect(data.stellarTxId).toBe("tx123");
-    expect(mockAnchorVcHash).toHaveBeenCalledWith(
-      { credentialSubject: { id: "did:example:user123" } },
-      "S" + "A".repeat(55),
+    expect(mockPrisma.stamp.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          userId: mockUser.id,
+          type: "vc_anchored",
+          provider: "stellar",
+          xpAwarded: 50,
+        }),
+      }),
     );
   });
 
-  it("returns 500 when anchorVcHash throws", async () => {
-    mockAnchorVcHash.mockRejectedValue(new Error("Stellar network error"));
+  it("updates existing vc_anchored stamp without calling create when updateMany returns count 1", async () => {
+    const mockResult = {
+      txHash: "a".repeat(64),
+      stellarTxId: "tx456",
+      memo: "a".repeat(28),
+      timestamp: "2026-01-01T00:00:00.000Z",
+    };
+    mockSubmitSignedXdr.mockResolvedValue(mockResult);
+    (mockPrisma.stamp.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
 
     const req = mockRequest({
-      signedVc: {
-        credentialSubject: { id: "did:example:user123" },
-      },
-      userSecretKey: "S" + "A".repeat(55),
+      signedVc: { credentialSubject: { id: mockUser.did } },
+      signedXdr: VALID_SIGNED_XDR,
+    });
+    const res = await POST(req);
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma.stamp.create).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 when submitSignedAnchorXdr throws", async () => {
+    mockSubmitSignedXdr.mockRejectedValue(new Error("Stellar network error"));
+
+    const req = mockRequest({
+      signedVc: { credentialSubject: { id: mockUser.did } },
+      signedXdr: VALID_SIGNED_XDR,
     });
     const res = await POST(req);
     const data = await res.json();

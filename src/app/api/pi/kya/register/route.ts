@@ -6,7 +6,8 @@ import { requireAuth } from '@/lib/auth-middleware';
 import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { hashPiUid } from '@/lib/crypto';
-import { deriveUserRootKey } from '@axiomid/crypto';
+import { deriveUserRootKey, signPayload } from '@axiomid/crypto';
+import { canonicalize } from '@/lib/sanitize';
 import { calculateActionHash, GENESIS_HASH } from '@/lib/trust-chain';
 import { z } from 'zod';
 
@@ -70,10 +71,18 @@ export async function POST(request: NextRequest) {
   try {
     const user = await prisma.user.findUnique({
       where: { id: auth.user.id },
-      include: { agent: true },
+      include: { agent: true, stamps: { select: { type: true } } },
     });
     if (!user || !user.piUid) {
       return apiError('NOT_FOUND', 'User not found or not linked to Pi Network');
+    }
+
+    // Enforce real Pi KYC verification before issuing a verified KYA credential.
+    if (user.kycStatus !== 'VERIFIED') {
+      return apiError(
+        'FORBIDDEN',
+        'Verified Pi Network KYC status is required before registering a KYA credential',
+      );
     }
 
     const agent = await prisma.userAgent.findUnique({ where: { id: agentId } });
@@ -93,11 +102,48 @@ export async function POST(request: NextRequest) {
 
     const created = new Date().toISOString();
     const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-    const proofValue = `signed-by:kya:${created}`;
+    const userStampTypes = Array.isArray(user.stamps) ? user.stamps.map((s) => s.type) : [];
+    const verifiedStamps = Array.from(new Set(['pi_kyc_verified', 'human_verified', ...userStampTypes]));
+    const trustScore = Math.min(100, 40 + verifiedStamps.length * 10);
+
+    const signingDoc = JSON.stringify(
+      canonicalize({
+        type: 'KYAAgentCredential',
+        kyaDid,
+        aipDid: did,
+        agentId,
+        agentType,
+        capabilities,
+        status: 'verified',
+        trustScore,
+        kycUidHash: hashPiUid(user.piUid),
+        stamps: verifiedStamps,
+        created,
+        expiresAt,
+      }),
+      null,
+      0,
+    );
+    const proofValue = signPayload(signingDoc, keypair.privateKey);
 
     let anchorHash: string;
     try {
       await prisma.$transaction(async (tx) => {
+        const existingKyaAction = await tx.action.findFirst({
+          where: { userId: user.id, type: 'kya_register' },
+          select: { id: true, hash: true },
+        });
+
+        await tx.userAgent.update({
+          where: { id: agent.id },
+          data: { did: kyaDid },
+        });
+
+        if (existingKyaAction?.hash) {
+          anchorHash = existingKyaAction.hash;
+          return;
+        }
+
         const lastAction = await tx.action.findFirst({
           where: { userId: user.id },
           orderBy: { timestamp: 'desc' },
@@ -105,21 +151,17 @@ export async function POST(request: NextRequest) {
         });
         const parentHash = lastAction?.hash || GENESIS_HASH;
         const timestamp = new Date();
+        const metadata = JSON.stringify({ agentId, kyaDid, agentType, capabilities, proofCreated: created });
         const hash = calculateActionHash(parentHash, {
           type: 'kya_register',
           xp: 0,
-          metadata: JSON.stringify({ agentId, kyaDid, agentType, capabilities }),
+          metadata,
           userId: user.id,
           timestamp,
         });
 
         await tx.action.create({
-          data: { userId: user.id, type: 'kya_register', xp: 0, metadata: JSON.stringify({ agentId, kyaDid, agentType, capabilities }), hash, parentHash, timestamp },
-        });
-
-        await tx.userAgent.update({
-          where: { id: agent.id },
-          data: { did: kyaDid },
+          data: { userId: user.id, type: 'kya_register', xp: 0, metadata, hash, parentHash, timestamp },
         });
 
         anchorHash = hash;
@@ -135,8 +177,8 @@ export async function POST(request: NextRequest) {
       agentId,
       piUid: user.piUid,
       status: 'verified',
-      trustScore: 50,
-      stamps: ['pi_kyc_verified', 'human_verified'],
+      trustScore,
+      stamps: verifiedStamps,
       proof: {
         type: 'Ed25519Signature2020',
         created,
@@ -161,8 +203,14 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** Resolves KYA credential status from the trust chain. */
+/** Resolves KYA credential status from the trust chain (public, rate-limited, PII-redacted). */
 export async function GET(request: NextRequest) {
+  const ip = getClientIp(request);
+  const rateLimit = await checkRateLimit(`kya-resolve:${ip}`, RATE_LIMITS.public);
+  if (!rateLimit.allowed) {
+    return apiError('RATE_LIMITED', 'Too many requests. Try again later.', undefined, rateLimitHeaders(rateLimit));
+  }
+
   const { searchParams } = new URL(request.url);
   const agentId = searchParams.get('agentId');
   if (!agentId) {
@@ -185,7 +233,7 @@ export async function GET(request: NextRequest) {
   return apiSuccess({
     kyaDid: agent.did || `did:axiom:kya:${agent.publicId}`,
     agentId,
-    piUid: agent.user.piUid,
+    kycUidHash: agent.user.piUid ? hashPiUid(agent.user.piUid) : null,
     status: action ? 'verified' : 'none',
     trustChainAnchor: action?.hash ?? null,
     anchoredAt: action?.timestamp ?? null,

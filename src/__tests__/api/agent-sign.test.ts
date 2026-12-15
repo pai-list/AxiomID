@@ -26,12 +26,24 @@ import { NextRequest } from "next/server";
 import { POST } from "@/app/api/agent/sign/route";
 import { checkRateLimit } from "@/lib/rate-limiter";
 import { deriveSovereignAgentKeypair, signPayloadWithAgentKey } from "@/lib/sovereign-keys";
+import { requireAuth } from "@/lib/auth-middleware";
 import { prisma } from "@/lib/prisma";
 
 const mockCheckRateLimit = checkRateLimit as jest.Mock;
 const mockDerive = deriveSovereignAgentKeypair as jest.Mock;
 const mockSign = signPayloadWithAgentKey as jest.Mock;
+const mockRequireAuth = requireAuth as jest.Mock;
 const mockFindFirst = prisma.user.findFirst as jest.Mock;
+
+const AUTH_USER = {
+  id: "mock-user-id",
+  walletAddress: "pi:mockuser",
+  piUid: "mock-pi-uid",
+  piUsername: "mockuser",
+  did: "did:axiom:axiomid.app:pi:mock-pi-uid",
+  xp: 0,
+  tier: "Beginner",
+};
 
 function mockPostRequest(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/agent/sign", {
@@ -44,20 +56,59 @@ function mockPostRequest(body: unknown): NextRequest {
 describe("POST /api/agent/sign", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockRequireAuth.mockResolvedValue({ error: null, user: AUTH_USER });
     mockCheckRateLimit.mockResolvedValue({ allowed: true, remaining: 99, resetAt: Date.now() + 60000 });
     mockDerive.mockReturnValue({ privateKey: "mock-private-key", publicKey: "mock-public-key" });
     mockSign.mockReturnValue("0x3a8fsignature");
     mockFindFirst.mockResolvedValue(null);
   });
 
-  it("returns signature for valid request", async () => {
-    const req = mockPostRequest({ payload: "hello world", did: "did:axiom:axiomid.app:pi:abc123" });
+  it("returns signature for authenticated user's own DID", async () => {
+    const req = mockPostRequest({ payload: "hello world", did: "did:axiom:axiomid.app:pi:mock-pi-uid" });
     const res = await POST(req);
     const data = await res.json();
 
     expect(res.status).toBe(200);
     expect(data.signature).toBe("0x3a8fsignature");
-    expect(data.did).toBe("did:axiom:axiomid.app:pi:abc123");
+    expect(data.did).toBe("did:axiom:axiomid.app:pi:mock-pi-uid");
+    expect(data.keyVersion).toBe(1);
+    expect(mockDerive).toHaveBeenCalledWith("mock-pi-uid", "axiom-root");
+    expect(mockSign).toHaveBeenCalledWith("hello world", "mock-private-key");
+  });
+
+  it("rejects signing for another user's DID with 403 FORBIDDEN (prevents signing oracle)", async () => {
+    const req = mockPostRequest({ payload: "forged", did: "did:axiom:axiomid.app:pi:victim-uid" });
+    const res = await POST(req);
+    const data = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(data.code).toBe("FORBIDDEN");
+    expect(mockDerive).not.toHaveBeenCalled();
+    expect(mockSign).not.toHaveBeenCalled();
+  });
+
+  it("rejects signing as did:axiom:issuer with 403 FORBIDDEN", async () => {
+    const req = mockPostRequest({ payload: "forged issuer vc", did: "did:axiom:issuer" });
+    const res = await POST(req);
+    const data = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(data.code).toBe("FORBIDDEN");
+    expect(mockDerive).not.toHaveBeenCalled();
+    expect(mockSign).not.toHaveBeenCalled();
+  });
+
+  it("rejects unauthenticated requests with 401", async () => {
+    mockRequireAuth.mockResolvedValue({
+      error: new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
+      user: null,
+    });
+
+    const req = mockPostRequest({ payload: "hello", did: "did:axiom:axiomid.app:pi:mock-pi-uid" });
+    const res = await POST(req);
+
+    expect(res.status).toBe(401);
+    expect(mockDerive).not.toHaveBeenCalled();
   });
 
   it("returns 400 for invalid DID format", async () => {
@@ -70,14 +121,14 @@ describe("POST /api/agent/sign", () => {
   it("returns 429 when rate limited", async () => {
     mockCheckRateLimit.mockResolvedValue({ allowed: false, remaining: 0, resetAt: Date.now() + 60000 });
 
-    const req = mockPostRequest({ payload: "hello", did: "did:axiom:axiomid.app:pi:abc123" });
+    const req = mockPostRequest({ payload: "hello", did: "did:axiom:axiomid.app:pi:mock-pi-uid" });
     const res = await POST(req);
 
     expect(res.status).toBe(429);
   });
 
   it("returns 400 for missing payload", async () => {
-    const req = mockPostRequest({ did: "did:axiom:axiomid.app:pi:abc123" });
+    const req = mockPostRequest({ did: "did:axiom:axiomid.app:pi:mock-pi-uid" });
     const res = await POST(req);
     const data = await res.json();
 
@@ -86,7 +137,7 @@ describe("POST /api/agent/sign", () => {
   });
 
   it("returns 400 for empty payload", async () => {
-    const req = mockPostRequest({ payload: "", did: "did:axiom:axiomid.app:pi:abc123" });
+    const req = mockPostRequest({ payload: "", did: "did:axiom:axiomid.app:pi:mock-pi-uid" });
     const res = await POST(req);
 
     expect(res.status).toBe(400);
@@ -114,34 +165,12 @@ describe("POST /api/agent/sign", () => {
     expect(data.code).toBe("VALIDATION_ERROR");
   });
 
-  it("returns keyVersion in response", async () => {
-    const req = mockPostRequest({ payload: "hello world", did: "did:axiom:axiomid.app:pi:abc123" });
-    const res = await POST(req);
-    const data = await res.json();
-
-    expect(data.keyVersion).toBe(1);
-  });
-
-  it("calls deriveSovereignAgentKeypair with the uid from DID", async () => {
-    const req = mockPostRequest({ payload: "test", did: "did:axiom:axiomid.app:pi:myuid" });
-    await POST(req);
-
-    expect(mockDerive).toHaveBeenCalledWith("myuid", "axiom-root");
-  });
-
-  it("calls signPayloadWithAgentKey with the payload and private key", async () => {
-    const req = mockPostRequest({ payload: "test-payload", did: "did:axiom:axiomid.app:pi:abc123" });
-    await POST(req);
-
-    expect(mockSign).toHaveBeenCalledWith("test-payload", "mock-private-key");
-  });
-
   it("returns 500 when signPayloadWithAgentKey throws", async () => {
     mockSign.mockImplementation(() => {
       throw new Error("Signing failed");
     });
 
-    const req = mockPostRequest({ payload: "hello", did: "did:axiom:axiomid.app:pi:abc123" });
+    const req = mockPostRequest({ payload: "hello", did: "did:axiom:axiomid.app:pi:mock-pi-uid" });
     const res = await POST(req);
     const data = await res.json();
 
@@ -149,20 +178,21 @@ describe("POST /api/agent/sign", () => {
     expect(data.code).toBe("INTERNAL_ERROR");
   });
 
-  it("accepts DID with 'did:axiom:' prefix as valid", async () => {
-    const req = mockPostRequest({ payload: "hello", did: "did:axiom:test" });
-    const res = await POST(req);
-
-    // Should pass DID validation (starts with did:axiom:)
-    expect(res.status).toBe(200);
-  });
-
-  it("queries the database by DID and uses the user's piUid for key derivation if found", async () => {
-    mockFindFirst.mockResolvedValue({ id: "db-user-id", piUid: "db-pi-uid" });
+  it("accepts user's persisted DB DID and derives key using DB user's piUid", async () => {
+    mockFindFirst.mockResolvedValue({
+      id: "mock-user-id",
+      did: "did:axiom:pi:myusername",
+      piUid: "db-pi-uid",
+      piUsername: "myusername",
+    });
     const req = mockPostRequest({ payload: "hello world", did: "did:axiom:pi:myusername" });
     const res = await POST(req);
 
     expect(res.status).toBe(200);
+    expect(mockFindFirst).toHaveBeenCalledWith({
+      where: { id: "mock-user-id" },
+      select: { id: true, did: true, piUid: true, piUsername: true },
+    });
     expect(mockDerive).toHaveBeenCalledWith("db-pi-uid", "axiom-root");
   });
 });

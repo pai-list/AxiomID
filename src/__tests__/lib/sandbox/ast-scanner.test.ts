@@ -1,4 +1,4 @@
-import { scanScript, validatePayloadSize } from "@/lib/sandbox/ast-scanner";
+import { scanCommandArgs, scanScript, validatePayloadSize } from "@/lib/sandbox/ast-scanner";
 
 describe("AST Scanner & Payload Validation", () => {
   it("allows harmless code", () => {
@@ -46,5 +46,26 @@ describe("AST Scanner & Payload Validation", () => {
 
     const tooLargeMultiBytePayload = "🚀".repeat(2049); // 2049 * 4 = 8196 bytes
     expect(validatePayloadSize(tooLargeMultiBytePayload)).toBe(false);
+  });
+
+  it("blocks Python __import__ / open / /proc/self/environ escapes", () => {
+    expect(scanScript(`__import__('os').system('id')`).allowed).toBe(false);
+    expect(scanScript(`print(open('/proc/self/environ').read())`).allowed).toBe(false);
+    expect(scanCommandArgs("python3", ["-c", "__import__('os').popen('env').read()"]).allowed).toBe(false);
+  });
+
+  it("blocks JS constructor escape chains and dangerous interpreter flags", () => {
+    expect(scanScript(`this.constructor.constructor('return 1')()`).allowed).toBe(false);
+    expect(scanCommandArgs("node", ["--env-file=.env", "app.js"]).allowed).toBe(false);
+    expect(scanCommandArgs("node", ["-r", "evil.js"]).allowed).toBe(false);
+    expect(scanCommandArgs("python3", ["-m", "http.server"]).allowed).toBe(false);
+  });
+
+  it("allows safe commands, Python comments, and positional args after flag boundary", () => {
+    expect(scanCommandArgs("node", ["-e", "console.log(1 + 2)"]).allowed).toBe(true);
+    expect(scanCommandArgs("node", ["script.js", "-r"]).allowed).toBe(true);
+    expect(scanCommandArgs("echo", ["--", "hello"]).allowed).toBe(true);
+    expect(scanScript("# require('fs') comment only\nprint('hello')").allowed).toBe(true);
+    expect(scanScript("console.log(`hi ${process.env.SECRET}`)").allowed).toBe(false);
   });
 });

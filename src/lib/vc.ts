@@ -1,4 +1,4 @@
-import { createPrivateKey, sign } from "crypto";
+import { createPrivateKey, createPublicKey, sign, verify } from "crypto";
 import { createIssuerDid } from "./did";
 import { canonicalize } from "./sanitize";
 import { getIssuerPrivateKey } from "./crypto";
@@ -140,5 +140,57 @@ export function signAgentAttestationCredential(
     issuanceDate,
     credentialSubject: { id: agentDid, ...attestation },
   });
+}
+
+/**
+ * Cryptographically verifies a Verifiable Credential signed by AxiomID's issuer key.
+ * Uses ISSUER_PUBLIC_KEY when set, or derives the public key from ISSUER_PRIVATE_KEY.
+ */
+export function verifyIssuedCredential(signedVc: Record<string, unknown>): boolean {
+  try {
+    const proof = signedVc.proof;
+    if (typeof proof !== "object" || proof === null || Array.isArray(proof)) {
+      return false;
+    }
+    const { type, proofValue } = proof as Record<string, unknown>;
+    if (typeof type !== "string" || typeof proofValue !== "string" || proofValue.length === 0) {
+      return false;
+    }
+
+    const unsignedPayload: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(signedVc)) {
+      if (k !== "proof") {
+        unsignedPayload[k] = v;
+      }
+    }
+    const dataToVerify = JSON.stringify(canonicalize(unsignedPayload), null, 0);
+
+    let publicKeyObj: ReturnType<typeof createPublicKey>;
+    if (process.env.ISSUER_PUBLIC_KEY) {
+      publicKeyObj = createPublicKey({
+        key: process.env.ISSUER_PUBLIC_KEY,
+        format: "pem",
+        type: "spki",
+      });
+    } else {
+      const { key: pemKey } = getIssuerPrivateKey();
+      publicKeyObj = createPublicKey({ key: pemKey, format: "pem" });
+    }
+
+    const sigBytes = /^[0-9a-fA-F]+$/.test(proofValue) && proofValue.length % 2 === 0
+      ? Buffer.from(proofValue, "hex")
+      : Buffer.from(proofValue, "base64");
+
+    if (type === "Ed25519Signature2020" && publicKeyObj.asymmetricKeyType === "ed25519") {
+      if (sigBytes.length !== 64) return false;
+      return verify(null, Buffer.from(dataToVerify), publicKeyObj, sigBytes);
+    }
+    if (type === "RsaSignature2018" && publicKeyObj.asymmetricKeyType === "rsa") {
+      return verify("sha256", Buffer.from(dataToVerify), publicKeyObj, sigBytes);
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
