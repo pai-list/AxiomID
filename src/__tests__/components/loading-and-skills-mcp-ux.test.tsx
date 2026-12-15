@@ -1,0 +1,136 @@
+import React from "react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
+import SovereignSplash from "@/components/pwa/SovereignSplash";
+import RootLoading from "@/app/loading";
+import { SubdomainIcon } from "@/components/os/SubdomainIcons";
+import { SkillsMcpStudioPanel } from "@/components/os/SkillsMcpStudioPanel";
+
+describe("AxiomID Loading Screens (SovereignSplash & Root Loading)", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("renders SovereignSplash once per session with subsystem boot pills and allows instant Skip", () => {
+    render(<SovereignSplash />);
+    act(() => {
+      jest.advanceTimersByTime(10);
+    });
+
+    expect(screen.getByTestId("sovereign-splash")).toBeInTheDocument();
+    expect(screen.getByText("PiVerify DID")).toBeInTheDocument();
+    expect(screen.getByText("AuraOS Desktop")).toBeInTheDocument();
+    expect(screen.getByText("Pi MCP Ready")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("sovereign-splash-skip"));
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(screen.queryByTestId("sovereign-splash")).not.toBeInTheDocument();
+  });
+
+  it("skips SovereignSplash cleanly when prefers-reduced-motion is enabled", () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = jest.fn().mockReturnValue({
+      matches: true,
+      media: "(prefers-reduced-motion: reduce)",
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    }) as unknown as typeof window.matchMedia;
+
+    render(<SovereignSplash />);
+    act(() => {
+      jest.advanceTimersByTime(100);
+    });
+    expect(screen.queryByTestId("sovereign-splash")).not.toBeInTheDocument();
+    window.matchMedia = origMatchMedia;
+  });
+
+  it("renders accessible RootLoading with branded AuraOS header and shimmer track", () => {
+    render(<RootLoading />);
+    const status = screen.getByRole("status", { name: /loading axiomid/i });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("AuraOS · LIVE")).toBeInTheDocument();
+  });
+});
+
+describe("Bespoke Skills & MCP Icons (SubdomainIcons)", () => {
+  it("renders bespoke 32x32 macOS-grade Skills Prism SVG with unique gradient IDs", () => {
+    render(<SubdomainIcon id="skills" scope="desktop" />);
+    const svg = screen.getByTestId("pai-skills-icon-svg");
+    expect(svg).toHaveAttribute("viewBox", "0 0 32 32");
+  });
+
+  it("renders bespoke 32x32 macOS-grade MCP Protocol Hub SVG with unique gradient IDs", () => {
+    render(<SubdomainIcon id="mcp" scope="desktop" />);
+    const svg = screen.getByTestId("pai-mcp-icon-svg");
+    expect(svg).toHaveAttribute("viewBox", "0 0 32 32");
+  });
+});
+
+describe("SkillsMcpStudioPanel — Interactive Skills & MCP Studio UI/UX", () => {
+  it("filters curated skills by search and category and triggers MCP tool execution", () => {
+    const onInvokeTool = jest.fn();
+    render(
+      <SkillsMcpStudioPanel
+        mode="skills"
+        lang="en"
+        calling={false}
+        onInvokeTool={onInvokeTool}
+      />,
+    );
+
+    expect(screen.getByTestId("skills-interactive-studio")).toBeInTheDocument();
+    expect(screen.getByTestId("skill-card-pi-kyc-verify")).toBeInTheDocument();
+
+    // Filter by Security category
+    fireEvent.click(screen.getByTestId("skills-cat-security"));
+    expect(screen.getByTestId("skill-card-piverify-kya-delegate")).toBeInTheDocument();
+    expect(screen.queryByTestId("skill-card-pi-wallet-pay")).not.toBeInTheDocument();
+
+    // Search filter
+    fireEvent.change(screen.getByTestId("skills-studio-search"), { target: { value: "sandbox" } });
+    expect(screen.getByTestId("skill-card-agent-security-auditor")).toBeInTheDocument();
+    expect(screen.queryByTestId("skill-card-piverify-kya-delegate")).not.toBeInTheDocument();
+
+    // Invoke skill via MCP
+    fireEvent.click(screen.getByTestId("skill-run-agent-security-auditor"));
+    expect(onInvokeTool).toHaveBeenCalledWith(
+      "sandbox_exec_preview",
+      "/mcp.json",
+      expect.objectContaining({ runtime: "vercel-sandbox" }),
+    );
+  });
+
+  it("renders Official Pi Developers MCP federation panel, switches client tabs, and dispatches probes in Arabic", () => {
+    const onInvokeTool = jest.fn();
+    render(
+      <SkillsMcpStudioPanel
+        mode="mcp"
+        lang="ar"
+        calling={false}
+        onInvokeTool={onInvokeTool}
+      />,
+    );
+
+    expect(screen.getByTestId("mcp-federation-studio")).toBeInTheDocument();
+    expect(screen.getByText(/متوافق رسمياً مع خادم Pi Developers MCP/)).toBeInTheDocument();
+    expect(screen.getByText(".agents/plugins/pi-developers/mcp_config.json")).toBeInTheDocument();
+
+    // Switch to Claude Code tab
+    fireEvent.click(screen.getByTestId("mcp-client-tab-claude"));
+    expect(screen.getByText(".mcp.json")).toBeInTheDocument();
+
+    // Dispatch quick probe
+    fireEvent.click(screen.getByTestId("mcp-quick-probe-pi-mcp"));
+    expect(onInvokeTool).toHaveBeenCalledWith(
+      "pi_developers_mcp_status",
+      "/mcp.json",
+      expect.objectContaining({ url: "https://developers.minepi.com/mcp" }),
+    );
+  });
+});

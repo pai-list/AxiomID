@@ -122,6 +122,7 @@ export function DesktopIcons({ labels }: Props) {
         href: entry?.href ?? `https://${id}.axiomid.app`,
         hostHint: entry?.host ?? `${id}.axiomid.app`,
         isExternal: true,
+        featured: id === "skills" || id === "mcp",
       };
     }),
     { id: "subdomains", href: "https://index.axiomid.app", hostHint: "25 *.axiomid.app", featured: true },
@@ -282,8 +283,21 @@ export function DesktopIcons({ labels }: Props) {
                   data-testid={`desktop-tooltip-${id}`}
                   className="hidden md:block pointer-events-none absolute left-1/2 top-full z-30 mt-2 w-56 -translate-x-1/2 rounded-2xl border border-white/15 bg-[#101422]/95 p-3 opacity-0 shadow-[0_20px_48px_rgba(0,0,0,0.75)] ring-1 ring-inset ring-white/[0.08] backdrop-blur-2xl transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:opacity-100"
                 >
-                  <div className="font-sans text-xs font-semibold text-white truncate">
-                    {label}
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="font-sans text-xs font-semibold text-white truncate">
+                      {label}
+                    </span>
+                    {(id === "skills" || id === "mcp") && (
+                      <span
+                        className={`shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase ${
+                          id === "skills"
+                            ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
+                            : "border-purple-400/35 bg-purple-500/15 text-purple-200"
+                        }`}
+                      >
+                        {id === "skills" ? "SKILL.md" : "Pi MCP"}
+                      </span>
+                    )}
                   </div>
                   <p className="mt-0.5 line-clamp-2 font-sans text-[10px] leading-snug text-white/65">
                     {friendlyTagline}
