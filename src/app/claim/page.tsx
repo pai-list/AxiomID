@@ -67,7 +67,7 @@ export default function ClaimPage() {
     kyc: false,
     payment: false,
   });
-  const [kycState, setKycState] = useState<"pending" | "verified" | "failed">("pending");
+  const [kycState, setKycState] = useState<"pending" | "verified" | "pending_payment" | "failed">("pending");
   const [verified, setVerified] = useState(false);
   const [verifiedTrustScore, setVerifiedTrustScore] = useState<number | null>(null);
   const [deployed, setDeployed] = useState(false);
@@ -142,16 +142,20 @@ export default function ClaimPage() {
 
         if (kyaRes.ok) {
           const kyaData = await kyaRes.json();
+          if (typeof kyaData.computedTrustScore === "number") {
+            setVerifiedTrustScore(kyaData.computedTrustScore);
+          }
 
           if (kyaData.kycStatus === "VERIFIED") {
             setVerificationItems({ kyc: true, payment: true });
-            if (typeof kyaData.computedTrustScore === "number") {
-              setVerifiedTrustScore(kyaData.computedTrustScore);
-            }
             setKycState("verified");
             setVerified(true);
+          } else if (kyaData.kycStatus === "PENDING") {
+            // Pi Platform API /v2/me succeeded (account verified) but omits kyc_verified
+            // for new pioneers. Allow proceeding honestly to Step 3 where the 1 π
+            // Mainnet activation payment proves KYC without faking a green verified state.
+            setKycState("pending_payment");
           } else {
-            // Honest state: KYC check ran but user is NOT verified yet.
             setKycState("failed");
           }
         } else {
@@ -231,7 +235,7 @@ export default function ClaimPage() {
       case 1:
         return walletConnected || !!user?.walletAddress;
       case 2:
-        return verified;
+        return verified || kycState === "pending_payment";
       case 3:
         return deployed;
       default:

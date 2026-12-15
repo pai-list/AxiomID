@@ -17,6 +17,7 @@ jest.mock('@/lib/rate-limiter', () => ({
   RATE_LIMITS: { piAuth: { windowMs: 60000, maxRequests: 5 } },
 }));
 
+import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/auth/pi/route';
 import { prisma } from '@/lib/prisma';
 import { hashPiUid } from '@/lib/crypto';
@@ -25,15 +26,15 @@ import { hashPiUid } from '@/lib/crypto';
 const mockPrisma = prisma as jest.Mocked<typeof prisma>;
 
 function mockRequest(body: unknown) {
-  return new Request('http://localhost/api/auth/pi', {
+  return new NextRequest('http://localhost/api/auth/pi', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  }) as any;
+  });
 }
 
 function mockCreateReturnsArgs(id: string) {
-  return jest.fn().mockImplementation(async (args: any) => ({
+  return jest.fn().mockImplementation(async (args: { data: Record<string, unknown> }) => ({
     id,
     walletAddress: args.data.walletAddress,
     stellarAddress: args.data.stellarAddress,
@@ -45,7 +46,7 @@ function mockCreateReturnsArgs(id: string) {
     didMethod: args.data.didMethod,
     kycStatus: 'NONE',
     agent: null,
-  } as any));
+  } as never));
 }
 
 describe('POST /api/auth/pi', () => {
@@ -72,7 +73,7 @@ describe('POST /api/auth/pi', () => {
       did: 'did:axiom:pi:pi-uid-123',
       kycStatus: 'NONE',
       agent: null,
-    } as any);
+    } as never);
 
     const req = mockRequest({
       accessToken: 'valid-token',
@@ -100,7 +101,7 @@ describe('POST /api/auth/pi', () => {
       piUid: 'existing-uid',
       did: null, // missing DID
       didMethod: null,
-    } as any);
+    } as never);
 
     mockPrisma.user.update.mockResolvedValue({
       id: 'existing-user',
@@ -110,11 +111,11 @@ describe('POST /api/auth/pi', () => {
       piUsername: 'updated',
       xp: 100,
       tier: 'Citizen',
-      did: 'did:axiom:pi:updated',
+      did: 'did:axiom:pi:existing-uid',
       didMethod: 'did:axiom',
       kycStatus: 'VERIFIED',
       agent: { name: 'My Agent' },
-    } as any);
+    } as never);
 
     const req = mockRequest({
       accessToken: 'new-token',
@@ -127,10 +128,10 @@ describe('POST /api/auth/pi', () => {
 
     expect(res.status).toBe(200);
     expect(data.userId).toBe('existing-user');
-    expect(data.did).toBe('did:axiom:pi:updated');
+    expect(data.did).toBe('did:axiom:pi:existing-uid');
     expect(mockPrisma.user.update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
-      did: 'did:axiom:pi:updated',
+        did: 'did:axiom:pi:existing-uid',
         didMethod: 'did:axiom',
       }),
     }));
@@ -167,7 +168,7 @@ describe('POST /api/auth/pi', () => {
         walletAddress: 'pi:secure-pi-uid',
         stellarAddress: officialStellarAddress,
         piUid: 'secure-pi-uid',
-        did: 'did:axiom:pi:secureuser',
+        did: 'did:axiom:pi:secure-pi-uid',
       }),
     }));
     expect(data.walletAddress).toBe('pi:secure-pi-uid');
@@ -321,7 +322,7 @@ describe('POST /api/auth/pi', () => {
       did: 'did:axiom:pi:testuser',
       kycStatus: 'NONE',
       agent: null,
-    } as any);
+    } as never);
 
     const req = mockRequest({
       accessToken: 'valid-token',
@@ -370,7 +371,7 @@ describe('POST /api/auth/pi — sandbox dev token bypass (PR change)', () => {
       did: 'did:axiom:pi:sandbox-developer',
       kycStatus: 'NONE',
       agent: null,
-    } as any);
+    } as never);
 
     const req = mockRequest({
       accessToken: SANDBOX_TEST_TOKEN,
@@ -413,7 +414,7 @@ describe('POST /api/auth/pi — sandbox dev token bypass (PR change)', () => {
       did: 'did:axiom:pi:real-uid',
       kycStatus: 'NONE',
       agent: null,
-    } as any);
+    } as never);
 
     const req = mockRequest({
       accessToken: 'some-real-token',
@@ -435,7 +436,7 @@ describe('POST /api/auth/pi — sandbox dev token bypass (PR change)', () => {
 
   it('sandbox bypass creates user with correct walletAddress and DID format', async () => {
     mockPrisma.user.findUnique.mockResolvedValue(null);
-    mockPrisma.user.create.mockImplementation(async (args: any) => ({
+    mockPrisma.user.create.mockImplementation(async (args: { data: Record<string, unknown> }) => ({
       id: 'sb-user',
       walletAddress: args.data.walletAddress,
       stellarAddress: args.data.stellarAddress,
@@ -505,7 +506,7 @@ describe('POST /api/auth/pi — sandbox dev token bypass (PR change)', () => {
       did: 'did:axiom:pi:sandbox-developer',
       didMethod: 'did:axiom',
       agent: null,
-    } as any);
+    } as never);
 
     mockPrisma.user.update.mockResolvedValue({
       id: 'existing-sandbox-user',
@@ -518,7 +519,7 @@ describe('POST /api/auth/pi — sandbox dev token bypass (PR change)', () => {
       did: 'did:axiom:pi:sandbox-developer',
       kycStatus: 'NONE',
       agent: null,
-    } as any);
+    } as never);
 
     const req = mockRequest({
       accessToken: SANDBOX_TEST_TOKEN,
@@ -549,7 +550,7 @@ describe('POST /api/auth/pi — kycUidHash persistence (PR change)', () => {
     });
 
     mockPrisma.user.findUnique.mockResolvedValue(null);
-    mockPrisma.user.create.mockImplementation(async (args: any) => ({
+    mockPrisma.user.create.mockImplementation(async (args: { data: Record<string, unknown> }) => ({
       id: 'user-1',
       walletAddress: args.data.walletAddress,
       stellarAddress: args.data.stellarAddress,
@@ -561,7 +562,7 @@ describe('POST /api/auth/pi — kycUidHash persistence (PR change)', () => {
       didMethod: args.data.didMethod,
       kycStatus: 'NONE',
       agent: null,
-    } as any));
+    } as never));
 
     const req = mockRequest({
       accessToken: 'valid-token',
@@ -593,7 +594,7 @@ describe('POST /api/auth/pi — kycUidHash persistence (PR change)', () => {
       did: 'did:axiom:pi:existing-uid',
       didMethod: 'did:axiom',
       agent: null,
-    } as any);
+    } as never);
 
     mockPrisma.user.update.mockResolvedValue({
       id: 'existing-user',
@@ -606,7 +607,7 @@ describe('POST /api/auth/pi — kycUidHash persistence (PR change)', () => {
       did: 'did:axiom:pi:existing-uid',
       kycStatus: 'VERIFIED',
       agent: null,
-    } as any);
+    } as never);
 
     const req = mockRequest({
       accessToken: 'new-token',
@@ -632,12 +633,12 @@ describe('POST /api/auth/pi — kycUidHash persistence (PR change)', () => {
       json: async () => ({ uid: 'uid-one', username: 'user-one' }),
     });
     mockPrisma.user.findUnique.mockResolvedValue(null);
-    mockPrisma.user.create.mockImplementation(async (args: any) => ({
+    mockPrisma.user.create.mockImplementation(async (args: { data: Record<string, unknown> }) => ({
       id: 'u1',
       ...args.data,
       agent: null,
       kycStatus: 'NONE',
-    } as any));
+    } as never));
 
     await POST(mockRequest({ accessToken: 'token-1', uid: 'uid-one', username: 'user-one' }));
     const firstCallHash = mockPrisma.user.create.mock.calls[0][0].data.kycUidHash;
@@ -648,12 +649,12 @@ describe('POST /api/auth/pi — kycUidHash persistence (PR change)', () => {
       json: async () => ({ uid: 'uid-two', username: 'user-two' }),
     });
     mockPrisma.user.findUnique.mockResolvedValue(null);
-    mockPrisma.user.create.mockImplementation(async (args: any) => ({
+    mockPrisma.user.create.mockImplementation(async (args: { data: Record<string, unknown> }) => ({
       id: 'u2',
       ...args.data,
       agent: null,
       kycStatus: 'NONE',
-    } as any));
+    } as never));
 
     await POST(mockRequest({ accessToken: 'token-2', uid: 'uid-two', username: 'user-two' }));
     const secondCallHash = mockPrisma.user.create.mock.calls[0][0].data.kycUidHash;

@@ -11,6 +11,7 @@ import { calculateActionHash, GENESIS_HASH } from '@/lib/trust-chain';
 import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { getActionUseCount, computePristineMultiplier } from '@/lib/rewards/pristine-path';
+import { isPiMainnetPayment } from '@/lib/pi-network';
 import { z } from 'zod';
 
 const VerifyKycSchema = z.object({
@@ -53,21 +54,30 @@ export async function POST(request: NextRequest) {
 
     const user = await prisma.user.findUnique({
       where: { piUid: auth.user.piUid },
-      include: { stamps: true, payments: { where: { status: 'RELEASED' }, take: 1 } },
+      include: {
+        stamps: true,
+        payments: {
+          where: { status: 'RELEASED' },
+          select: { id: true, network: true },
+        },
+      },
     });
 
     if (!user) {
       return apiError('NOT_FOUND', 'User not found');
     }
 
+    // Only Mainnet RELEASED payments prove real Pi KYC (Testnet payments do not).
+    const hasMainnetPayment = user.payments.some((p) => isPiMainnetPayment(p.network));
+
     // A user is verified if any of:
     // 1. The Pi API returns kyc_verified: true
-    // 2. They have at least one RELEASED payment in our database (which implies Pi KYC)
+    // 2. They have at least one RELEASED Mainnet payment in our database
     // 3. PiVerify (Pi's KYC-as-a-service) confirms their KYC status
-    const piVerifyResult = (!kycResult.kycVerified && user.payments.length === 0)
+    const piVerifyResult = (!kycResult.kycVerified && !hasMainnetPayment)
       ? await verifyWithPiVerify(auth.user.piUid, parsed.data.accessToken)
       : { verified: false, uid: auth.user.piUid, provider: 'pi_verify' as const };
-    const kycVerified = kycResult.kycVerified || user.payments.length > 0 || piVerifyResult.verified;
+    const kycVerified = kycResult.kycVerified || hasMainnetPayment || piVerifyResult.verified;
     const kycStatus = kycVerified ? 'VERIFIED' : 'PENDING';
 
     const stampsToScore = user.stamps.map(s => ({

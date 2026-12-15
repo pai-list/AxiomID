@@ -7,6 +7,7 @@ import { getClientIp } from "@/lib/ip";
 import { logger } from "@/lib/logger";
 import { requireAuth } from "@/lib/auth-middleware";
 import { isAdmin } from "@/lib/admin";
+import { createPiDid, parsePiDid } from "@/lib/did";
 
 /**
  * Returns the credential status for a subject identified by DID.
@@ -63,11 +64,18 @@ export async function GET(request: NextRequest) {
       }
       user = await prisma.user.findUnique({ where: { id: uuid } });
     } else {
+      const parsedPiDid = parsePiDid(rawDid);
       user = await prisma.user.findFirst({
         where: {
           OR: [
             { did: rawDid },
-            { piUsername: didContent },
+            ...(parsedPiDid
+              ? [
+                  { did: parsedPiDid.canonicalDid },
+                  { piUid: parsedPiDid.identifier },
+                  { piUsername: parsedPiDid.identifier },
+                ]
+              : [{ piUsername: didContent }]),
           ],
         },
       });
@@ -85,7 +93,7 @@ export async function GET(request: NextRequest) {
     return apiSuccess({
       revoked,
       status: revoked ? "REVOKED" : "VALID",
-      subjectId: user.did || `did:axiom:user-${user.id}`,
+      subjectId: user.did || createPiDid(user.piUid || user.id),
       lastUpdated: user.updatedAt.toISOString(),
     });
   } catch (error) {

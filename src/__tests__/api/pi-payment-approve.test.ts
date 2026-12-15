@@ -45,6 +45,7 @@ jest.mock("@/lib/sanitize", () => ({
   ),
 }));
 
+import { NextRequest } from "next/server";
 import { POST } from "@/app/api/pi/payment/approve/route";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-middleware";
@@ -62,11 +63,11 @@ const AUTH_USER = {
 };
 
 function makeRequest(body: unknown) {
-  return new Request("http://localhost/api/pi/payment/approve", {
+  return new NextRequest("http://localhost/api/pi/payment/approve", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-  }) as any;
+  });
 }
 
 // Helper: build a mock fetch that returns different values for successive calls.
@@ -136,7 +137,7 @@ describe("POST /api/pi/payment/approve — authentication", () => {
   });
 
   it("returns 401 when auth fails", async () => {
-    const { apiError } = jest.requireActual("@/lib/errors") as any;
+    const { apiError } = jest.requireActual("@/lib/errors") as typeof import("@/lib/errors");
     mockRequireAuth.mockResolvedValue({
       error: apiError("UNAUTHORIZED", "Unauthorized"),
       user: null,
@@ -179,7 +180,7 @@ describe("POST /api/pi/payment/approve — input validation", () => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: "not-json",
-    }) as any;
+    }) as unknown as NextRequest;
 
     const res = await POST(req);
     const data = await res.json();
@@ -252,7 +253,7 @@ describe("POST /api/pi/payment/approve — existing payment early return", () =>
       userId: AUTH_USER.id,
       status: "ESCROWED",
       amount: 1.5,
-    } as any);
+    } as never);
 
     const req = makeRequest({ paymentId: "pay-escrowed" });
     const res = await POST(req);
@@ -272,7 +273,7 @@ describe("POST /api/pi/payment/approve — existing payment early return", () =>
       userId: AUTH_USER.id,
       status: "RELEASED",
       amount: 2.0,
-    } as any);
+    } as never);
 
     const req = makeRequest({ paymentId: "pay-released" });
     const res = await POST(req);
@@ -290,7 +291,7 @@ describe("POST /api/pi/payment/approve — existing payment early return", () =>
       paymentId: "pay-other",
       userId: "other-user-id",
       status: "ESCROWED",
-    } as any);
+    } as never);
 
     const req = makeRequest({ paymentId: "pay-other" });
     const res = await POST(req);
@@ -424,7 +425,7 @@ describe("POST /api/pi/payment/approve — uses paymentData (GET) for upsert (PR
     });
     mockRequireAuth.mockResolvedValue({ error: null, user: AUTH_USER });
     mockPrisma.piPayment.findUnique.mockResolvedValue(null);
-    mockPrisma.piPayment.upsert.mockResolvedValue({} as any);
+    mockPrisma.piPayment.upsert.mockResolvedValue({} as never);
   });
 
   it("stores amount from paymentData (GET response), not approveData", async () => {
@@ -551,8 +552,31 @@ describe("POST /api/pi/payment/approve — uses paymentData (GET) for upsert (PR
         create: expect.objectContaining({
           paymentId: PI_PAYMENT_ID,
           userId: AUTH_USER.id,
-          network: "pi",
+          network: "Pi Network",
         }),
+      })
+    );
+  });
+
+  it("persists Pi Testnet network from paymentData without defaulting to Mainnet", async () => {
+    global.fetch = mockFetchSequence(
+      {
+        identifier: PI_PAYMENT_ID,
+        user_uid: "pi-uid-123",
+        amount: 1,
+        network: "Pi Testnet",
+        metadata: {},
+      },
+      {}
+    );
+
+    const req = makeRequest({ paymentId: PI_PAYMENT_ID });
+    await POST(req);
+
+    expect(mockPrisma.piPayment.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ network: "Pi Testnet" }),
+        update: expect.objectContaining({ network: "Pi Testnet" }),
       })
     );
   });

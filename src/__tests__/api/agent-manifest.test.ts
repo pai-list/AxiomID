@@ -93,7 +93,7 @@ describe('GET /api/agent/manifest', () => {
     expect(res.status).toBe(200);
     expect(data['@context']).toBeDefined();
     expect(data.type).toContain('VerifiableCredential');
-    expect(data.credentialSubject.id).toBe('did:axiom:user-user-123');
+    expect(data.credentialSubject.id).toBe('did:axiom:pi:user-123');
     expect(data.proof).toBeDefined();
     expect(data.proof.proofValue).toBeDefined();
     expect(data.expirationDate).toBeDefined();

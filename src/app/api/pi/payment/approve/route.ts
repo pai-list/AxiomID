@@ -7,6 +7,7 @@ import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limiter';
 import { getClientIp } from '@/lib/ip';
 import { requireAuth } from '@/lib/auth-middleware';
 import { safeJsonStringify } from '@/lib/sanitize';
+import { resolvePiPaymentNetwork } from '@/lib/pi-network';
 
 export const maxDuration = 30;
 
@@ -105,6 +106,8 @@ export async function POST(request: NextRequest) {
     // (paymentData), not the approve response — Pi's approve payload may omit
     // amount/memo/metadata, which would otherwise store amount: 0 and break the
     // downstream install payment gate (amount >= price).
+    const paymentNetwork = resolvePiPaymentNetwork(paymentData.network);
+
     await prisma.piPayment.upsert({
       where: { paymentId },
       update: {
@@ -112,6 +115,7 @@ export async function POST(request: NextRequest) {
         amount: paymentData.amount || 0,
         memo: paymentData.memo || null,
         metadata: safeJsonStringify(paymentData.metadata),
+        network: paymentNetwork,
       },
       create: {
         paymentId,
@@ -120,7 +124,7 @@ export async function POST(request: NextRequest) {
         memo: paymentData.memo || null,
         metadata: safeJsonStringify(paymentData.metadata),
         status: 'ESCROWED',
-        network: 'pi',
+        network: paymentNetwork,
       },
     });
 

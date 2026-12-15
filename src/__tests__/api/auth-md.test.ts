@@ -7,7 +7,7 @@ import { NextRequest } from "next/server";
 
 describe("GET /auth.md", () => {
   it("returns auth.md as text/markdown", async () => {
-    const req = new Request("http://localhost/auth.md") as any;
+    const req = new NextRequest("http://localhost/auth.md");
     const res = await GET(req);
 
     expect(res.status).toBe(200);
@@ -57,12 +57,13 @@ describe("GET /auth.md", () => {
     expect(body).toContain("/api/oauth2/token");
   });
 
-  it("documents the DID format", async () => {
+  it("documents the canonical DID format", async () => {
     const req = new NextRequest("http://localhost/auth.md");
     const res = await GET(req);
     const body = await res.text();
 
-    expect(body).toContain("did:axiom:");
+    expect(body).toContain("did:axiom:pi:<uid>");
+    expect(body).not.toContain("did:axiom:axiomid.app:pi:");
   });
 
   it("documents supported scopes", async () => {

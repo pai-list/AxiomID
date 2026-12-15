@@ -648,10 +648,28 @@ describe("ClaimPage — step 3 handleDeploy (agent activation)", () => {
 
 // ─── handleVerify edge cases not covered by the "happy path" describe block above ───
 describe("ClaimPage — handleVerify edge cases", () => {
-  it("keeps Continue disabled when kycStatus is not VERIFIED", async () => {
+  it("allows advancing to Step 3 without faking VERIFIED when kycStatus is PENDING (breaks Step 2→3 deadlock)", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
       json: () => Promise.resolve({ kycStatus: "PENDING" }),
+    });
+    mockUseWallet.mockReturnValue(defaultWalletCtx({ user: connectedUser }));
+    render(<ClaimPage />);
+    fireEvent.click(screen.getByText("Continue"));
+
+    await act(async () => {
+      fireEvent.click(screen.getByText("START VERIFICATION"));
+    });
+
+    expect(screen.queryByText("VERIFICATION COMPLETE")).toBeNull();
+    expect(screen.getByText(/Pi Account Verified/)).toBeInTheDocument();
+    expect(screen.getByText("Continue")).not.toBeDisabled();
+  });
+
+  it("keeps Continue disabled when kycStatus is REJECTED", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ kycStatus: "REJECTED" }),
     });
     mockUseWallet.mockReturnValue(defaultWalletCtx({ user: connectedUser }));
     render(<ClaimPage />);

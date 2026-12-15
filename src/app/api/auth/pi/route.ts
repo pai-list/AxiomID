@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
     });
 
     const walletAddress = `pi:${verifiedUid}`;
-    const piDid = createPiDid(verifiedUsername || verifiedUid || 'pi-user');
+    const piDid = createPiDid(verifiedUid);
 
     let user;
     if (existingUser) {

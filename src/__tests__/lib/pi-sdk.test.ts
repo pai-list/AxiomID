@@ -7,6 +7,7 @@ import {
   createPiPayment,
   connectPi,
   checkPiBrowser,
+  showRewardedAd,
   buildPiBrowserUrls,
   getPiHostWindow,
 } from '@/lib/pi-sdk';
@@ -564,6 +565,149 @@ describe('pi-sdk', () => {
       await expect(ensurePiInitialized()).resolves.toBeDefined();
 
       expect(initMock).toHaveBeenCalledWith({ version: '2.0', sandbox: true });
+    });
+  });
+
+  describe('createPiPayment — approval failure & settlement handling', () => {
+    const originalWindow = g.window;
+    const originalFetch = global.fetch;
+
+    afterEach(() => {
+      g.window = originalWindow;
+      global.fetch = originalFetch;
+    });
+
+    it('rejects the outer promise when onReadyForServerApproval receives a non-OK response', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 403,
+        statusText: 'Forbidden',
+        json: async () => ({ message: 'Payer mismatch' }),
+      }) as unknown as typeof fetch;
+
+      g.window = {
+        Pi: {
+          authenticate: jest.fn(),
+          createPayment: jest.fn((_data: unknown, callbacks: { onReadyForServerApproval: (id: string) => Promise<void> }) => {
+            void callbacks.onReadyForServerApproval('pay-err-1');
+          }),
+        },
+      } as unknown as MutableGlobals['window'];
+
+      await expect(createPiPayment(1, 'Activate agent')).rejects.toThrow('Server approval failed: Payer mismatch');
+    });
+
+    it('rejects cleanly when onReadyForServerApproval encounters a network error', async () => {
+      global.fetch = jest.fn().mockRejectedValue(new Error('network down')) as unknown as typeof fetch;
+
+      g.window = {
+        Pi: {
+          authenticate: jest.fn(),
+          createPayment: jest.fn((_data: unknown, callbacks: { onReadyForServerApproval: (id: string) => Promise<void> }) => {
+            void callbacks.onReadyForServerApproval('pay-net-1');
+          }),
+        },
+      } as unknown as MutableGlobals['window'];
+
+      await expect(createPiPayment(1, 'Activate agent')).rejects.toThrow('Server approval error: network down');
+    });
+
+    it('resolves with txid when approval and completion both succeed', async () => {
+      global.fetch = jest.fn()
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'approved' }) })
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'completed' }) }) as unknown as typeof fetch;
+
+      g.window = {
+        Pi: {
+          authenticate: jest.fn(),
+          createPayment: jest.fn((_data: unknown, callbacks: {
+            onReadyForServerApproval: (id: string) => Promise<void>;
+            onReadyForServerCompletion: (id: string, txid: string) => Promise<void>;
+          }) => {
+            void callbacks.onReadyForServerApproval('pay-ok-1').then(() =>
+              callbacks.onReadyForServerCompletion('pay-ok-1', 'tx-ok-999')
+            );
+          }),
+        },
+      } as unknown as MutableGlobals['window'];
+
+      await expect(createPiPayment(1, 'Activate agent')).resolves.toBe('tx-ok-999');
+    });
+  });
+
+  describe('showRewardedAd — Pi SDK v2 object contract', () => {
+    const originalWindow = g.window;
+
+    afterEach(() => {
+      g.window = originalWindow;
+    });
+
+    it('calls requestAd when isAdReady returns { type: "rewarded", ready: false }', async () => {
+      const isAdReady = jest.fn().mockResolvedValue({ type: 'rewarded', ready: false });
+      const requestAd = jest.fn().mockResolvedValue({ type: 'rewarded', result: 'AD_LOADED' });
+      const showAd = jest.fn().mockResolvedValue({ result: 'AD_REWARDED', adId: 'ad-123' });
+      const nativeFeaturesList = jest.fn().mockResolvedValue(['ad_network', 'inline_media']);
+
+      g.window = {
+        Pi: {
+          authenticate: jest.fn(),
+          nativeFeaturesList,
+          Ads: { isAdReady, requestAd, showAd },
+        },
+      } as unknown as MutableGlobals['window'];
+
+      const res = await showRewardedAd();
+      expect(res).toEqual({ success: true, adId: 'ad-123' });
+      expect(isAdReady).toHaveBeenCalledWith('rewarded');
+      expect(requestAd).toHaveBeenCalledWith('rewarded');
+      expect(showAd).toHaveBeenCalledWith('rewarded');
+    });
+
+    it('skips requestAd when isAdReady returns { type: "rewarded", ready: true }', async () => {
+      const isAdReady = jest.fn().mockResolvedValue({ type: 'rewarded', ready: true });
+      const requestAd = jest.fn();
+      const showAd = jest.fn().mockResolvedValue({ result: 'AD_REWARDED', adId: 'ad-cached' });
+
+      g.window = {
+        Pi: {
+          authenticate: jest.fn(),
+          Ads: { isAdReady, requestAd, showAd },
+        },
+      } as unknown as MutableGlobals['window'];
+
+      const res = await showRewardedAd();
+      expect(res).toEqual({ success: true, adId: 'ad-cached' });
+      expect(requestAd).not.toHaveBeenCalled();
+    });
+
+    it('throws when requestAd does not return AD_LOADED', async () => {
+      const isAdReady = jest.fn().mockResolvedValue({ type: 'rewarded', ready: false });
+      const requestAd = jest.fn().mockResolvedValue({ type: 'rewarded', result: 'AD_NOT_AVAILABLE' });
+      const showAd = jest.fn();
+
+      g.window = {
+        Pi: {
+          authenticate: jest.fn(),
+          Ads: { isAdReady, requestAd, showAd },
+        },
+      } as unknown as MutableGlobals['window'];
+
+      await expect(showRewardedAd()).rejects.toThrow('Rewarded ad could not be loaded: AD_NOT_AVAILABLE');
+      expect(showAd).not.toHaveBeenCalled();
+    });
+
+    it('throws when nativeFeaturesList omits ad_network', async () => {
+      const showAd = jest.fn();
+      g.window = {
+        Pi: {
+          authenticate: jest.fn(),
+          nativeFeaturesList: jest.fn().mockResolvedValue(['inline_media']),
+          Ads: { isAdReady: jest.fn(), requestAd: jest.fn(), showAd },
+        },
+      } as unknown as MutableGlobals['window'];
+
+      await expect(showRewardedAd()).rejects.toThrow('Pi Ad Network is not supported');
+      expect(showAd).not.toHaveBeenCalled();
     });
   });
 });
