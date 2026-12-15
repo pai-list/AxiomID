@@ -10,6 +10,7 @@ import { calculateTier } from '@/lib/tiers';
 import { requireAuth } from '@/lib/auth-middleware';
 import { getPostHogClient } from '@/lib/posthog-server';
 import { getActionUseCount, computePristineMultiplier } from '@/lib/rewards/pristine-path';
+import { PimaticApiError, pimaticCompletePayment } from '@/lib/pimatic';
 import { isPiMainnetPayment, resolvePiPaymentNetwork } from '@/lib/pi-network';
 
 export const maxDuration = 30;
@@ -77,25 +78,11 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const piResponse = await fetch(`https://api.minepi.com/v2/payments/${paymentId}/complete`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Key ${PI_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ txid }),
-      signal: AbortSignal.timeout(10000),
+    const { data: completedPayload } = await pimaticCompletePayment({
+      paymentId,
+      txid,
+      apiKey: PI_API_KEY,
     });
-
-    if (!piResponse.ok) {
-      const errorData = await piResponse.json().catch(() => ({}));
-      logger.error('[PI-PAYMENT] Pi API complete failed:', piResponse.status, errorData);
-      return apiError('PI_PAYMENT_FAILED', `Pi API error: ${piResponse.status}`);
-    }
-
-    const completedPayload = (await piResponse.json().catch(() => ({}))) as {
-      network?: unknown;
-    };
     const paymentNetwork = resolvePiPaymentNetwork(completedPayload.network, payment.network);
     const provesMainnetKyc = isPiMainnetPayment(paymentNetwork);
 
@@ -189,6 +176,9 @@ export async function POST(request: NextRequest) {
       tier: result.newTier,
     });
   } catch (error) {
+    if (error instanceof PimaticApiError) {
+      return apiError('PI_PAYMENT_FAILED', error.message);
+    }
     logger.error('[PI-PAYMENT] Complete error:', error);
     return apiError('INTERNAL_ERROR', 'Failed to complete payment');
   }

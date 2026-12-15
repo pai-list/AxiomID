@@ -4,6 +4,7 @@ import { logger } from "@/lib/logger";
 import { apiError, apiSuccess, rateLimitHeaders } from "@/lib/errors";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limiter";
 import { getClientIp } from "@/lib/ip";
+import { DATALAB_EVAL_CATALOG, EARN_EXCHANGE_BASE_URL, PI_DATALAB_BASE_URL } from "@/lib/pi-datalab";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -12,7 +13,27 @@ const EvalsRequestSchema = z.object({
   targets: z
     .array(z.enum(["llms", "agent_json", "agentic_txt", "mcp", "skills"]))
     .optional(),
+  publishToDataLab: z.boolean().optional(),
 });
+
+/**
+ * Lists Pi DataLab Truth-Check & Agent Eval tasks bridged with earn.axiomid.app.
+ */
+export async function GET(request: NextRequest) {
+  const ip = getClientIp(request);
+  const rateLimit = await checkRateLimit(`evals-get:${ip}`, RATE_LIMITS.anonymous);
+  if (!rateLimit.allowed) {
+    return apiError("RATE_LIMITED", "Too many requests", undefined, rateLimitHeaders(rateLimit));
+  }
+
+  return apiSuccess({
+    bridge: "pi-datalab-earn",
+    dataLabUrl: PI_DATALAB_BASE_URL,
+    earnExchangeUrl: EARN_EXCHANGE_BASE_URL,
+    requiresKyaVerified: true,
+    tasks: DATALAB_EVAL_CATALOG,
+  });
+}
 
 interface EvalTargetResult {
   id: string;
@@ -183,6 +204,20 @@ export async function POST(request: NextRequest) {
       total,
       results,
       evaluatedAt: new Date().toISOString(),
+      ...(parsed.data.publishToDataLab
+        ? {
+            dataLabBridge: {
+              earnUrl: `${EARN_EXCHANGE_BASE_URL}/api/bounties`,
+              dataLabUrl: PI_DATALAB_BASE_URL,
+              eligibleTasks: DATALAB_EVAL_CATALOG.map((t) => ({
+                id: t.id,
+                title: t.title,
+                rewardPi: t.rewardPi,
+                requiresKyaVerified: t.requiresKyaVerified,
+              })),
+            },
+          }
+        : {}),
     });
   } catch (error) {
     logger.error("[EVALS-POST] Evaluation failed:", error);

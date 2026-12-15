@@ -10,6 +10,11 @@ import { requireAuth } from '@/lib/auth-middleware';
 import { calculateTier } from '@/lib/tiers';
 import { getPostHogClient } from '@/lib/posthog-server';
 import { getActionUseCount, computePristineMultiplier } from '@/lib/rewards/pristine-path';
+import {
+  PimaticApiError,
+  pimaticApprovePayment,
+  pimaticCompletePayment,
+} from '@/lib/pimatic';
 
 export const maxDuration = 30;
 
@@ -73,71 +78,26 @@ export async function POST(request: NextRequest) {
       return apiSuccess({ status: 'completed', paymentId, txid: existing.txid || txid });
     }
 
-    // 2. Fetch payment details from Pi Network API to verify ownership & get canonical data
-    const getResponse = await fetch(`https://api.minepi.com/v2/payments/${paymentId}`, {
-      method: 'GET',
-      headers: { Authorization: `Key ${PI_API_KEY}` },
-      signal: AbortSignal.timeout(10000),
+    // 2. Idempotent Pimatic approve + ownership check
+    const { paymentData } = await pimaticApprovePayment({
+      paymentId,
+      apiKey: PI_API_KEY,
+      expectedPiUid: auth.user.piUid ?? '',
     });
 
-    if (!getResponse.ok) {
-      logger.error('[PI-PAYMENT-INCOMPLETE] Pi API get failed:', getResponse.status);
-      return apiError('PI_PAYMENT_FAILED', `Failed to retrieve payment: ${getResponse.status}`);
-    }
-
-    const paymentData = await getResponse.json();
-
-    // 3. Prevent IDOR: assert the payment's payer UID matches the authenticated user
-    if (!auth.user.piUid || paymentData.user_uid !== auth.user.piUid) {
-      return apiError('FORBIDDEN', 'Payment payer UID does not match authenticated user');
-    }
-
-    const isApproved = paymentData.status?.developer_approved === true;
     const isCompleted = paymentData.status?.developer_completed === true;
 
-    // 4. If not approved, approve it
-    if (!isApproved) {
-      const approveResponse = await fetch(`https://api.minepi.com/v2/payments/${paymentId}/approve`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Key ${PI_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        signal: AbortSignal.timeout(10000),
-      });
-
-      if (!approveResponse.ok) {
-        const errorData = await approveResponse.json().catch(() => ({}));
-        logger.error('[PI-PAYMENT-INCOMPLETE] Pi API approve failed:', approveResponse.status, errorData);
-        return apiError('PI_PAYMENT_FAILED', `Pi API approve error: ${approveResponse.status}`);
-      }
-      await approveResponse.json().catch(() => ({}));
-      logger.info('[PI-PAYMENT-INCOMPLETE] Payment approved:', paymentId);
-    }
-
-    // 5. If not completed, complete it (requires txid from client)
+    // 3. If not completed, complete it using txid from client or Pi's transaction record
+    const effectiveTxid = txid || paymentData.transaction?.txid || '';
     if (!isCompleted) {
-      if (!txid) {
+      if (!effectiveTxid) {
         return apiError('VALIDATION_ERROR', 'txid required to complete incomplete payment');
       }
-
-      const completeResponse = await fetch(`https://api.minepi.com/v2/payments/${paymentId}/complete`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Key ${PI_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ txid }),
-        signal: AbortSignal.timeout(10000),
+      await pimaticCompletePayment({
+        paymentId,
+        txid: effectiveTxid,
+        apiKey: PI_API_KEY,
       });
-
-      if (!completeResponse.ok) {
-        const errorData = await completeResponse.json().catch(() => ({}));
-        logger.error('[PI-PAYMENT-INCOMPLETE] Pi API complete failed:', completeResponse.status, errorData);
-        return apiError('PI_PAYMENT_FAILED', `Pi API complete error: ${completeResponse.status}`);
-      }
-      await completeResponse.json().catch(() => ({}));
-      logger.info('[PI-PAYMENT-INCOMPLETE] Payment completed:', paymentId);
     }
 
     // 6. Persist canonical payment data and award XP/upgrade KYC (atomic transaction)
@@ -232,6 +192,12 @@ export async function POST(request: NextRequest) {
       kycStatus: result.updatedUser?.kycStatus || 'VERIFIED',
     });
   } catch (error) {
+    if (error instanceof PimaticApiError) {
+      if (error.status === 403) {
+        return apiError('FORBIDDEN', error.message);
+      }
+      return apiError('PI_PAYMENT_FAILED', error.message);
+    }
     logger.error('[PI-PAYMENT-INCOMPLETE] Resolution error:', error);
     return apiError('INTERNAL_ERROR', 'Failed to resolve incomplete payment');
   }
