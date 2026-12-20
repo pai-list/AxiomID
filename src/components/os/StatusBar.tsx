@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLanguage, type Language } from "@/app/context/language-context";
-import { WALLPAPERS, WALLPAPER_STORAGE_KEY, getWallpaper } from "@/lib/wallpapers";
+import { WALLPAPER_STORAGE_KEY, getWallpaper } from "@/lib/wallpapers";
 
 const GATEWAY_HEALTH_URL = "https://skills.axiomid.app/llms.txt";
 const SUPPORTED_LANGS: ReadonlyArray<{ code: Language; label: string }> = [
@@ -14,25 +14,37 @@ const SUPPORTED_LANGS: ReadonlyArray<{ code: Language; label: string }> = [
 
 type Health = "checking" | "ok" | "down";
 
+function subscribeWallpaper(callback: () => void) {
+  window.addEventListener("aura:wallpaper", callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener("aura:wallpaper", callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+function getWallpaperSnapshot(): string | null {
+  try {
+    return localStorage.getItem(WALLPAPER_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function getServerWallpaperSnapshot(): string | null {
+  return null;
+}
+
 export function StatusBar() {
   const { t, language, setLanguage } = useLanguage();
   const [health, setHealth] = useState<Health>("checking");
-  const [theme, setTheme] = useState(() => {
-    try {
-      return getWallpaper(localStorage.getItem(WALLPAPER_STORAGE_KEY));
-    } catch {
-      return WALLPAPERS[0];
-    }
-  });
+  const savedWallpaperId = useSyncExternalStore(
+    subscribeWallpaper,
+    getWallpaperSnapshot,
+    getServerWallpaperSnapshot,
+  );
+  const theme = getWallpaper(savedWallpaperId);
   const dir = language === "ar" ? "rtl" : "ltr";
-
-  useEffect(() => {
-    const onTheme = (e: Event) => {
-      setTheme(getWallpaper((e as CustomEvent<string>).detail));
-    };
-    window.addEventListener("aura:wallpaper", onTheme);
-    return () => window.removeEventListener("aura:wallpaper", onTheme);
-  }, []);
 
   useEffect(() => {
     if (process.env.NODE_ENV === "test") return;

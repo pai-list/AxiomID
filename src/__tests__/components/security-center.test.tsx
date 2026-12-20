@@ -33,10 +33,21 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
       t: (k: string) => k,
       allConfigs: { en: {}, ar: {}, zh: {}, hi: {} },
     });
-    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+    global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input.toString();
       if (url === "/llms.txt" || url === "/agentic.txt") {
         return new Response("ok", { status: 200 });
+      }
+      if (url === "/" && init?.method === "HEAD") {
+        return new Response(null, {
+          status: 200,
+          headers: {
+            "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+            "x-content-type-options": "nosniff",
+            "content-security-policy": "default-src 'self'",
+            "referrer-policy": "strict-origin-when-cross-origin",
+          },
+        });
       }
       if (url === "/agent.json") {
         return new Response(JSON.stringify({ name: "axiomid", discovery: ["/llms.txt"] }), {
@@ -49,6 +60,8 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
           JSON.stringify({
             name: "pai-universe-hub",
             protocol: "publicmcp",
+            mcpServers: { pai: {}, pi: {} },
+            tools: [{ name: "pi_kyc_verify" }],
             ecosystems: ["vercel", "cloudflare", "pi-network", "google"],
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
@@ -56,18 +69,56 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
       }
       if (url === "/api/telemetry") {
         return new Response(
-          JSON.stringify({ globalWorkspace: { attention: 98, consciousness: "ACTIVE" } }),
+          JSON.stringify({
+            globalWorkspace: { attention: 92, consciousness: "ACTIVE", activeAgents: 5 },
+            skills: [{ id: "pi_wallet_pay", status: "ALIVE", up: true }],
+          }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
-      if (url === "/api/agent/activate" || url === "/api/sync" || url === "/api/daily-review") {
+      if (url.startsWith("/api/trade/market")) {
+        return new Response(
+          JSON.stringify({
+            tickers: [{ symbol: "BTCUSDT", lastPrice: "95000" }],
+            piSpot: { price: "0.052", source: "okx" },
+            warnings: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url === "/api/health") {
+        return new Response(
+          JSON.stringify({
+            status: "healthy",
+            services: [
+              { name: "Database", status: "ONLINE", latencyMs: 42 },
+              { name: "Stellar Network", status: "ONLINE", latencyMs: 38 },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url === "/api/healthz") {
+        return new Response(
+          JSON.stringify({ status: "ok", timestamp: "2026-12-20T14:00:00.000Z" }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (
+        url === "/api/agent/activate" ||
+        url === "/api/sync" ||
+        url === "/api/daily-review" ||
+        url === "/api/agent/sign" ||
+        url === "/api/plans/checkout" ||
+        url === "/api/sandbox/run"
+      ) {
         return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
       }
       return new Response("Not found", { status: 404 });
     }) as unknown as typeof fetch;
   });
 
-  it("opens the Cyber Defense Center and executes the full 4-team simulation", async () => {
+  it("opens the Cyber Defense Center and executes the full 4-team live security audit", async () => {
     render(<SecurityCenter />);
 
     const toggleBtn = screen.getByRole("button", { name: "AuraOS Cyber Defense & Notifications" });
@@ -79,9 +130,11 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
       fireEvent.click(runAllBtn);
     });
 
-    expect(screen.getByText(/Live Endpoint Matrix \(12\)/)).toBeInTheDocument();
-    expect(screen.getAllByText(/PASS 200/).length).toBeGreaterThanOrEqual(8);
-    expect(screen.getAllByText(/BLOCKED 401/).length).toBe(4);
+    expect(screen.getByText(/Live Audit Results \(17\)/)).toBeInTheDocument();
+    expect(screen.getAllByText(/PASS 200/).length).toBe(11);
+    expect(screen.getAllByText(/BLOCKED 401/).length).toBe(6);
+    expect(screen.getByText(/BTC \$95,000/)).toBeInTheDocument();
+    expect(screen.getByText(/Enforced: HSTS, nosniff, CSP, Referrer-Policy/)).toBeInTheDocument();
     expect(screen.getByTestId("security-notification-count")).toHaveTextContent("1");
     expect(toast.success).toHaveBeenCalledTimes(1);
   });
@@ -103,7 +156,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     });
 
     expect(screen.getByText(/EXPOSED 200/)).toBeInTheDocument();
-    expect(screen.getByText("BREACH DETECTED")).toBeInTheDocument();
+    expect(screen.getByText("ISSUES FOUND")).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledTimes(1);
   });
 
@@ -123,8 +176,8 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
       fireEvent.click(screen.getByTestId("run-red-hat"));
     });
 
-    expect(screen.getByText("مركز محاكاة الأمن السيبراني وإشعارات AuraOS")).toBeInTheDocument();
-    expect(screen.getByText(/1 forbidden keys found/)).toBeInTheDocument();
+    expect(screen.getByText("مركز Cyber Ops الحي والفحص الأمني")).toBeInTheDocument();
+    expect(screen.getByText(/1 forbidden secret indicator/)).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledTimes(1);
 
     act(() => {
@@ -290,9 +343,9 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     fireEvent.click(screen.getByTestId("open-subdomain-live-trade"));
     expect(screen.getByTestId("live-app-iframe-trade")).toHaveAttribute(
       "src",
-      "https://trade.axiomid.app",
+      "https://www.axiomid.app/trade",
     );
-    expect(screen.getByTestId("window-address-bar")).toHaveTextContent("https://trade.axiomid.app");
+    expect(screen.getByTestId("window-address-bar")).toHaveTextContent("https://www.axiomid.app/trade");
 
     // Back to directory & check non-embeddable docs subdomain renders Branded Secure Launch Panel
     fireEvent.click(screen.getByTestId("subdomain-back-btn"));

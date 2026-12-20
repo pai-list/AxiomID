@@ -18,7 +18,7 @@ describe("AxiomID Loading Screens (SovereignSplash & Root Loading)", () => {
   it("renders SovereignSplash once per session with subsystem boot pills and allows instant Skip", () => {
     render(<SovereignSplash />);
     act(() => {
-      jest.advanceTimersByTime(10);
+      jest.advanceTimersByTime(50);
     });
 
     expect(screen.getByTestId("sovereign-splash")).toBeInTheDocument();
