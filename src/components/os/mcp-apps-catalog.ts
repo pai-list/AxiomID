@@ -1,7 +1,6 @@
 import type { Language } from "@/app/context/language-context";
 
 export type DesktopAppId =
-  | "agents"
   | "gspace"
   | "notes"
   | "skills"
@@ -120,7 +119,6 @@ export const AI_TRADING_URL = "https://trade.axiomid.app/";
 export const AI_AGENCY_URL = "https://agency.axiomid.app/";
 
 export const DESKTOP_APP_IDS: readonly DesktopAppId[] = [
-  "agents",
   "gspace",
   "notes",
   "skills",
@@ -140,97 +138,6 @@ export const DESKTOP_APP_IDS: readonly DesktopAppId[] = [
 ] as const;
 
 export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
-  agents: {
-    id: "agents",
-    href: "/dashboard",
-    primaryEcosystem: "google",
-    secondaryEcosystem: "pi-network",
-    mcpServer: "mcp://pai-hub/agents",
-    mcpTool: "agent_fleet_orchestrate",
-    defaultEndpoint: "/agent.json",
-    defaultArgs: { fleet: "sovereign-core", verifyDid: true },
-    locales: {
-      en: {
-        name: "AI Agents",
-        windowTitle: "AI Agents — Sovereign MCP Fleet Hub",
-        subtitle: "Google Gemini ADK + Pi Network DID · Multi-Agent Control Plane",
-        mcpSummary: "Orchestrates Pioneer Identity, PAI 7-Layer Memory, Harness Verifier, and Gspace Sentinel via MCP & A2A.",
-      },
-      ar: {
-        name: "وكلاء الذكاء الاصطناعي",
-        windowTitle: "وكلاء الذكاء الاصطناعي — مركز أسطول MCP السيادي",
-        subtitle: "Google Gemini ADK + هوية Pi DID · لوحة تنسيق الوكلاء",
-        mcpSummary: "تنسيق وكيل الهوية ووكيل الذاكرة ومدقق Harness وحارس مساحة العمل عبر بروتوكول MCP.",
-      },
-      zh: {
-        name: "AI 代理",
-        windowTitle: "AI 代理 — 主权 MCP 智能体集群中心",
-        subtitle: "Google Gemini ADK + Pi Network DID · 多智能体控制平面",
-        mcpSummary: "通过 MCP 与 A2A 编排身份、7 层记忆、Harness 验证器与全局工作区哨兵。",
-      },
-      hi: {
-        name: "AI एजेंट्स",
-        windowTitle: "AI एजेंट्स — सॉवरेन MCP फ़्लीट हब",
-        subtitle: "Google Gemini ADK + Pi Network DID · मल्टी-एजेंट कंट्रोल प्लेन",
-        mcpSummary: "MCP और A2A के माध्यम से आइडेंटिटी, 7-लेयर मेमोरी, हार्नेस और Gspace एजेंट्स का संचालन।",
-      },
-    },
-    actions: [
-      {
-        id: "discover-agent-json",
-        toolName: "agent_fleet_orchestrate",
-        endpoint: "/agent.json",
-        sampleArgs: { protocol: "a2a+mcp", verifyKyc: true },
-        label: { en: "Inspect /agent.json", ar: "فحص /agent.json", zh: "检查 /agent.json", hi: "/agent.json जांचें" },
-        description: {
-          en: "Verify sovereign agent passport & A2A capabilities",
-          ar: "التحقق من جواز الوكيل السيادي وقدرات A2A",
-          zh: "验证主权智能体护照与 A2A 能力清单",
-          hi: "सॉवरेन एजेंट पासपोर्ट और A2A क्षमताएं सत्यापित करें",
-        },
-      },
-      {
-        id: "fleet-mcp-schema",
-        toolName: "mcp_list_tools",
-        endpoint: "/mcp.json",
-        sampleArgs: { server: "pai-hub" },
-        label: { en: "Sync MCP Tools", ar: "مزامنة أدوات MCP", zh: "同步 MCP 工具", hi: "MCP टूल्स सिंक करें" },
-        description: {
-          en: "Fetch active MCP tools and Pi fuel caps",
-          ar: "جلب أدوات MCP النشطة وحدود استهلاك Pi",
-          zh: "获取活跃的 MCP 工具列表与 Pi 燃料上限",
-          hi: "सक्रिय MCP टूल्स और Pi फ़्यूल सीमा प्राप्त करें",
-        },
-      },
-    ],
-    modules: [
-      {
-        code: "ADK-A2A",
-        provider: "google",
-        metric: "4 Agents Ready",
-        title: { en: "Google ADK & A2A Coordinator", ar: "منسق Google ADK و A2A", zh: "Google ADK 与 A2A 协调器", hi: "Google ADK और A2A समन्वयक" },
-        detail: {
-          en: "Multi-agent handoff with deterministic SOUL Muraqabah verification.",
-          ar: "تسليم المهام بين الوكلاء مع تحقق المراقبة والصدق الحتمي.",
-          zh: "具备确定性 SOUL Muraqabah 校验的多智能体协同。",
-          hi: "SOUL Muraqabah सत्यापन के साथ मल्टी-एजेंट समन्वय।",
-        },
-      },
-      {
-        code: "PI-DID",
-        provider: "pi-network",
-        metric: "W3C DID + KYC",
-        title: { en: "Pi Network Identity Anchor", ar: "مرساة هوية شبكة Pi", zh: "Pi Network 身份锚点", hi: "Pi नेटवर्क आइडेंटिटी एंकर" },
-        detail: {
-          en: "Every agent action is cryptographically bound to a human-verified Pi Pioneer DID.",
-          ar: "كل إجراء للوكيل مرتبط تشفيرياً بهوية رائد Pi الموثقة.",
-          zh: "每次智能体操作均加密绑定至真人验证的 Pi Pioneer DID。",
-          hi: "प्रत्येक एजेंट क्रिया मानव-सत्यापित Pi DID से जुड़ी है।",
-        },
-      },
-    ],
-  },
-
   gspace: {
     id: "gspace",
     href: "https://gspace.axiomid.app",

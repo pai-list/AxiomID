@@ -31,7 +31,7 @@ import { SUBDOMAINS_CATALOG, resolveSubdomainHref } from "./subdomains-catalog";
 import { SubdomainIcon } from "./SubdomainIcons";
 
 const LAUNCHERS = [
-  { key: "control_center", label: "Control Center", href: "/dashboard", icon: LayoutGrid, app: "agents" as const },
+  { key: "control_center", label: "Control Center", href: "/dashboard", icon: LayoutGrid },
   { key: "desktop_gspace", label: "PAI Gspace", href: "https://gspace.axiomid.app", icon: Globe, app: "gspace" as const },
   { key: "desktop_assistant", label: "PAI Agent", href: EVE_ASSISTANT_URL, icon: MessageSquare, app: "assistant" as const },
   { key: "desktop_camera", label: "AI Camera", href: AI_CAMERA_URL, icon: Camera, app: "camera" as const },
@@ -102,7 +102,6 @@ const SUBDOMAINS_SECTION_LABEL: Record<
 const LANG_ORDER: readonly Language[] = ["en", "ar", "zh", "hi"];
 const APP_TITLE_KEYS: Record<string, string> = {
   notes: "desktop_notes",
-  agents: "desktop_agents",
   gspace: "desktop_gspace",
   subdomains: "desktop_subdomains",
   skills: "desktop_skills",

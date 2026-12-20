@@ -148,14 +148,14 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(body).toContain("https://camera.axiomid.app");
   });
 
-  it("opens AI Camera, AI Notes, and AI Agents AuraOS desktop windows when clicked", async () => {
+  it("opens AI Camera, AI Notes, and PAI Agent AuraOS desktop windows when clicked", async () => {
     render(
       <>
         <DesktopIcons
           labels={{
-            agents: "AI Agents",
             notes: "AI Notes",
             camera: "AI Camera",
+            assistant: "PAI Agent",
             settings: "Settings",
             soon: "Soon",
           }}
@@ -163,6 +163,8 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
         <DesktopWindowManager />
       </>,
     );
+
+    expect(screen.queryByRole("link", { name: "AI Agents" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("link", { name: "AI Camera" }));
     expect(screen.getByTestId("desktop-window-camera")).toBeInTheDocument();
@@ -180,8 +182,8 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     fireEvent.click(screen.getByRole("button", { name: "Save Note" }));
     expect(screen.getByText("Quantum Note")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("link", { name: "AI Agents" }));
-    expect(screen.getByTestId("desktop-window-agents")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "PAI Agent" }));
+    expect(screen.getByTestId("desktop-window-assistant")).toBeInTheDocument();
   });
 
   it("triggers quad-lingual EN/AR/ZH/HI switches in StatusBar and renders Arabic & Hindi desktop labels", () => {
@@ -196,7 +198,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     const { rerender } = render(
       <>
         <StatusBar />
-        <DesktopIcons labels={{ agents: "Agents", soon: "Soon" }} />
+        <DesktopIcons labels={{ notes: "Notes", soon: "Soon" }} />
       </>,
     );
 
@@ -204,7 +206,8 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(screen.getByRole("link", { name: "التداول الذكي" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "الوكالة الذكية" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ملاحظات الذكاء الاصطناعي" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "وكلاء الذكاء الاصطناعي" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "وكيل PAI" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "وكلاء الذكاء الاصطناعي" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("lang-btn-zh"));
     fireEvent.click(screen.getByTestId("lang-btn-hi"));
@@ -223,7 +226,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     rerender(
       <>
         <StatusBar />
-        <DesktopIcons labels={{ agents: "Agents", soon: "Soon" }} />
+        <DesktopIcons labels={{ notes: "Notes", soon: "Soon" }} />
       </>,
     );
     expect(screen.getByRole("link", { name: "AI कैमरा" })).toBeInTheDocument();
@@ -249,7 +252,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
 
     render(
       <>
-        <DesktopIcons labels={{ agents: "AI Agents", soon: "Soon" }} />
+        <DesktopIcons labels={{ notes: "AI Notes", soon: "Soon" }} />
         <DesktopWindowManager />
         <DesktopTaskbar />
       </>,
@@ -350,7 +353,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     render(
       <>
         <StatusBar />
-        <DesktopIcons labels={{ agents: "AI Agents", soon: "Soon" }} />
+        <DesktopIcons labels={{ notes: "AI Notes", soon: "Soon" }} />
         <DesktopWindowManager />
         <DesktopTaskbar />
         <WallpaperMenu />
@@ -393,8 +396,8 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     window.removeEventListener("aura:wallpaper", onTheme);
   });
 
-  it("opens all 17 desktop icons as MCP App Windows with Vercel, Cloudflare, Pi Network, and Google tools", async () => {
-    expect(DESKTOP_APP_IDS).toHaveLength(17);
+  it("opens all 16 desktop icons as MCP App Windows with Vercel, Cloudflare, Pi Network, and Google tools", async () => {
+    expect(DESKTOP_APP_IDS).toHaveLength(16);
     for (const appId of DESKTOP_APP_IDS) {
       const spec = MCP_APPS_CATALOG[appId];
       expect(spec.mcpServer).toMatch(/^mcp:\/\//);
@@ -416,7 +419,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
       <>
         <DesktopIcons
           labels={{
-            agents: "AI Agents",
+            notes: "AI Notes",
             code: "AI Code",
             files: "Cloud Files",
             automation: "Automation",

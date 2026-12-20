@@ -288,11 +288,11 @@ describe("BrandStrip — self-contained SVG partner icons", () => {
   });
 });
 describe("DesktopIcons — MCP app launcher grid", () => {
-  it("renders all 17 desktop icons as live MCP apps and supports Desktop Filter Strip", () => {
+  it("renders all 16 desktop icons as live MCP apps and supports Desktop Filter Strip", () => {
     render(
       <DesktopIcons
         labels={{
-          agents: "Agents",
+          notes: "AI Notes",
           code: "Code",
           assistant: "PAI Agent",
           camera: "AI Camera",
@@ -302,7 +302,11 @@ describe("DesktopIcons — MCP app launcher grid", () => {
         }}
       />,
     );
-    expect(screen.getByRole("link", { name: "Agents" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.queryByRole("link", { name: "AI Agents" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "AI Notes" })).toHaveAttribute(
+      "href",
+      "https://memory.axiomid.app",
+    );
     expect(screen.getByRole("link", { name: "Code" })).toHaveAttribute(
       "href",
       "https://harness.axiomid.app",
@@ -325,19 +329,22 @@ describe("DesktopIcons — MCP app launcher grid", () => {
     );
     expect(screen.queryByRole("link", { name: "Axiom Reset" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "AI Terminal" })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("listitem")).toHaveLength(17);
-    expect(screen.getAllByText("MCP")).toHaveLength(17);
+    expect(screen.getAllByRole("listitem")).toHaveLength(16);
+    expect(screen.getAllByText("MCP")).toHaveLength(16);
     expect(screen.queryByText("soon")).not.toBeInTheDocument();
 
     // Desktop Filter Strip filters and resets cleanly
     fireEvent.click(screen.getByTestId("desktop-filter-ai-apps"));
     expect(screen.getAllByRole("listitem")).toHaveLength(7);
     fireEvent.click(screen.getByTestId("desktop-filter-all"));
-    expect(screen.getAllByRole("listitem")).toHaveLength(17);
+    expect(screen.getAllByRole("listitem")).toHaveLength(16);
   });
 
   it("falls back to the id when a label is missing", () => {
     render(<DesktopIcons labels={{ soon: "soon" }} />);
-    expect(screen.getByRole("link", { name: "agents" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("link", { name: "notes" })).toHaveAttribute(
+      "href",
+      "https://memory.axiomid.app",
+    );
   });
 });

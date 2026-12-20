@@ -45,7 +45,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const LABEL_KEYS = [
-  "agents",
   "notes",
   "code",
   "files",
