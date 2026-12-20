@@ -33,7 +33,7 @@ describe("AxiomID Loading Screens (SovereignSplash & Root Loading)", () => {
     expect(screen.queryByTestId("sovereign-splash")).not.toBeInTheDocument();
   });
 
-  it("skips SovereignSplash cleanly when prefers-reduced-motion is enabled", () => {
+  it("renders a static particle-logo SovereignSplash when prefers-reduced-motion is enabled and allows Skip", () => {
     const origMatchMedia = window.matchMedia;
     window.matchMedia = jest.fn().mockReturnValue({
       matches: true,
@@ -45,6 +45,12 @@ describe("AxiomID Loading Screens (SovereignSplash & Root Loading)", () => {
     render(<SovereignSplash />);
     act(() => {
       jest.advanceTimersByTime(100);
+    });
+    expect(screen.getByTestId("sovereign-splash")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /AxiomID\.app interactive particle logo/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("sovereign-splash-skip"));
+    act(() => {
+      jest.advanceTimersByTime(500);
     });
     expect(screen.queryByTestId("sovereign-splash")).not.toBeInTheDocument();
     window.matchMedia = origMatchMedia;

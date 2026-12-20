@@ -157,6 +157,19 @@ export function middleware(request: NextRequest) {
       return withCors(NextResponse.rewrite(url));
     }
 
+    if (subdomain.toLowerCase() === "trade") {
+      if (
+        url.pathname.startsWith("/api/") ||
+        url.pathname === "/mcp.json" ||
+        url.pathname === "/trade" ||
+        url.pathname.startsWith("/trade/")
+      ) {
+        return withCors(NextResponse.next());
+      }
+      url.pathname = "/trade";
+      return withCors(NextResponse.rewrite(url));
+    }
+
     if (!url.pathname.startsWith("/api/")) {
       if (RESERVED_SUBDOMAINS.has(subdomain.toLowerCase())) {
         return withCors(new NextResponse("Subdomain not available", { status: 404 }));

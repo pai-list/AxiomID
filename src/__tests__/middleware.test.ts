@@ -476,6 +476,21 @@ describe("middleware — camera.axiomid.app subdomain rewrite", () => {
 });
 
 describe("middleware — legacy /passport/ subdomain 308 redirects", () => {
+  it("rewrites trade.axiomid.app root to /trade and passes through /api/", () => {
+    const req = makeRequest("https://trade.axiomid.app/", {
+      headers: { host: "trade.axiomid.app" },
+    });
+    const res = middleware(req);
+    expect(res.status).not.toBe(404);
+    expect(res.headers.get("x-middleware-rewrite")).toContain("/trade");
+
+    const apiReq = makeRequest("https://trade.axiomid.app/api/trade/market", {
+      headers: { host: "trade.axiomid.app" },
+    });
+    const apiRes = middleware(apiReq);
+    expect(apiRes.headers.get("x-middleware-rewrite")).toBeNull();
+  });
+
   it("redirects /passport/camera permanently (308) to https://camera.axiomid.app/", () => {
     for (const pathname of ["/passport/camera", "/PASSPORT/CAMERA", "/passport/camera/"]) {
       const req = makeRequest(`https://www.axiomid.app${pathname}`, {
