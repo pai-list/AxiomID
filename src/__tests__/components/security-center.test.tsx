@@ -343,9 +343,9 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     fireEvent.click(screen.getByTestId("open-subdomain-live-trade"));
     expect(screen.getByTestId("live-app-iframe-trade")).toHaveAttribute(
       "src",
-      "https://www.axiomid.app/trade",
+      "https://trade.axiomid.app",
     );
-    expect(screen.getByTestId("window-address-bar")).toHaveTextContent("https://www.axiomid.app/trade");
+    expect(screen.getByTestId("window-address-bar")).toHaveTextContent("https://trade.axiomid.app");
 
     // Back to directory & check non-embeddable docs subdomain renders Branded Secure Launch Panel
     fireEvent.click(screen.getByTestId("subdomain-back-btn"));

@@ -4,7 +4,7 @@ import { DesktopWindowManager } from "@/components/os/DesktopWindowManager";
 import { SecurityCenter } from "@/components/os/SecurityCenter";
 
 export const metadata: Metadata = {
-  title: "AI Camera — 24 Pro Filters & Nano Banana Studio | Aura OS",
+  title: "AI Camera — 24 Pro Filters & Nano Banana Studio",
   description:
     "Live WebRTC AI Camera with 24 real-time film, cinematic, monochrome, and neon filters, intensity & fine-tune sliders, aspect ratios, local-first capture, and browser permission guidance.",
   applicationName: "Aura OS AI Camera",

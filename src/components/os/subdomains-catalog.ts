@@ -402,8 +402,8 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
   },
   {
     id: "trade",
-    host: "www.axiomid.app/trade",
-    href: "https://www.axiomid.app/trade",
+    host: "trade.axiomid.app",
+    href: "https://trade.axiomid.app",
     category: "vercel-apps",
     provider: "vercel",
     embeddable: true,

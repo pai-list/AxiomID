@@ -489,6 +489,15 @@ describe("middleware — legacy /passport/ subdomain 308 redirects", () => {
     });
     const apiRes = middleware(apiReq);
     expect(apiRes.headers.get("x-middleware-rewrite")).toBeNull();
+
+    for (const pathname of ["/.well-known/mcp.json", "/manifest.webmanifest", "/trade"]) {
+      const passReq = makeRequest(`https://trade.axiomid.app${pathname}`, {
+        headers: { host: "trade.axiomid.app" },
+      });
+      const passRes = middleware(passReq);
+      expect(passRes.headers.get("x-middleware-rewrite")).toBeNull();
+      expect(passRes.status).not.toBe(403);
+    }
   });
 
   it("redirects /passport/camera permanently (308) to https://camera.axiomid.app/", () => {
@@ -500,6 +509,72 @@ describe("middleware — legacy /passport/ subdomain 308 redirects", () => {
       expect(res.status).toBe(308);
       expect(res.headers.get("location")).toBe("https://camera.axiomid.app/");
     }
+  });
+
+  it("redirects /camera on apex & www permanently (308) to https://camera.axiomid.app/ while keeping embed and localhost intact", () => {
+    for (const [host, pathname] of [
+      ["www.axiomid.app", "/camera"],
+      ["www.axiomid.app", "/camera/"],
+      ["www.axiomid.app", "/CAMERA"],
+      ["axiomid.app", "/camera"],
+    ] as const) {
+      const req = makeRequest(`https://${host}${pathname}`, {
+        headers: { host },
+      });
+      const res = middleware(req);
+      expect(res.status).toBe(308);
+      expect(res.headers.get("location")).toBe("https://camera.axiomid.app/");
+    }
+
+    const queryReq = makeRequest("https://www.axiomid.app/camera?lang=ar", {
+      headers: { host: "www.axiomid.app" },
+    });
+    const queryRes = middleware(queryReq);
+    expect(queryRes.status).toBe(308);
+    expect(queryRes.headers.get("location")).toBe("https://camera.axiomid.app/?lang=ar");
+
+    const embedReq = makeRequest("https://www.axiomid.app/camera?embed=aura", {
+      headers: { host: "www.axiomid.app" },
+    });
+    expect(middleware(embedReq).status).not.toBe(308);
+
+    const localReq = makeRequest("http://localhost:3000/camera", {
+      headers: { host: "localhost:3000" },
+    });
+    expect(middleware(localReq).status).not.toBe(308);
+  });
+
+  it("redirects /trade on apex & www permanently (308) to https://trade.axiomid.app/ while keeping embed and localhost intact", () => {
+    for (const [host, pathname] of [
+      ["www.axiomid.app", "/trade"],
+      ["www.axiomid.app", "/trade/"],
+      ["www.axiomid.app", "/TRADE"],
+      ["axiomid.app", "/trade"],
+    ] as const) {
+      const req = makeRequest(`https://${host}${pathname}`, {
+        headers: { host },
+      });
+      const res = middleware(req);
+      expect(res.status).toBe(308);
+      expect(res.headers.get("location")).toBe("https://trade.axiomid.app/");
+    }
+
+    const queryReq = makeRequest("https://www.axiomid.app/trade?lang=ar", {
+      headers: { host: "www.axiomid.app" },
+    });
+    const queryRes = middleware(queryReq);
+    expect(queryRes.status).toBe(308);
+    expect(queryRes.headers.get("location")).toBe("https://trade.axiomid.app/?lang=ar");
+
+    const embedReq = makeRequest("https://www.axiomid.app/trade?embed=aura", {
+      headers: { host: "www.axiomid.app" },
+    });
+    expect(middleware(embedReq).status).not.toBe(308);
+
+    const localReq = makeRequest("http://localhost:3000/trade", {
+      headers: { host: "localhost:3000" },
+    });
+    expect(middleware(localReq).status).not.toBe(308);
   });
 
   it("redirects /passport/pai and /passport/eve permanently (308) to https://pai.axiomid.app/", () => {

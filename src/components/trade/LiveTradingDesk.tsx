@@ -83,7 +83,6 @@ interface DeskCopy {
   mcpCopy: string;
   mcpCopied: string;
   mcpRepo: string;
-  legacyLink: string;
   safetyNotice: string;
   updatedPrefix: string;
 }
@@ -121,7 +120,6 @@ const DESK_COPY: Record<Language, DeskCopy> = {
     mcpCopy: "Copy MCP Config",
     mcpCopied: "Copied!",
     mcpRepo: "bybit-exchange/trading-mcp ↗",
-    legacyLink: "Legacy trade.axiomid.app ↗",
     safetyNotice: "No API keys are stored in the browser. Private Demo/Live execution stays disabled unless explicitly configured server-side.",
     updatedPrefix: "Updated",
   },
@@ -157,7 +155,6 @@ const DESK_COPY: Record<Language, DeskCopy> = {
     mcpCopy: "نسخ إعداد MCP",
     mcpCopied: "تم النسخ!",
     mcpRepo: "bybit-exchange/trading-mcp ↗",
-    legacyLink: "اللوحة القديمة trade.axiomid.app ↗",
     safetyNotice: "لا تُخزَّن أي مفاتيح API في المتصفح. تنفيذ الصفقات معطّل افتراضيًا (`BYBIT_TRADING_ENABLED=false`) للحماية.",
     updatedPrefix: "آخر تحديث",
   },
@@ -193,7 +190,6 @@ const DESK_COPY: Record<Language, DeskCopy> = {
     mcpCopy: "复制 MCP 配置",
     mcpCopied: "已复制！",
     mcpRepo: "bybit-exchange/trading-mcp ↗",
-    legacyLink: "旧版 trade.axiomid.app ↗",
     safetyNotice: "浏览器不保存任何 API 密钥；交易执行默认禁用 (`BYBIT_TRADING_ENABLED=false`)。",
     updatedPrefix: "更新于",
   },
@@ -229,7 +225,6 @@ const DESK_COPY: Record<Language, DeskCopy> = {
     mcpCopy: "MCP कॉन्फ़िग कॉपी करें",
     mcpCopied: "कॉपी हो गया!",
     mcpRepo: "bybit-exchange/trading-mcp ↗",
-    legacyLink: "पुराना trade.axiomid.app ↗",
     safetyNotice: "ब्राउज़र में कोई API कुंजी संग्रहीत नहीं होती। ट्रेडिंग डिफ़ॉल्ट रूप से अक्षम है।",
     updatedPrefix: "अपडेट",
   },
@@ -867,14 +862,6 @@ export function LiveTradingDesk() {
             >
               {copy.mcpRepo}
               <ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </a>
-            <a
-              href="https://trade.axiomid.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-[10px] text-slate-400 hover:text-slate-200"
-            >
-              {copy.legacyLink}
             </a>
           </div>
         </div>
