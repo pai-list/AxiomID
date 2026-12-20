@@ -69,8 +69,8 @@ The repository currently contains **38 Next.js App Router pages** (`src/app/**/p
 | Route | Purpose |
 |---|---|
 | `/` | AuraOS Sovereign AI Desktop (`en` / `ar` / `zh` / `hi`) with 12 liquid-glass icons & 17-check Cyber Ops |
-| `/trade` | Live Bybit V5 Trading Desk (Edge `fra1`, 8 Spot pairs, klines, orderbook, OKX `PI-USDT`, `bybit-exchange/trading-mcp`) |
-| `/camera` · `/harness` · `/memory` | Standalone views for 24-Filter AI Camera Studio, Harness Forge Terminal, and 7-Layer AI Notes |
+| `/trade` | Live Bybit V5 Trading Desk (unified on [`trade.axiomid.app`](https://trade.axiomid.app), apex/www `/trade` redirects `308`; Edge `fra1`, 8 Spot pairs, klines, orderbook, OKX `PI-USDT`, `bybit-exchange/trading-mcp`) |
+| `/camera` · `/harness` · `/memory` | Standalone views for 24-Filter AI Camera Studio (unified on [`camera.axiomid.app`](https://camera.axiomid.app), apex/www `/camera` redirects `308`), Harness Forge Terminal, and 7-Layer AI Notes |
 | `/claim` · `/onboarding` | Identity claim and 4-step Pi KYC onboarding flows |
 | `/dashboard` · `/dashboard/settings` · `/dashboard/marketplace` | Authenticated control center, VC settings, and skills marketplace |
 | `/passport/[slug]` · `/agent/[username]` | Public verifiable passport and agent profiles |

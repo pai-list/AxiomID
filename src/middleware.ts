@@ -136,6 +136,21 @@ export function middleware(request: NextRequest) {
     return withCors(NextResponse.redirect(new URL("https://pai.axiomid.app"), 308));
   }
 
+  const normalizedHost = host.replace(/:\d+$/, "").toLowerCase();
+  if (
+    (normalizedHost === ROOT_DOMAIN || normalizedHost === `www.${ROOT_DOMAIN}`) &&
+    (lowerPath === "/camera" || lowerPath === "/trade") &&
+    !url.searchParams.has("embed")
+  ) {
+    const target = new URL(
+      lowerPath === "/camera" ? "https://camera.axiomid.app/" : "https://trade.axiomid.app/",
+    );
+    if (url.search) {
+      target.search = url.search;
+    }
+    return withCors(NextResponse.redirect(target, 308));
+  }
+
   const isSubdomain =
     host.endsWith(`.${ROOT_DOMAIN}`) &&
     host !== `www.${ROOT_DOMAIN}` &&
@@ -160,9 +175,10 @@ export function middleware(request: NextRequest) {
     if (subdomain.toLowerCase() === "trade") {
       if (
         url.pathname.startsWith("/api/") ||
-        url.pathname === "/mcp.json" ||
+        url.pathname.startsWith("/.well-known/") ||
         url.pathname === "/trade" ||
-        url.pathname.startsWith("/trade/")
+        url.pathname.startsWith("/trade/") ||
+        SUBDOMAIN_PASSTHROUGH_EXACT_PATHS.has(url.pathname)
       ) {
         return withCors(NextResponse.next());
       }
