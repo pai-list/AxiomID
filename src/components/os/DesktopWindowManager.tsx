@@ -75,14 +75,6 @@ interface AiNote {
   updatedAt: string;
 }
 
-interface AgentFleetItem {
-  id: string;
-  name: string;
-  layer: string;
-  endpoint: string;
-  role: string;
-}
-
 interface ProbeEntry {
   endpoint: string;
   ok: boolean;
@@ -130,19 +122,6 @@ interface WindowCopy {
     empty: string;
     matchLabel: string;
     graphTitle: string;
-  };
-  agents: {
-    title: string;
-    subtitle: string;
-    openDashboard: string;
-    openSettings: string;
-    probeBtn: string;
-    probing: string;
-    launchTerminal: string;
-    launchNotes: string;
-    fleet: AgentFleetItem[];
-    statusReady: string;
-    statusStandby: string;
   };
   subdomains: {
     title: string;
@@ -241,7 +220,7 @@ const COPY: Record<Language, WindowCopy> = {
     terminal: {
       title: "AI Terminal — Harness Forge",
       subtitle: "harness.axiomid.app · Local Forge Shell & Verification Gates",
-      promptPlaceholder: "Type a command (help, status, truth-check, evals, sandbox, memory, agents, gspace, clear)...",
+      promptPlaceholder: "Type a command (help, status, truth-check, evals, sandbox, memory, pai, gspace, clear)...",
       run: "Run",
       welcome: "AuraOS Harness Forge Terminal ready. Run `help` or click a quick command below.",
       evalsLabel: "Harness Forge Suites",
@@ -262,24 +241,6 @@ const COPY: Record<Language, WindowCopy> = {
       empty: "No matching notes found. Add a note above to persist it locally.",
       matchLabel: "Match",
       graphTitle: "7-Layer Memory Architecture",
-    },
-    agents: {
-      title: "AI Agents — Sovereign Fleet Hub",
-      subtitle: "AuraOS Control Plane · Local Fleet Overview & Diagnostics",
-      openDashboard: "Open Full Control Center",
-      openSettings: "Settings",
-      probeBtn: "Probe Live Endpoints",
-      probing: "Probing...",
-      launchTerminal: "Launch AI Terminal",
-      launchNotes: "Open AI Notes",
-      statusReady: "LIVE",
-      statusStandby: "STANDBY",
-      fleet: [
-        { id: "pioneer", name: "Pioneer Identity Agent", layer: "L1 Identity", endpoint: "/agent.json", role: "W3C DID & Pi KYC verification" },
-        { id: "pai-memory", name: "PAI 7-Layer Memory Agent", layer: "L5 Memory", endpoint: "/llms.txt", role: "Bitemporal notes & Matryoshka recall" },
-        { id: "harness", name: "Harness Forge Verifier", layer: "L3 Harness", endpoint: "/mcp.json", role: "Eval suites, truth-check & sandbox gates" },
-        { id: "telemetry", name: "Global Workspace Sentinel", layer: "L7 Mesh", endpoint: "/api/telemetry", role: "Live health & AuraOS defense bus" },
-      ],
     },
     subdomains: {
       title: "PAI Universe — Live Subdomains Directory",
@@ -359,7 +320,7 @@ const COPY: Record<Language, WindowCopy> = {
     terminal: {
       title: "الطرفية الذكية — Harness Forge",
       subtitle: "harness.axiomid.app · طرفية التحقق والاختبارات المحلية",
-      promptPlaceholder: "اكتب أمراً (help, status, truth-check, evals, sandbox, memory, agents, clear)...",
+      promptPlaceholder: "اكتب أمراً (help, status, truth-check, evals, sandbox, memory, pai, clear)...",
       run: "تنفيذ",
       welcome: "الطرفية الذكية AuraOS Harness Forge جاهزة. اكتب help أو اختر أمراً سريعاً بالأسفل.",
       evalsLabel: "حزم Harness Forge",
@@ -380,24 +341,6 @@ const COPY: Record<Language, WindowCopy> = {
       empty: "لا توجد ملاحظات مطابقة. أضف ملاحظة جديدة لحفظها محلياً.",
       matchLabel: "تطابق",
       graphTitle: "بنية الذاكرة ذات 7 طبقات",
-    },
-    agents: {
-      title: "وكلاء الذكاء الاصطناعي — مركز التحكم السيادي",
-      subtitle: "لوحة تحكم AuraOS · فحص الوكلاء ونقاط النهاية الحية",
-      openDashboard: "فتح لوحة التحكم الكاملة",
-      openSettings: "الإعدادات",
-      probeBtn: "فحص نقاط النهاية الحية",
-      probing: "جارٍ الفحص...",
-      launchTerminal: "فتح الطرفية الذكية",
-      launchNotes: "فتح ملاحظات AI",
-      statusReady: "نشط",
-      statusStandby: "جاهز",
-      fleet: [
-        { id: "pioneer", name: "وكيل الهوية السيادية", layer: "L1 الهوية", endpoint: "/agent.json", role: "التحقق عبر DID وهوية Pi KYC" },
-        { id: "pai-memory", name: "وكيل الذاكرة (PAI)", layer: "L5 الذاكرة", endpoint: "/llms.txt", role: "مفكرة الطبقات السبع والاسترجاع الدلالي" },
-        { id: "harness", name: "مدقق Harness Forge", layer: "L3 الاختبار", endpoint: "/mcp.json", role: "بوابات التحقق وبيئات العزل الآمنة" },
-        { id: "telemetry", name: "حارس مساحة العمل", layer: "L7 المراقبة", endpoint: "/api/telemetry", role: "القياس الحي وتنبيهات الدفاع السيبراني" },
-      ],
     },
     subdomains: {
       title: "منظومة باي — دليل النطاقات الفرعية الحية",
@@ -477,7 +420,7 @@ const COPY: Record<Language, WindowCopy> = {
     terminal: {
       title: "AI 终端 — Harness Forge",
       subtitle: "harness.axiomid.app · 本地验证网关与沙盒终端",
-      promptPlaceholder: "输入命令 (help, status, truth-check, evals, sandbox, memory, agents, clear)...",
+      promptPlaceholder: "输入命令 (help, status, truth-check, evals, sandbox, memory, pai, clear)...",
       run: "运行",
       welcome: "AuraOS Harness Forge 终端已就绪。输入 help 或点击下方快捷命令。",
       evalsLabel: "Harness Forge 套件",
@@ -498,24 +441,6 @@ const COPY: Record<Language, WindowCopy> = {
       empty: "暂无匹配笔记，请添加一条本地记忆。",
       matchLabel: "匹配度",
       graphTitle: "7 层记忆架构图谱",
-    },
-    agents: {
-      title: "AI 智能体 — 主权智能体控制中心",
-      subtitle: "AuraOS 控制平面 · 实时集群探测与快捷入口",
-      openDashboard: "打开完整控制台",
-      openSettings: "设置",
-      probeBtn: "探测实时端点",
-      probing: "探测中...",
-      launchTerminal: "打开 AI 终端",
-      launchNotes: "打开 AI 笔记",
-      statusReady: "在线",
-      statusStandby: "待命",
-      fleet: [
-        { id: "pioneer", name: "Pioneer 身份智能体", layer: "L1 身份层", endpoint: "/agent.json", role: "W3C DID 与 Pi KYC 认证" },
-        { id: "pai-memory", name: "PAI 7 层记忆智能体", layer: "L5 记忆层", endpoint: "/llms.txt", role: "双时态笔记与 Matryoshka 检索" },
-        { id: "harness", name: "Harness Forge 校验器", layer: "L3 校验层", endpoint: "/mcp.json", role: "评估套件与沙盒安全门禁" },
-        { id: "telemetry", name: "全局工作区哨兵", layer: "L7 遥测层", endpoint: "/api/telemetry", role: "实时健康度与安全总线告警" },
-      ],
     },
     subdomains: {
       title: "PAI Universe — 实时子域目录中心",
@@ -595,7 +520,7 @@ const COPY: Record<Language, WindowCopy> = {
     terminal: {
       title: "AI टर्मिनल — Harness Forge",
       subtitle: "harness.axiomid.app · लोकल सत्यापन शेल और सैंडबॉक्स गेट",
-      promptPlaceholder: "कमांड लिखें (help, status, truth-check, evals, sandbox, memory, agents, clear)...",
+      promptPlaceholder: "कमांड लिखें (help, status, truth-check, evals, sandbox, memory, pai, clear)...",
       run: "चलाएं",
       welcome: "AuraOS Harness Forge टर्मिनल तैयार है। `help` लिखें या नीचे दिए बटन दबाएं।",
       evalsLabel: "Harness Forge सूट",
@@ -616,24 +541,6 @@ const COPY: Record<Language, WindowCopy> = {
       empty: "कोई मिलता-जुलता नोट नहीं मिला। ऊपर नया नोट जोड़ें।",
       matchLabel: "मिलान",
       graphTitle: "7-लेयर मेमोरी आर्किटेक्चर",
-    },
-    agents: {
-      title: "AI एजेंट — सॉवरेन एजेंट कंट्रोल हब",
-      subtitle: "AuraOS कंट्रोल प्लेन · लाइव एंडपॉइंट जांच और डैशबोर्ड लिंक",
-      openDashboard: "पूरा कंट्रोल सेंटर खोलें",
-      openSettings: "सेटिंग्स",
-      probeBtn: "लाइव एंडपॉइंट जांचें",
-      probing: "जांच जारी...",
-      launchTerminal: "AI टर्मिनल खोलें",
-      launchNotes: "AI नोट्स खोलें",
-      statusReady: "लाइव",
-      statusStandby: "तैयार",
-      fleet: [
-        { id: "pioneer", name: "Pioneer आइडेंटिटी एजेंट", layer: "L1 पहचान", endpoint: "/agent.json", role: "W3C DID और Pi KYC सत्यापन" },
-        { id: "pai-memory", name: "PAI 7-लेयर मेमोरी एजेंट", layer: "L5 मेमोरी", endpoint: "/llms.txt", role: "बायटेम्पोरल नोट्स और सिमेंटिक रिकॉल" },
-        { id: "harness", name: "Harness Forge वेरिफायर", layer: "L3 हार्नेस", endpoint: "/mcp.json", role: "Eval सूट और सैंडबॉक्स गेट्स" },
-        { id: "telemetry", name: "ग्लोबल वर्कस्पेस सेंटिनल", layer: "L7 टेलीमेट्री", endpoint: "/api/telemetry", role: "लाइव हेल्थ और डिफेंस अलर्ट बस" },
-      ],
     },
     subdomains: {
       title: "PAI यूनिवर्स — लाइव सबडोमेन निर्देशिका",
@@ -837,10 +744,6 @@ function DesktopWindowManagerInner({
   const [newContent, setNewContent] = useState("");
   const [newLayer, setNewLayer] = useState<AiNote["layer"]>("L3");
 
-  // Agents probe state
-  const [probingFleet, setProbingFleet] = useState(false);
-  const [fleetStatus, setFleetStatus] = useState<Record<string, { ok: boolean; status: number }>>({});
-
   // Subdomains directory filter & inline preview state
   const [subdomainQuery, setSubdomainQuery] = useState("");
   const [subdomainCategory, setSubdomainCategory] = useState<"all" | SubdomainCategory>("all");
@@ -1036,7 +939,7 @@ function DesktopWindowManagerInner({
         appendTerminal([
           {
             kind: "out",
-            text: "Available commands: help, status, truth-check, evals, sandbox, memory, agents, gspace, clear",
+            text: "Available commands: help, status, truth-check, evals, sandbox, memory, pai, gspace, clear",
           },
         ]);
         return;
@@ -1102,8 +1005,8 @@ function DesktopWindowManagerInner({
         return;
       }
 
-      if (cmd === "agents") {
-        openApp("agents");
+      if (cmd === "agents" || cmd === "pai") {
+        openApp("assistant");
         return;
       }
 
@@ -1276,25 +1179,6 @@ function DesktopWindowManagerInner({
       });
     }
   }, []);
-
-  const probeFleet = useCallback(async () => {
-    setProbingFleet(true);
-    try {
-      const results = await Promise.all(
-        copy.agents.fleet.map(async (agent) => {
-          try {
-            const res = await fetch(agent.endpoint, { cache: "no-store" });
-            return [agent.id, { ok: res.ok, status: res.status }] as const;
-          } catch {
-            return [agent.id, { ok: false, status: 0 }] as const;
-          }
-        }),
-      );
-      setFleetStatus(Object.fromEntries(results));
-    } finally {
-      setProbingFleet(false);
-    }
-  }, [copy.agents.fleet]);
 
   const syncGspaceTelemetry = useCallback(async () => {
     setSyncingGspace(true);
@@ -1514,10 +1398,9 @@ function DesktopWindowManagerInner({
     const coreApp = isCoreAuraAppId(activeApp) ? AURA_APPS[activeApp] : null;
     const isIframeCoreApp = coreApp?.kind === "iframe";
 
-    // The 4 native modals stay native; the 8 navigating icons (gspace, skills, mcp, earn, learn, settings, trading, agency) open as iframe windows
+    // The 3 native modals stay native; the 8 navigating icons (gspace, skills, mcp, earn, learn, settings, trading, agency) open as iframe windows
     const isCustomCoreApp =
       activeApp === "notes" ||
-      activeApp === "agents" ||
       activeApp === "subdomains" ||
       (activeApp === "code" && standalone);
 
@@ -1557,9 +1440,7 @@ function DesktopWindowManagerInner({
             ? copy.subdomains.title
             : activeApp === "gspace"
               ? copy.gspace.title
-              : activeApp === "agents"
-                ? copy.agents.title
-                : appSpec.locales[lang].windowTitle;
+              : appSpec.locales[lang].windowTitle;
 
     const subtitle = inSubdomainPreview
       ? `${selectedSubdomain.host} · ${selectedSubdomain.locales[lang].tagline}`
@@ -1571,9 +1452,7 @@ function DesktopWindowManagerInner({
             ? copy.subdomains.subtitle
             : activeApp === "gspace"
               ? copy.gspace.subtitle
-              : activeApp === "agents"
-                ? copy.agents.subtitle
-                : appSpec.locales[lang].subtitle;
+              : appSpec.locales[lang].subtitle;
 
     const titleIconId = inSubdomainPreview ? selectedSubdomain.id : activeApp;
 
@@ -1616,14 +1495,6 @@ function DesktopWindowManagerInner({
             className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-purple-400/30 bg-purple-500/10 px-2 py-1 font-mono text-[10px] text-purple-200 hover:bg-purple-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           >
             {copy.openFullPage}
-          </a>
-        )}
-        {activeApp === "agents" && (
-          <a
-            href="/dashboard"
-            className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-          >
-            {copy.agents.openDashboard}
           </a>
         )}
       </>
@@ -1778,7 +1649,7 @@ function DesktopWindowManagerInner({
         {activeApp === "code" && standalone && activeTab === "mcp" && (
           <>
             <div className="flex flex-wrap gap-1.5">
-              {(["help", "status", "truth-check", "evals", "sandbox", "memory", "agents", "clear"] as const).map(
+              {(["help", "status", "truth-check", "evals", "sandbox", "memory", "pai", "clear"] as const).map(
                 (preset) => (
                   <button
                     key={preset}
@@ -1966,74 +1837,6 @@ function DesktopWindowManagerInner({
                 ))}
               </div>
             )}
-          </>
-        )}
-
-        {/* Custom Core App: AI Agents */}
-        {activeApp === "agents" && (
-          <>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={probingFleet}
-                onClick={() => void probeFleet()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/20 px-3 py-2 font-mono text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                <Play className="h-3.5 w-3.5" />
-                {probingFleet ? copy.agents.probing : copy.agents.probeBtn}
-              </button>
-              <button
-                type="button"
-                onClick={() => openApp("code")}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                <Terminal className="h-3.5 w-3.5" />
-                {copy.agents.launchTerminal}
-              </button>
-              <button
-                type="button"
-                onClick={() => openApp("notes")}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                <NotebookPen className="h-3.5 w-3.5" />
-                {copy.agents.launchNotes}
-              </button>
-              <a
-                href="/dashboard/settings"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                {copy.agents.openSettings}
-              </a>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {copy.agents.fleet.map((agent) => {
-                const probe = fleetStatus[agent.id];
-                return (
-                  <div key={agent.id} className="rounded-xl border border-white/10 bg-black/45 p-3.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded border border-cyan-400/25 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] text-cyan-300">
-                        {agent.layer}
-                      </span>
-                      <span
-                        className={`rounded px-2 py-0.5 font-mono text-[10px] ${
-                          probe
-                            ? probe.ok
-                              ? "bg-emerald-500/20 text-emerald-300"
-                              : "bg-rose-500/20 text-rose-300"
-                            : "bg-white/10 text-white/50"
-                        }`}
-                      >
-                        {probe ? `${probe.ok ? copy.agents.statusReady : "ERR"} (${probe.status})` : copy.agents.statusStandby}
-                      </span>
-                    </div>
-                    <h3 className="font-mono text-xs font-bold text-white">{agent.name}</h3>
-                    <p className="font-mono text-[11px] text-white/65">{agent.role}</p>
-                    <div className="font-mono text-[10px] text-cyan-400/80">{agent.endpoint}</div>
-                  </div>
-                );
-              })}
-            </div>
           </>
         )}
 

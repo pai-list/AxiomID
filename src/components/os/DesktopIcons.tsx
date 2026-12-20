@@ -21,28 +21,28 @@ type DesktopFilterCategory = "all" | "ai-apps" | "protocol" | "workspace" | "ide
 
 const FILTER_LABELS: Record<Language, Record<DesktopFilterCategory, string>> = {
   en: {
-    all: "All (17)",
+    all: "All (16)",
     "ai-apps": "AI & Apps",
     protocol: "Protocol",
     workspace: "Workspace",
     identity: "Identity",
   },
   ar: {
-    all: "الكل (17)",
+    all: "الكل (16)",
     "ai-apps": "الوكلاء والتطبيقات",
     protocol: "البروتوكول",
     workspace: "مساحة العمل",
     identity: "الهوية والأمان",
   },
   zh: {
-    all: "全部 (17)",
+    all: "全部 (16)",
     "ai-apps": "智能体与应用",
     protocol: "协议矩阵",
     workspace: "工作空间",
     identity: "身份与安全",
   },
   hi: {
-    all: "सभी (17)",
+    all: "सभी (16)",
     "ai-apps": "AI और ऐप्स",
     protocol: "प्रोटोकॉल",
     workspace: "वर्कस्पेस",
@@ -63,7 +63,6 @@ const WINDOW_APPS = new Set<string>(DESKTOP_APP_IDS);
 const SUBDOMAIN_SHORTCUT_IDS = ["skills", "mcp", "earn", "learn"] as const;
 
 const APP_FILTER_CATEGORY: Record<DesktopAppId, Exclude<DesktopFilterCategory, "all">> = {
-  agents: "identity",
   gspace: "workspace",
   notes: "workspace",
   skills: "ai-apps",
@@ -109,12 +108,11 @@ export function DesktopIcons({ labels }: Props) {
     };
   }, []);
 
-  const translatedAgents = t("desktop_agents");
-  const useLiveTranslations = Boolean(translatedAgents && translatedAgents !== "desktop_agents");
+  const translatedNotes = t("desktop_notes");
+  const useLiveTranslations = Boolean(translatedNotes && translatedNotes !== "desktop_notes");
   const subdomainById = Object.fromEntries(SUBDOMAINS_CATALOG.map((item) => [item.id, item]));
 
   const allItems: DesktopItemMeta[] = [
-    { id: "agents", href: "/dashboard", hostHint: "axiomid.app/dashboard" },
     { id: "gspace", href: "https://gspace.axiomid.app", hostHint: "gspace.axiomid.app", isExternal: true, featured: true },
     { id: "notes", href: "https://memory.axiomid.app", hostHint: "memory.axiomid.app" },
     ...SUBDOMAIN_SHORTCUT_IDS.map((id) => {

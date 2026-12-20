@@ -10,7 +10,6 @@ import {
 export type AuraAppKind = "native" | "iframe";
 
 export type CoreAuraAppId =
-  | "agents"
   | "notes"
   | "subdomains"
   | "camera"
@@ -49,24 +48,11 @@ export function buildAuraEmbedUrl(rawUrl: string): string {
 }
 
 /**
- * Unified registry for the 12 core Aura OS desktop apps:
- * - 4 native modals: AI Agents, AI Notes, Subdomains, AI Camera
+ * Unified registry for the 11 core Aura OS desktop apps:
+ * - 3 native modals: AI Notes, Subdomains, AI Camera
  * - 8 iframe-embedded apps: PAI Gspace, PAI Skills, MCP Gateway, PAI Earn, PAI Learn, Settings, AI Trading, AI Agency
  */
 export const AURA_APPS: Record<CoreAuraAppId, AuraAppDefinition> = {
-  agents: {
-    id: "agents",
-    kind: "native",
-    href: "/dashboard",
-    isExternal: false,
-    titleKey: "desktop_agents",
-    fallbackTitle: {
-      en: "AI Agents",
-      ar: "وكلاء الذكاء الاصطناعي",
-      zh: "AI 智能体",
-      hi: "AI एजेंट्स",
-    },
-  },
   notes: {
     id: "notes",
     kind: "native",

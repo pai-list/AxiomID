@@ -43,7 +43,7 @@ beforeEach(() => {
 function renderAuraDesktop() {
   return render(
     <AuraWindowProvider>
-      <DesktopIcons labels={{ agents: "AI Agents", settings: "Settings" }} />
+      <DesktopIcons labels={{ notes: "AI Notes", settings: "Settings" }} />
       <DesktopWindowManager />
       <DesktopTaskbar />
       <SecurityCenter />
@@ -52,13 +52,13 @@ function renderAuraDesktop() {
 }
 
 describe("AURA_APPS unified registry", () => {
-  it("defines all 12 core desktop apps (4 native + 8 ?embed=aura iframes)", () => {
-    expect(CORE_AURA_APP_IDS).toHaveLength(12);
+  it("defines all 11 core desktop apps (3 native + 8 ?embed=aura iframes)", () => {
+    expect(CORE_AURA_APP_IDS).toHaveLength(11);
 
     const nativeIds = CORE_AURA_APP_IDS.filter((id) => AURA_APPS[id].kind === "native");
     const iframeIds = CORE_AURA_APP_IDS.filter((id) => AURA_APPS[id].kind === "iframe");
 
-    expect(nativeIds.sort()).toEqual(["agents", "camera", "notes", "subdomains"]);
+    expect(nativeIds.sort()).toEqual(["camera", "notes", "subdomains"]);
     expect(iframeIds.sort()).toEqual([
       "agency",
       "earn",

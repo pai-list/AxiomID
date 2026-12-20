@@ -3,10 +3,10 @@
  *
  * The landing is now a full-viewport desktop:
  * - ambient particle canvas (DesktopCanvas) + blurred orbs + cyan grid
- * - desktop icon grid (DesktopIcons): all 17 Aura OS MCP desktop apps
- *   wired live (including AI Agents -> /dashboard, AI Notes -> memory.axiomid.app,
- *   AI Assistant -> eve.axiomid.app, AI Camera -> Nano Banana Cam Studio,
- *   AI Trading -> trade.axiomid.app, AI Agency -> agency.axiomid.app, Settings -> /dashboard/settings)
+ * - desktop icon grid (DesktopIcons): all 16 Aura OS MCP desktop apps
+ *   wired live (including PAI Agent -> pai.axiomid.app, AI Notes -> memory.axiomid.app,
+ *   AI Camera -> camera.axiomid.app, AI Trading -> trade.axiomid.app,
+ *   AI Agency -> agency.axiomid.app, Settings -> /dashboard/settings)
  * - taskbar (DesktopTaskbar) with logo, status pill and live clock
  * - brand strip removed from the desktop (taskbar owns the bottom chrome)
  */
@@ -117,9 +117,13 @@ describe("Home — Aura OS Desktop (English)", () => {
     expect(screen.getByRole("navigation", { name: /aura os/i })).toBeInTheDocument();
   });
 
-  it("wires AI Agents to the control center", async () => {
+  it("removes the redundant AI Agents desktop icon in favor of PAI Agent", async () => {
     await renderHome();
-    expect(screen.getByRole("link", { name: "AI Agents" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.queryByRole("link", { name: "AI Agents" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "PAI Agent" })).toHaveAttribute(
+      "href",
+      "https://pai.axiomid.app",
+    );
   });
 
   it("wires AI Notes to the memory engine", async () => {
@@ -187,7 +191,7 @@ describe("Home — rendering with Arabic language", () => {
 
   it("localizes the desktop app labels", async () => {
     await renderHome();
-    expect(screen.getByRole("link", { name: "وكلاء الذكاء الاصطناعي" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("link", { name: "وكيل PAI" })).toHaveAttribute("href", "https://pai.axiomid.app");
   });
 });
 
@@ -200,6 +204,6 @@ describe("Home — rendering with Chinese language", () => {
 
   it("localizes the desktop app labels to Chinese", async () => {
     await renderHome();
-    expect(screen.getByRole("link", { name: "AI 智能体" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("link", { name: "PAI 智能体" })).toHaveAttribute("href", "https://pai.axiomid.app");
   });
 });
