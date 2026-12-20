@@ -23,6 +23,7 @@ jest.mock('@/lib/errors', () => {
   };
 });
 
+import { NextRequest } from 'next/server';
 import { GET } from '@/app/api/health/route';
 import { prisma } from '@/lib/prisma';
 import { checkRateLimit } from '@/lib/rate-limiter';
@@ -32,8 +33,8 @@ const mockPrisma = prisma as jest.Mocked<typeof prisma>;
 const mockCheckRateLimit = checkRateLimit as jest.Mock;
 const mockApiSuccess = apiSuccess as jest.Mock;
 
-function mockGetRequest() {
-  return new Request('http://localhost/api/health', { method: 'GET' }) as any;
+function mockGetRequest(): NextRequest {
+  return new NextRequest('http://localhost/api/health', { method: 'GET' });
 }
 
 describe('GET /api/health', () => {
@@ -42,7 +43,7 @@ describe('GET /api/health', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockCheckRateLimit.mockResolvedValue({ allowed: true, remaining: 99, resetAt: Date.now() + 60000 });
-    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'test-account-id';
     global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200 });
     (mockPrisma.$queryRaw as jest.Mock).mockResolvedValue([{ 1: 1 }]);
   });
@@ -162,7 +163,7 @@ describe('GET /api/health', () => {
     expect(piService.status).toBe('ONLINE');
   });
 
-  it('reports Workers AI as ONLINE with zero latency when no Cloudflare account id is configured', async () => {
+  it('reports Workers AI as DEGRADED with zero latency when no Cloudflare account id is configured', async () => {
     delete process.env.CLOUDFLARE_ACCOUNT_ID;
 
     const req = mockGetRequest();
@@ -170,7 +171,7 @@ describe('GET /api/health', () => {
     const data = await res.json();
 
     const workersAiService = data.services.find((s: { name: string }) => s.name === 'Workers AI');
-    expect(workersAiService.status).toBe('ONLINE');
+    expect(workersAiService.status).toBe('DEGRADED');
     expect(workersAiService.latencyMs).toBe(0);
   });
 

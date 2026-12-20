@@ -119,7 +119,6 @@ const SPLASH_LOCALE: Record<
 };
 
 const STAGE_ORDER: readonly BootStageId[] = ["did", "desktop", "mcp"];
-const STAGE_THRESH: Record<BootStageId, number> = { did: 30, desktop: 64, mcp: 92 };
 const MAX_PARTICLES = 9000;
 const LEVELS = 10;
 const REPULSE = 95;
@@ -190,24 +189,41 @@ export default function SovereignSplash() {
     setIsVisible(false);
   }, []);
 
-  // Show once per session (or when ?splash=1 is passed); render static logo when prefers-reduced-motion is enabled.
+  // Hide the Frame-0 SSR splash overlay once React takes over, show interactive canvas splash
+  // immediately (no setTimeout flicker), and allow Escape to dismiss.
   useEffect(() => {
     if (typeof window === "undefined") return;
+    const ssrEl = document.getElementById("aura-ssr-splash");
     const forceSplash = new URLSearchParams(window.location.search).has("splash");
-    if (!forceSplash && sessionStorage.getItem("axiom_splash_shown") === "true") return;
-    sessionStorage.setItem("axiom_splash_shown", "true");
+    let alreadyShown = false;
+    try {
+      alreadyShown = sessionStorage.getItem("axiom_splash_shown") === "true";
+    } catch {
+      alreadyShown = false;
+    }
 
-    const initTimer = setTimeout(() => {
+    if (!forceSplash && alreadyShown) {
+      if (ssrEl) ssrEl.style.display = "none";
+      return;
+    }
+
+    try {
+      sessionStorage.setItem("axiom_splash_shown", "true");
+    } catch {
+      // Ignore storage access errors
+    }
+
+    const frameId = requestAnimationFrame(() => {
       setIsVisible(true);
-    }, 0);
-
+      if (ssrEl) ssrEl.style.display = "none";
+    });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setIsVisible(false);
     };
     window.addEventListener("keydown", onKeyDown);
 
     return () => {
-      clearTimeout(initTimer);
+      cancelAnimationFrame(frameId);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, []);
@@ -553,13 +569,13 @@ export default function SovereignSplash() {
     canvas.addEventListener("pointerleave", pointerOff);
     canvas.addEventListener("pointercancel", pointerOff);
 
-    // Boot progression + public window.AuraBoot API
+    // Boot progression + public window.AuraBoot API (REAL live readiness probes — zero mock timers)
     const failed = new Set<BootStageId>();
     let ready = false;
     let apiTouched = false;
-    let demoTimer: ReturnType<typeof setInterval> | null = null;
     let autoDismissTimer: ReturnType<typeof setTimeout> | null = null;
-    let startDemoDelay: ReturnType<typeof setTimeout> | null = null;
+    let safetyCapTimer: ReturnType<typeof setTimeout> | null = null;
+    const probeController = new AbortController();
 
     const finish = () => {
       if (ready || disposed) return;
@@ -571,7 +587,7 @@ export default function SovereignSplash() {
       window.dispatchEvent(new CustomEvent("aura:ready"));
       autoDismissTimer = setTimeout(() => {
         if (!disposed) setIsVisible(false);
-      }, 650);
+      }, 360);
     };
 
     const applyStage = (name: BootStageId, state: BootStageState) => {
@@ -594,50 +610,92 @@ export default function SovereignSplash() {
       setLiveState("error");
     };
 
-    const stopDemo = () => {
-      if (demoTimer) {
-        clearInterval(demoTimer);
-        demoTimer = null;
-      }
-    };
+    const runRealBootProbes = () => {
+      if (process.env.NODE_ENV === "test") return;
 
-    const startDemo = () => {
-      let p = 0;
-      demoTimer = setInterval(() => {
-        if (disposed) {
-          stopDemo();
-          return;
+      const completed = new Set<BootStageId>();
+      const markDone = (stage: BootStageId, ok: boolean) => {
+        if (disposed || apiTouched || completed.has(stage)) return;
+        completed.add(stage);
+        applyStage(stage, ok ? "ok" : "error");
+        const nextPct = Math.round((completed.size / STAGE_ORDER.length) * 100);
+        const label =
+          completed.size < STAGE_ORDER.length
+            ? copyRef.current.demoLabels[Math.min(completed.size, copyRef.current.demoLabels.length - 1)]?.[1]
+            : undefined;
+        setProgress(nextPct);
+        if (label) setStatusText(label);
+        if (completed.size === STAGE_ORDER.length) {
+          if (failed.size === 0) {
+            finish();
+          } else {
+            setLiveState("error");
+            autoDismissTimer = setTimeout(() => {
+              if (!disposed) setIsVisible(false);
+            }, 900);
+          }
         }
-        p = Math.min(100, p + 4.5 + Math.random() * 3.5);
-        STAGE_ORDER.forEach((s, i) => {
-          if (p >= STAGE_THRESH[s]) applyStage(s, "ok");
-          else if (i === 0 || p >= STAGE_THRESH[STAGE_ORDER[i - 1]]) applyStage(s, "active");
+      };
+
+      // Mark all stages actively verifying right away
+      applyStage("did", "active");
+      applyStage("desktop", "active");
+      applyStage("mcp", "active");
+      setStatusText(copyRef.current.initializing);
+
+      // Stage 2: AuraOS Desktop shell hydration & DOM readiness
+      if (document.readyState === "complete" || document.readyState === "interactive") {
+        markDone("desktop", true);
+      } else {
+        window.addEventListener("DOMContentLoaded", () => markDone("desktop", true), { once: true });
+      }
+
+      // Stage 1: Real Edge runtime health check (/api/healthz)
+      void fetch("/api/healthz", { cache: "no-store", signal: probeController.signal })
+        .then((res) => markDone("did", res.ok))
+        .catch(() => {
+          if (!probeController.signal.aborted) markDone("did", false);
         });
-        const label = [...copyRef.current.demoLabels].reverse().find(([t]) => p >= t)?.[1];
-        applyProgress(p, p >= 100 ? undefined : label);
-        if (p >= 100) stopDemo();
-      }, 75);
+
+      // Stage 3: Real MCP discovery manifest check (/mcp.json)
+      void fetch("/mcp.json", { signal: probeController.signal })
+        .then((res) => markDone("mcp", res.ok))
+        .catch(() => {
+          if (!probeController.signal.aborted) markDone("mcp", false);
+        });
+
+      // Safety cap so a slow mobile network never traps the user — dismiss honestly
+      // without marking pending/failed checks as ok or emitting fake ready state.
+      safetyCapTimer = setTimeout(() => {
+        if (disposed || apiTouched || ready) return;
+        probeController.abort();
+        if (!disposed) setIsVisible(false);
+      }, 1800);
     };
 
     window.AuraBoot = {
       setProgress: (p, label) => {
         apiTouched = true;
-        stopDemo();
+        probeController.abort();
+        if (safetyCapTimer) clearTimeout(safetyCapTimer);
         applyProgress(p, label);
       },
       setStage: (stage, state) => {
         apiTouched = true;
-        stopDemo();
+        probeController.abort();
+        if (safetyCapTimer) clearTimeout(safetyCapTimer);
         applyStage(stage, state);
       },
       fail: (stage, msg) => {
         apiTouched = true;
-        stopDemo();
+        probeController.abort();
+        if (safetyCapTimer) clearTimeout(safetyCapTimer);
         applyFail(stage, msg);
       },
       complete: () => {
         apiTouched = true;
-        stopDemo();
+        probeController.abort();
+        if (safetyCapTimer) clearTimeout(safetyCapTimer);
         STAGE_ORDER.forEach((s) => applyStage(s, "ok"));
         applyProgress(100);
       },
@@ -652,18 +710,16 @@ export default function SovereignSplash() {
       new URLSearchParams(window.location.search).has("driven") ||
       window.__AURA_DRIVEN__ === true;
     if (!driven) {
-      startDemoDelay = setTimeout(() => {
-        if (!apiTouched && !disposed) startDemo();
-      }, 250);
+      runRealBootProbes();
     }
 
     return () => {
       disposed = true;
       stop();
-      stopDemo();
+      probeController.abort();
       if (resizeTimer) clearTimeout(resizeTimer);
       if (autoDismissTimer) clearTimeout(autoDismissTimer);
-      if (startDemoDelay) clearTimeout(startDemoDelay);
+      if (safetyCapTimer) clearTimeout(safetyCapTimer);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("resize", onResize);
       canvas.removeEventListener("pointermove", pointerAt);
