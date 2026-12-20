@@ -28,7 +28,6 @@ import {
   ECOSYSTEM_PROVIDERS,
   EVE_ASSISTANT_URL,
   MCP_APPS_CATALOG,
-  NANO_BANANA_TEMPLATE_URL,
   isDesktopAppId,
   type DesktopAppId,
 } from "./mcp-apps-catalog";
@@ -277,7 +276,7 @@ const COPY: Record<Language, WindowCopy> = {
       statusStandby: "STANDBY",
       fleet: [
         { id: "pioneer", name: "Pioneer Identity Agent", layer: "L1 Identity", endpoint: "/agent.json", role: "W3C DID & Pi KYC verification" },
-        { id: "eve", name: "Eve 7-Layer Memory Agent", layer: "L5 Memory", endpoint: "/llms.txt", role: "Bitemporal notes & Matryoshka recall" },
+        { id: "pai-memory", name: "PAI 7-Layer Memory Agent", layer: "L5 Memory", endpoint: "/llms.txt", role: "Bitemporal notes & Matryoshka recall" },
         { id: "harness", name: "Harness Forge Verifier", layer: "L3 Harness", endpoint: "/mcp.json", role: "Eval suites, truth-check & sandbox gates" },
         { id: "telemetry", name: "Global Workspace Sentinel", layer: "L7 Mesh", endpoint: "/api/telemetry", role: "Live health & AuraOS defense bus" },
       ],
@@ -395,7 +394,7 @@ const COPY: Record<Language, WindowCopy> = {
       statusStandby: "جاهز",
       fleet: [
         { id: "pioneer", name: "وكيل الهوية السيادية", layer: "L1 الهوية", endpoint: "/agent.json", role: "التحقق عبر DID وهوية Pi KYC" },
-        { id: "eve", name: "وكيل الذاكرة (إيف)", layer: "L5 الذاكرة", endpoint: "/llms.txt", role: "مفكرة الطبقات السبع والاسترجاع الدلالي" },
+        { id: "pai-memory", name: "وكيل الذاكرة (PAI)", layer: "L5 الذاكرة", endpoint: "/llms.txt", role: "مفكرة الطبقات السبع والاسترجاع الدلالي" },
         { id: "harness", name: "مدقق Harness Forge", layer: "L3 الاختبار", endpoint: "/mcp.json", role: "بوابات التحقق وبيئات العزل الآمنة" },
         { id: "telemetry", name: "حارس مساحة العمل", layer: "L7 المراقبة", endpoint: "/api/telemetry", role: "القياس الحي وتنبيهات الدفاع السيبراني" },
       ],
@@ -513,7 +512,7 @@ const COPY: Record<Language, WindowCopy> = {
       statusStandby: "待命",
       fleet: [
         { id: "pioneer", name: "Pioneer 身份智能体", layer: "L1 身份层", endpoint: "/agent.json", role: "W3C DID 与 Pi KYC 认证" },
-        { id: "eve", name: "Eve 7 层记忆智能体", layer: "L5 记忆层", endpoint: "/llms.txt", role: "双时态笔记与 Matryoshka 检索" },
+        { id: "pai-memory", name: "PAI 7 层记忆智能体", layer: "L5 记忆层", endpoint: "/llms.txt", role: "双时态笔记与 Matryoshka 检索" },
         { id: "harness", name: "Harness Forge 校验器", layer: "L3 校验层", endpoint: "/mcp.json", role: "评估套件与沙盒安全门禁" },
         { id: "telemetry", name: "全局工作区哨兵", layer: "L7 遥测层", endpoint: "/api/telemetry", role: "实时健康度与安全总线告警" },
       ],
@@ -631,7 +630,7 @@ const COPY: Record<Language, WindowCopy> = {
       statusStandby: "तैयार",
       fleet: [
         { id: "pioneer", name: "Pioneer आइडेंटिटी एजेंट", layer: "L1 पहचान", endpoint: "/agent.json", role: "W3C DID और Pi KYC सत्यापन" },
-        { id: "eve", name: "Eve 7-लेयर मेमोरी एजेंट", layer: "L5 मेमोरी", endpoint: "/llms.txt", role: "बायटेम्पोरल नोट्स और सिमेंटिक रिकॉल" },
+        { id: "pai-memory", name: "PAI 7-लेयर मेमोरी एजेंट", layer: "L5 मेमोरी", endpoint: "/llms.txt", role: "बायटेम्पोरल नोट्स और सिमेंटिक रिकॉल" },
         { id: "harness", name: "Harness Forge वेरिफायर", layer: "L3 हार्नेस", endpoint: "/mcp.json", role: "Eval सूट और सैंडबॉक्स गेट्स" },
         { id: "telemetry", name: "ग्लोबल वर्कस्पेस सेंटिनल", layer: "L7 टेलीमेट्री", endpoint: "/api/telemetry", role: "लाइव हेल्थ और डिफेंस अलर्ट बस" },
       ],
@@ -2369,11 +2368,10 @@ function DesktopWindowManagerInner({
           )
         )}
 
-        {/* Custom Core App: AI Camera Studio (Nano Banana Cam + Local WebRTC + Permission Guide) */}
+        {/* Custom Core App: Live AI Camera (Nano Banana Cam Liquid-Glass Design + Permission Guide) */}
         {activeApp === "camera" && activeTab === "live" && (
           <AiCameraStudioPanel
             lang={lang}
-            templateUrl={NANO_BANANA_TEMPLATE_URL}
             isMinimized={win.minimized}
             onRunVisionMcp={(args) =>
               void invokeMcpTool("camera", "camera_vision_capture", "/mcp.json", args)
@@ -2759,7 +2757,7 @@ function DesktopWindowManagerInner({
           </div>
         )}
 
-        {/* Eve AI Assistant Session-Preserving Container (User-Pays BYOK $0 server cost) */}
+        {/* PAI Agent Session-Preserving Container (User-Pays BYOK $0 server cost) */}
         {activeApp === "assistant" && (
           <div
             className={eveVisible ? "space-y-3" : "hidden"}

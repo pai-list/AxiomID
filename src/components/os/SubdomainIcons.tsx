@@ -26,8 +26,8 @@ export const APP_GRADIENTS: Record<string, GradientPair> = {
   ppp: ["#06b6d4", "#14b8a6"],
   autopilot: ["#10b981", "#3b82f6"],
   agdp: ["#10b981", "#fbbf24"],
-  assistant: ["#f59e0b", "#a855f7"],
-  eve: ["#f59e0b", "#a855f7"],
+  assistant: ["#0ea5e9", "#10b981"],
+  eve: ["#0ea5e9", "#10b981"],
   camera: ["#facc15", "#f59e0b"],
   trading: ["#10b981", "#8b5cf6"],
   axiom_reset: ["#0A84FF", "#00C4B4"],
@@ -347,28 +347,34 @@ export function SubdomainIcon({
   const [gradStart, gradEnd] = APP_GRADIENTS[cleanId] ?? ["#06b6d4", "#3b82f6"];
 
   if (cleanId === "assistant" || cleanId === "eve") {
+    const bgGrad = `${gradId}-pai-bg`;
+    const ringGrad = `${gradId}-pai-ring`;
     return (
       <svg
-        viewBox="0 0 102 102"
+        viewBox="0 0 128 128"
         fill="none"
-        data-testid={scope === "desktop" ? "eve-monogram-svg" : undefined}
-        className={`${className} drop-shadow-[0_2px_12px_rgba(245,158,11,0.35)]`}
+        data-testid={scope === "desktop" ? "pai-agent-icon-svg" : undefined}
+        className={`${className} drop-shadow-[0_3px_14px_rgba(14,165,233,0.45)]`}
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#f59e0b" />
-            <stop offset="50%" stopColor="#ec4899" />
-            <stop offset="100%" stopColor="#a855f7" />
+          <linearGradient id={bgGrad} x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#0ea5e9" />
+            <stop offset="52%" stopColor="#6366f1" />
+            <stop offset="100%" stopColor="#10b981" />
+          </linearGradient>
+          <linearGradient id={ringGrad} x1="20" y1="16" x2="108" y2="112" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#a5f3fc" stopOpacity="0.15" />
           </linearGradient>
         </defs>
-        <path d="M49.2813 66.9377L75.0313 34.9622H68.1395L47.9098 60.1058L42.4238 66.9377H49.2813Z" fill={`url(#${gradId})`} />
-        <path d="M0 34.9622H42.4048V40.0704H0V34.9622Z" fill={`url(#${gradId})`} />
-        <path d="M27.6587 48.2844H0V53.3926H27.6587V48.2844Z" fill={`url(#${gradId})`} />
-        <path d="M27.6588 61.816H0V66.9242H27.6588V61.816Z" fill={`url(#${gradId})`} />
-        <path d="M69.6303 34.9622H101.9V40.0704H69.6303V34.9622Z" fill={`url(#${gradId})`} />
-        <path d="M74.2412 48.2844H101.9V53.3926H74.2412V48.2844Z" fill={`url(#${gradId})`} />
-        <path d="M74.2411 61.816H101.9V66.9242H74.2411V61.816Z" fill={`url(#${gradId})`} />
+        <rect width="128" height="128" rx="32" fill={`url(#${bgGrad})`} />
+        <rect x="6" y="6" width="116" height="116" rx="26" stroke={`url(#${ringGrad})`} strokeWidth="2.5" />
+        <path
+          d="M35 44.5C35 40.91 37.91 38 41.5 38H88.5C92.09 38 95 40.91 95 44.5C95 48.09 92.09 51 88.5 51H81V75.5C81 79.3 83.2 81.2 86.2 81.2C87.8 81.2 89.2 80.7 90.4 80C93.2 78.4 96.8 80.4 96.8 83.7C96.8 86.1 95.3 88.2 93.1 89.3C90.4 90.6 87.3 91.4 83.8 91.4C73.7 91.4 67.5 85.4 67.5 75.2V51H55.5V84.5C55.5 88.09 52.59 91 49 91C45.41 91 42.5 88.09 42.5 84.5V51H41.5C37.91 51 35 48.09 35 44.5Z"
+          fill="white"
+        />
+        <circle cx="95" cy="30" r="6" fill="#fef08a" />
       </svg>
     );
   }

@@ -89,12 +89,7 @@ describe("AiCameraStudioPanel — Nano Banana Cam + WebRTC + Permission Guidance
       value: { getUserMedia: jest.fn() },
     });
 
-    const { rerender } = render(
-      <AiCameraStudioPanel
-        lang="en"
-        templateUrl="https://nano-banana-cam-20b129f6b2088fb9.v0.build/"
-      />,
-    );
+    const { rerender } = render(<AiCameraStudioPanel lang="en" />);
 
     await act(async () => {
       await Promise.resolve();
@@ -105,26 +100,12 @@ describe("AiCameraStudioPanel — Nano Banana Cam + WebRTC + Permission Guidance
       "Permission Prompt Ready",
     );
     expect(screen.getByTestId("camera-preset-nano-banana")).toBeInTheDocument();
+    // v0 template tab & iframe option are completely removed
+    expect(screen.queryByTestId("camera-mode-template")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("nano-banana-template-iframe")).not.toBeInTheDocument();
 
-    // Switch to Nano Banana v0 Template mode -> embeds template iframe with camera allow attribute
-    fireEvent.click(screen.getByTestId("camera-mode-template"));
-    const iframe = screen.getByTestId("nano-banana-template-iframe");
-    expect(iframe).toHaveAttribute(
-      "src",
-      "https://nano-banana-cam-20b129f6b2088fb9.v0.build/",
-    );
-    expect(iframe).toHaveAttribute(
-      "allow",
-      "camera *; microphone *; clipboard-write",
-    );
-
-    rerender(
-      <AiCameraStudioPanel
-        lang="ar"
-        templateUrl="https://nano-banana-cam-20b129f6b2088fb9.v0.build/"
-      />,
-    );
-    expect(screen.getByTestId("camera-mode-native")).toHaveTextContent(
+    rerender(<AiCameraStudioPanel lang="ar" />);
+    expect(screen.getByTestId("ai-camera-studio")).toHaveTextContent(
       "الكاميرا الذكية المباشرة",
     );
   });
@@ -147,7 +128,6 @@ describe("AiCameraStudioPanel — Nano Banana Cam + WebRTC + Permission Guidance
     const view = render(
       <AiCameraStudioPanel
         lang="en"
-        templateUrl="https://nano-banana-cam-20b129f6b2088fb9.v0.build/"
         isMinimized={false}
         onRunVisionMcp={onRunVisionMcp}
       />,
@@ -188,13 +168,7 @@ describe("AiCameraStudioPanel — Nano Banana Cam + WebRTC + Permission Guidance
     );
 
     // Minimizing immediately releases the hardware stream track
-    view.rerender(
-      <AiCameraStudioPanel
-        lang="en"
-        templateUrl="https://nano-banana-cam-20b129f6b2088fb9.v0.build/"
-        isMinimized={true}
-      />,
-    );
+    view.rerender(<AiCameraStudioPanel lang="en" isMinimized={true} />);
     expect(stop).toHaveBeenCalledTimes(1);
 
     view.unmount();
@@ -226,12 +200,7 @@ describe("AiCameraStudioPanel — Nano Banana Cam + WebRTC + Permission Guidance
       value: { getUserMedia },
     });
 
-    render(
-      <AiCameraStudioPanel
-        lang="en"
-        templateUrl="https://nano-banana-cam-20b129f6b2088fb9.v0.build/"
-      />,
-    );
+    render(<AiCameraStudioPanel lang="en" />);
 
     await act(async () => {
       fireEvent.click(screen.getByTestId("camera-enable-btn"));
@@ -280,12 +249,7 @@ describe("AiCameraStudioPanel — Nano Banana Cam + WebRTC + Permission Guidance
       value: { getUserMedia },
     });
 
-    render(
-      <AiCameraStudioPanel
-        lang="en"
-        templateUrl="https://nano-banana-cam-20b129f6b2088fb9.v0.build/"
-      />,
-    );
+    render(<AiCameraStudioPanel lang="en" />);
 
     await act(async () => {
       fireEvent.click(screen.getByTestId("camera-enable-btn"));
@@ -306,10 +270,13 @@ describe("Bespoke 32x32 Icons for AI Camera, AI Trading & AI Agency", () => {
         <SubdomainIcon id="camera" scope="desktop" />
         <SubdomainIcon id="trading" scope="desktop" />
         <SubdomainIcon id="agency" scope="desktop" />
+        <SubdomainIcon id="assistant" scope="desktop" />
       </>,
     );
     expect(screen.getByTestId("ai-camera-icon-svg")).toHaveAttribute("viewBox", "0 0 32 32");
     expect(screen.getByTestId("ai-trading-icon-svg")).toHaveAttribute("viewBox", "0 0 32 32");
     expect(screen.getByTestId("ai-agency-icon-svg")).toHaveAttribute("viewBox", "0 0 32 32");
+    expect(screen.getByTestId("pai-agent-icon-svg")).toHaveAttribute("viewBox", "0 0 128 128");
+    expect(screen.queryByTestId("eve-monogram-svg")).not.toBeInTheDocument();
   });
 });

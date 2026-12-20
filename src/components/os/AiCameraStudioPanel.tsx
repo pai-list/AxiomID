@@ -57,7 +57,6 @@ interface CapturedPhoto {
 
 export interface AiCameraStudioPanelProps {
   lang: Language;
-  templateUrl: string;
   isMinimized?: boolean;
   onRunVisionMcp?: (args: Record<string, string | number | boolean>) => void;
 }
@@ -520,14 +519,12 @@ function getEnvCapabilitiesSnapshot(): string {
 
 export function AiCameraStudioPanel({
   lang,
-  templateUrl,
   isMinimized = false,
   onRunVisionMcp,
 }: AiCameraStudioPanelProps) {
   const copy = CAMERA_COPY[lang];
   const envSnap = useSyncExternalStore(emptySubscribe, getEnvCapabilitiesSnapshot, () => "ok:chrome");
   const [capState, detectedPlatform] = envSnap.split(":") as ["ok" | "insecure" | "unsupported", CameraGuidePlatform];
-  const [studioMode, setStudioMode] = useState<"native" | "template">("native");
   const [permState, setPermState] = useState<CameraPermissionState>("checking");
   const [errorKind, setErrorKind] = useState<CameraErrorKind | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -675,7 +672,7 @@ export function AiCameraStudioPanel({
       videoRef.current.srcObject = streamRef.current;
       safePlayVideo(videoRef.current);
     }
-  }, [cameraActive, studioMode]);
+  }, [cameraActive]);
 
   const startCamera = useCallback(
     async (requestedFacing: "user" | "environment" = facingMode) => {
@@ -843,70 +840,223 @@ export function AiCameraStudioPanel({
 
   return (
     <div data-testid="ai-camera-studio" className="space-y-3">
-      {/* Studio Mode Tabs + Permission Status Pill (Mobile & Desktop responsive) */}
-      <div className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/50 p-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="grid grid-cols-2 items-center gap-1 rounded-full border border-white/10 bg-black/45 p-0.5 sm:flex">
-          <button
-            type="button"
-            data-testid="camera-mode-native"
-            onClick={() => setStudioMode("native")}
-            className={`min-h-9 rounded-full px-3 py-1.5 font-sans text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 sm:min-h-0 sm:py-1 sm:text-[11px] ${
-              studioMode === "native"
-                ? "bg-amber-400/25 text-amber-100 ring-1 ring-inset ring-amber-300/40"
-                : "text-white/65 hover:text-white"
-            }`}
-          >
-            {copy.nativeTab}
-          </button>
-          <button
-            type="button"
-            data-testid="camera-mode-template"
-            onClick={() => {
-              clearShutterTimer();
-              setStudioMode("template");
-            }}
-            className={`min-h-9 rounded-full px-3 py-1.5 font-sans text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 sm:min-h-0 sm:py-1 sm:text-[11px] ${
-              studioMode === "template"
-                ? "bg-cyan-500/20 text-cyan-100 ring-1 ring-inset ring-cyan-400/40"
-                : "text-white/65 hover:text-white"
-            }`}
-          >
-            {copy.templateTab}
-          </button>
+      {/* Hidden File Input Fallback (gallery picker independent of live camera) */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleUploadFile}
+        data-testid="camera-file-input"
+        className="hidden"
+      />
+
+      {/* Nano Banana Cam Liquid-Glass Full-Bleed Viewfinder */}
+      <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-black shadow-[0_24px_64px_rgba(0,0,0,0.75)] select-none">
+        {/* Top Floating Liquid-Glass Overlay Bar */}
+        <div className="pointer-events-auto absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-black/75 via-black/35 to-transparent p-3.5 sm:p-4">
+          <div className="flex items-center gap-2">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-amber-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] backdrop-blur-xl">
+              <Camera className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="leading-tight">
+              <span className="block font-sans text-xs font-semibold tracking-tight text-white">
+                {copy.nativeTab}
+              </span>
+              <span
+                data-testid="camera-permission-status"
+                className={`mt-0.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold backdrop-blur-md ${statusTone}`}
+              >
+                {effectivePermState === "granted" ? (
+                  <ShieldCheck className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ShieldAlert className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                )}
+                {copy.statusLabels[effectivePermState]}
+              </span>
+            </div>
+          </div>
+
+          {/* Right Circular Liquid-Glass Controls (Upload / Flip / Help / Open External) */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="camera-upload-trigger-top"
+              aria-label={copy.uploadBtn}
+              title={copy.uploadBtn}
+              onClick={() => fileInputRef.current?.click()}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-xl transition-all hover:bg-white/20 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              <ImagePlus className="h-4 w-4" aria-hidden="true" />
+            </button>
+            {cameraActive && (
+              <button
+                type="button"
+                data-testid="camera-flip-btn"
+                aria-label={copy.flipBtn}
+                title={copy.flipBtn}
+                onClick={handleFlipCamera}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-xl transition-all hover:bg-white/20 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              >
+                <SwitchCamera className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="camera-guide-toggle-btn"
+              aria-label={copy.guideToggleBtn}
+              title={copy.guideToggleBtn}
+              onClick={() => setGuideOpen((open) => !open)}
+              className={`flex h-10 w-10 items-center justify-center rounded-full border text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-xl transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                guideOpen
+                  ? "border-amber-300/60 bg-amber-400/25 text-amber-100"
+                  : "border-white/20 bg-white/10 hover:bg-white/20"
+              }`}
+            >
+              <HelpCircle className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end">
-          <span
-            data-testid="camera-permission-status"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold sm:py-0.5 ${statusTone}`}
-          >
-            {effectivePermState === "granted" ? (
-              <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
-            ) : (
-              <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
+        {/* Viewfinder Stage */}
+        {cameraActive ? (
+          <div className="relative flex aspect-[3/4] max-h-[60dvh] w-full items-center justify-center bg-black sm:aspect-video sm:max-h-[460px]">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              data-testid="ai-camera-video"
+              className="h-full w-full object-cover transition-[filter] duration-200"
+              style={{
+                filter: activePreset.cssFilter,
+                transform: mirrored && facingMode === "user" ? "scaleX(-1)" : undefined,
+              }}
+            />
+            {countdown !== null && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/45 backdrop-blur-[2px]">
+                <span className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-white/80 bg-white/15 font-mono text-4xl font-bold text-white shadow-2xl backdrop-blur-xl">
+                  {countdown}
+                </span>
+              </div>
             )}
-            {copy.statusLabels[effectivePermState]}
-          </span>
-          <button
-            type="button"
-            data-testid="camera-guide-toggle-btn"
-            onClick={() => setGuideOpen((open) => !open)}
-            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-white/15 bg-white/5 px-3 py-1 font-sans text-[11px] font-medium text-white/85 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 sm:min-h-0 sm:px-2.5 sm:py-0.5 sm:text-[10px]"
-          >
-            <HelpCircle className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
-            {copy.guideToggleBtn}
-          </button>
-        </div>
+
+            {/* Bottom Floating Liquid-Glass Shutter Dock */}
+            <div className="pointer-events-auto absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-4 pt-10 pb-5 sm:pb-6">
+              <div className="flex items-center justify-center gap-4 sm:gap-6">
+                <button
+                  type="button"
+                  onClick={() => setMirrored((m) => !m)}
+                  aria-pressed={mirrored}
+                  aria-label={copy.mirrorBtn}
+                  title={copy.mirrorBtn}
+                  className={`flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-xl transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                    mirrored
+                      ? "border-cyan-300/60 bg-cyan-400/20 text-cyan-100"
+                      : "border-white/20 bg-white/10 text-white/80 hover:bg-white/20"
+                  }`}
+                >
+                  <FlipHorizontal className="h-4 w-4" aria-hidden="true" />
+                </button>
+
+                {/* Primary Centered Liquid-Glass Shutter Button */}
+                <button
+                  type="button"
+                  data-testid="camera-capture-btn"
+                  aria-label={copy.captureBtn}
+                  title={copy.captureBtn}
+                  disabled={countdown !== null}
+                  onClick={handleCaptureClick}
+                  className="group flex h-[72px] w-[72px] items-center justify-center rounded-full border-2 border-white/70 bg-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.45)] backdrop-blur-2xl transition-all hover:scale-105 hover:bg-white/25 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/50 disabled:opacity-50 sm:h-20 sm:w-20"
+                >
+                  <span className="h-12 w-12 rounded-full bg-white shadow-md transition-transform group-active:scale-90 sm:h-14 sm:w-14" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTimerSeconds((t) => (t === 0 ? 3 : 0))}
+                  aria-pressed={timerSeconds === 3}
+                  aria-label={`${copy.timerBtn}: ${timerSeconds}s`}
+                  title={`${copy.timerBtn}: ${timerSeconds}s`}
+                  className={`flex h-11 w-11 flex-col items-center justify-center rounded-full border font-mono text-[9px] font-bold backdrop-blur-xl transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                    timerSeconds === 3
+                      ? "border-amber-300/60 bg-amber-400/25 text-amber-100"
+                      : "border-white/20 bg-white/10 text-white/80 hover:bg-white/20"
+                  }`}
+                >
+                  <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{timerSeconds}s</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="camera-stop-btn"
+                  aria-label={copy.stopBtn}
+                  title={copy.stopBtn}
+                  onClick={releaseStream}
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-rose-400/45 bg-rose-500/20 text-rose-100 backdrop-blur-xl transition-all hover:bg-rose-500/35 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/70"
+                >
+                  <VideoOff className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+              <p className="mt-2.5 text-center font-mono text-[10px] text-white/70">
+                {activePreset.label[lang]} · {copy.liveReadyHint}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="relative flex min-h-[340px] flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_50%_40%,rgba(255,255,255,0.08),transparent_58%)] px-5 pt-20 pb-10 text-center sm:min-h-[380px]">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white shadow-[0_12px_36px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.35)] backdrop-blur-2xl">
+              {starting ? (
+                <RefreshCw className="h-8 w-8 animate-spin text-amber-200" aria-hidden="true" />
+              ) : (
+                <Camera className="h-8 w-8 text-amber-200" aria-hidden="true" />
+              )}
+            </div>
+            <div className="max-w-md space-y-1.5">
+              <h3 className="font-sans text-base font-semibold text-white">
+                {errorKind ? copy.errorTitles[errorKind] : copy.privacyTitle}
+              </h3>
+              <p className="font-sans text-xs leading-relaxed text-white/65">
+                {errorKind ? copy.errorBodies[errorKind] : copy.privacyBody}
+              </p>
+            </div>
+            <div className="flex w-full max-w-xs flex-col items-stretch justify-center gap-2.5 pt-1 sm:w-auto sm:max-w-none sm:flex-row sm:items-center">
+              <button
+                type="button"
+                disabled={starting}
+                data-testid="camera-enable-btn"
+                onClick={() => void startCamera(facingMode)}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/35 bg-white/15 px-6 py-2.5 font-sans text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] backdrop-blur-xl transition-all hover:bg-white/25 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-50"
+              >
+                {starting ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                )}
+                {errorKind ? copy.retryBtn : copy.enableBtn}
+              </button>
+              <button
+                type="button"
+                data-testid="camera-upload-trigger"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.08] px-5 py-2.5 font-sans text-sm font-medium text-white/85 backdrop-blur-xl transition-colors hover:bg-white/[0.16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              >
+                <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                {copy.uploadBtn}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Interactive Camera Permission Recovery Guide (works in both Native and Template modes) */}
+      {/* Interactive Camera Permission Recovery Guide */}
       {(guideOpen || errorKind !== null || effectivePermState === "denied") && (
         <div
           data-testid="camera-permission-guide"
-          className="rounded-xl border border-amber-400/30 bg-amber-500/[0.08] p-3 space-y-2.5"
+          className="rounded-2xl border border-white/15 bg-white/[0.05] p-3.5 space-y-2.5 backdrop-blur-xl"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 font-sans text-xs font-semibold text-amber-100">
+            <span className="flex items-center gap-1.5 font-sans text-xs font-semibold text-white">
               <ShieldAlert className="h-4 w-4 text-amber-300" aria-hidden="true" />
               {copy.guideTitle}
             </span>
@@ -917,10 +1067,10 @@ export function AiCameraStudioPanel({
                   type="button"
                   data-testid={`camera-guide-tab-${platform}`}
                   onClick={() => setManualGuidePlatform(platform)}
-                  className={`rounded-lg border px-2 py-1 font-mono text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
+                  className={`rounded-full border px-2.5 py-1 font-mono text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 ${
                     guidePlatform === platform
-                      ? "border-amber-300/50 bg-amber-400/20 text-white"
-                      : "border-white/10 bg-black/30 text-white/65 hover:text-white"
+                      ? "border-white/40 bg-white/20 text-white"
+                      : "border-white/10 bg-black/40 text-white/65 hover:text-white"
                   }`}
                 >
                   {copy.platformTabs[platform]}
@@ -936,298 +1086,109 @@ export function AiCameraStudioPanel({
         </div>
       )}
 
-      {/* Hidden File Input Fallback (gallery picker independent of live camera) */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        onChange={handleUploadFile}
-        data-testid="camera-file-input"
-        className="hidden"
-      />
-
-      {studioMode === "template" ? (
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 font-sans text-[11px] text-amber-100">
-            <span className="flex-1 min-w-[200px]">{copy.templateNotice}</span>
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+      {/* 7 Nano Banana Filter Presets + MCP Vision Action */}
+      <div className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/55 p-2.5 backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
+        <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+          {PRESETS.map((item) => {
+            const selected = preset === item.id;
+            return (
               <button
+                key={item.id}
                 type="button"
-                onClick={() => setStudioMode("native")}
-                className="rounded-lg border border-amber-300/40 bg-amber-400/20 px-2.5 py-1 font-mono text-[10px] font-semibold text-white hover:bg-amber-400/30"
+                data-testid={`camera-preset-${item.id}`}
+                aria-pressed={selected}
+                onClick={() => setPreset(item.id)}
+                className={`min-h-8 shrink-0 rounded-full border px-3 py-1 font-sans text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+                  selected
+                    ? `${item.badgeColor} ring-1 ring-inset ring-white/30`
+                    : "border-white/10 bg-white/[0.05] text-white/65 hover:bg-white/[0.12] hover:text-white"
+                }`}
               >
-                {copy.templateBackBtn}
+                {item.label[lang]}
               </button>
-              <a
-                href={templateUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 font-mono text-[10px] text-white hover:bg-white/20"
-              >
-                {copy.templateOpenExt}
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-              </a>
-            </div>
-          </div>
-
-          <div className="overflow-hidden rounded-xl border border-amber-400/25 bg-[#050811] shadow-[0_14px_45px_rgba(0,0,0,0.65)]">
-            <iframe
-              src={templateUrl}
-              title={copy.templateTab}
-              data-testid="nano-banana-template-iframe"
-              loading="lazy"
-              allow="camera *; microphone *; clipboard-write"
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
-              className="h-[60dvh] min-h-[360px] max-h-[600px] w-full border-0 bg-[#050811] sm:h-[440px]"
-            />
-          </div>
+            );
+          })}
         </div>
-      ) : (
-        <>
-          {/* Live Viewfinder / Pre-Permission Card (Portrait-friendly on mobile, 16:9 on desktop) */}
-          <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-[#070a14] shadow-[0_16px_48px_rgba(0,0,0,0.65)]">
-            {cameraActive ? (
-              <div className="relative flex aspect-[3/4] max-h-[54dvh] w-full items-center justify-center bg-black sm:aspect-video sm:max-h-[380px]">
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  data-testid="ai-camera-video"
-                  className="h-full w-full object-cover transition-[filter] duration-200"
-                  style={{
-                    filter: activePreset.cssFilter,
-                    transform: mirrored && facingMode === "user" ? "scaleX(-1)" : undefined,
-                  }}
-                />
-                {countdown !== null && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/45 backdrop-blur-[2px]">
-                    <span className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-amber-300 bg-black/75 font-mono text-3xl font-bold text-amber-200 shadow-lg">
-                      {countdown}
-                    </span>
-                  </div>
-                )}
-                <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-black/65 px-2.5 py-1 font-mono text-[10px] text-emerald-200 backdrop-blur-md">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
-                  <span>{activePreset.label[lang]}</span>
-                </div>
-                <button
-                  type="button"
-                  aria-label={copy.flipBtn}
-                  onClick={handleFlipCamera}
-                  className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white backdrop-blur-md transition-transform hover:bg-black/80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 sm:hidden"
-                >
-                  <SwitchCamera className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center gap-3.5 px-4 py-10 text-center sm:py-9">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-400/35 bg-gradient-to-br from-amber-400/25 via-yellow-400/15 to-cyan-500/20 text-amber-200 shadow-[0_10px_28px_rgba(250,204,21,0.2)]">
-                  <Camera className="h-8 w-8" aria-hidden="true" />
-                </div>
-                <div className="max-w-md space-y-1.5">
-                  <h3 className="font-sans text-base font-semibold text-white sm:text-sm">
-                    {errorKind ? copy.errorTitles[errorKind] : copy.privacyTitle}
-                  </h3>
-                  <p className="font-sans text-xs leading-relaxed text-white/75">
-                    {errorKind ? copy.errorBodies[errorKind] : copy.privacyBody}
-                  </p>
-                </div>
-                <div className="flex w-full max-w-xs flex-col items-stretch justify-center gap-2 pt-1 sm:w-auto sm:max-w-none sm:flex-row sm:items-center">
-                  <button
-                    type="button"
-                    disabled={starting}
-                    data-testid="camera-enable-btn"
-                    onClick={() => void startCamera(facingMode)}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-300/50 bg-gradient-to-r from-amber-500/35 to-yellow-500/25 px-5 py-2.5 font-sans text-sm font-semibold text-white shadow-sm transition-all hover:from-amber-500/45 hover:to-yellow-500/35 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 disabled:opacity-50 sm:min-h-0 sm:px-4 sm:py-2 sm:text-xs"
-                  >
-                    {starting ? (
-                      <RefreshCw className="h-4 w-4 animate-spin sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Camera className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                    )}
-                    {errorKind ? copy.retryBtn : copy.enableBtn}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="camera-upload-trigger"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-4 py-2.5 font-sans text-sm font-medium text-white/90 transition-colors hover:bg-white/[0.15] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 sm:min-h-0 sm:px-3.5 sm:py-2 sm:text-xs"
-                  >
-                    <ImagePlus className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                    {copy.uploadBtn}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
 
-          {/* Studio Shutter & Lens Controls (Touch-friendly 44px targets on mobile) */}
-          <div className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/50 p-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start sm:gap-1.5">
-              {cameraActive ? (
-                <>
-                  <button
-                    type="button"
-                    data-testid="camera-capture-btn"
-                    disabled={countdown !== null}
-                    onClick={handleCaptureClick}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-amber-300/75 bg-gradient-to-r from-amber-500/40 to-yellow-500/30 px-5 py-2 font-sans text-xs font-bold text-white shadow-[0_0_20px_rgba(250,204,21,0.25)] transition-all hover:from-amber-500/50 hover:to-yellow-500/40 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-50 sm:min-h-9 sm:px-4 sm:py-1.5"
-                  >
-                    <Camera className="h-4 w-4" aria-hidden="true" />
-                    {copy.captureBtn}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="camera-flip-btn"
-                    onClick={handleFlipCamera}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 font-mono text-[11px] text-white/90 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 sm:min-h-0 sm:px-2.5 sm:text-[10px]"
-                  >
-                    <SwitchCamera className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                    {copy.flipBtn}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMirrored((m) => !m)}
-                    aria-pressed={mirrored}
-                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 sm:min-h-0 sm:px-2.5 sm:text-[10px] ${
-                      mirrored
-                        ? "border-cyan-400/40 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25"
-                        : "border-white/15 bg-white/5 text-white/75 hover:bg-white/15"
-                    }`}
-                  >
-                    <FlipHorizontal className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                    {copy.mirrorBtn}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTimerSeconds((t) => (t === 0 ? 3 : 0))}
-                    aria-pressed={timerSeconds === 3}
-                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 sm:min-h-0 sm:px-2.5 sm:text-[10px] ${
-                      timerSeconds === 3
-                        ? "border-amber-400/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
-                        : "border-white/15 bg-white/5 text-white/75 hover:bg-white/15"
-                    }`}
-                  >
-                    <Timer className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                    {copy.timerBtn}: {timerSeconds}s
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="camera-stop-btn"
-                    onClick={releaseStream}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 font-mono text-[11px] text-rose-200 transition-colors hover:bg-rose-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/70 sm:min-h-0 sm:px-2.5 sm:text-[10px]"
-                  >
-                    <VideoOff className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                    {copy.stopBtn}
-                  </button>
-                </>
-              ) : (
-                <span className="font-mono text-[10px] text-white/55">
-                  {copy.presetsLabel}
-                </span>
-              )}
-            </div>
-
-            {onRunVisionMcp && (
-              <button
-                type="button"
-                data-testid="camera-mcp-vision-btn"
-                onClick={() =>
-                  onRunVisionMcp({
-                    preset,
-                    facingMode,
-                    captures: photos.length,
-                    mode: "nano-banana-studio",
-                  })
-                }
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 sm:min-h-0 sm:px-3 sm:text-[10px]"
-              >
-                <Sparkles className="h-3.5 w-3.5 sm:h-3 sm:w-3" aria-hidden="true" />
-                {copy.analyzeMcpBtn}
-              </button>
-            )}
-          </div>
-
-          {cameraActive && (
-            <p className="font-mono text-[10px] text-emerald-300/80 px-1">
-              {copy.liveReadyHint}
-            </p>
+        <div className="flex shrink-0 items-center justify-end gap-2">
+          {onRunVisionMcp && (
+            <button
+              type="button"
+              data-testid="camera-mcp-vision-btn"
+              onClick={() =>
+                onRunVisionMcp({
+                  preset,
+                  facingMode,
+                  captures: photos.length,
+                  mode: "nano-banana-studio",
+                })
+              }
+              className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 font-mono text-[10px] font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
+            >
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              {copy.analyzeMcpBtn}
+            </button>
           )}
+          <a
+            href="https://camera.axiomid.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 font-mono text-[10px] text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          >
+            camera.axiomid.app
+            <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+          </a>
+        </div>
+      </div>
 
-          {/* 7 Nano Banana Filter Presets (Horizontal swipe strip on mobile, wrapped on desktop) */}
-          <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
-            {PRESETS.map((item) => {
-              const selected = preset === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-testid={`camera-preset-${item.id}`}
-                  aria-pressed={selected}
-                  onClick={() => setPreset(item.id)}
-                  className={`min-h-9 shrink-0 rounded-full border px-3 py-1.5 font-sans text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 sm:min-h-0 sm:px-2.5 sm:py-1 sm:text-[11px] ${
-                    selected
-                      ? `${item.badgeColor} ring-1 ring-inset ring-white/25`
-                      : "border-white/10 bg-white/[0.04] text-white/65 hover:bg-white/[0.09] hover:text-white"
-                  }`}
-                >
-                  {item.label[lang]}
-                </button>
-              );
-            })}
+      {/* Captured Photo Gallery */}
+      <div data-testid="camera-gallery" className="space-y-2">
+        <div className="px-1 font-mono text-[10px] uppercase tracking-wider text-white/55">
+          {copy.galleryTitle} ({photos.length})
+        </div>
+        {photos.length === 0 ? (
+          <div className="rounded-2xl border border-white/10 bg-black/45 p-3 text-center font-sans text-[11px] text-white/50">
+            {copy.galleryEmpty}
           </div>
-
-          {/* Captured Photo Gallery */}
-          <div data-testid="camera-gallery" className="space-y-2">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-white/55">
-              {copy.galleryTitle} ({photos.length})
-            </div>
-            {photos.length === 0 ? (
-              <div className="rounded-xl border border-white/10 bg-black/40 p-3 text-center font-sans text-[11px] text-white/50">
-                {copy.galleryEmpty}
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {photos.map((photo) => (
-                  <div
-                    key={photo.id}
-                    className="group relative overflow-hidden rounded-xl border border-white/15 bg-black/60"
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {photos.map((photo) => (
+              <div
+                key={photo.id}
+                className="group relative overflow-hidden rounded-2xl border border-white/15 bg-black/70"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photo.dataUrl}
+                  alt={`Nano Banana ${photo.preset}`}
+                  className="h-24 w-full object-cover"
+                />
+                <div className="flex items-center justify-between gap-1 bg-black/75 px-2.5 py-1 text-[10px]">
+                  <a
+                    href={photo.dataUrl}
+                    download={`aura-${photo.preset}-${photo.id}.png`}
+                    aria-label={copy.downloadLabel}
+                    className="inline-flex items-center gap-1 font-mono text-cyan-300 hover:text-cyan-200"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={photo.dataUrl}
-                      alt={`Nano Banana ${photo.preset}`}
-                      className="h-24 w-full object-cover"
-                    />
-                    <div className="flex items-center justify-between gap-1 bg-black/75 px-2 py-1 text-[10px]">
-                      <a
-                        href={photo.dataUrl}
-                        download={`aura-${photo.preset}-${photo.id}.png`}
-                        aria-label={copy.downloadLabel}
-                        className="inline-flex items-center gap-1 font-mono text-cyan-300 hover:text-cyan-200"
-                      >
-                        <Download className="h-3 w-3" aria-hidden="true" />
-                        PNG
-                      </a>
-                      <button
-                        type="button"
-                        aria-label={copy.removeLabel}
-                        onClick={() =>
-                          setPhotos((prev) => prev.filter((item) => item.id !== photo.id))
-                        }
-                        className="rounded p-0.5 text-white/55 hover:text-rose-300"
-                      >
-                        <Trash2 className="h-3 w-3" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                    <Download className="h-3 w-3" aria-hidden="true" />
+                    PNG
+                  </a>
+                  <button
+                    type="button"
+                    aria-label={copy.removeLabel}
+                    onClick={() =>
+                      setPhotos((prev) => prev.filter((item) => item.id !== photo.id))
+                    }
+                    className="rounded p-0.5 text-white/55 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-300"
+                  >
+                    <Trash2 className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
-            )}
+            ))}
           </div>
-        </>
-      )}
+        )}
+      </div>
     </div>
   );
 }

@@ -474,3 +474,27 @@ describe("middleware — camera.axiomid.app subdomain rewrite", () => {
     }
   });
 });
+
+describe("middleware — legacy /passport/ subdomain 308 redirects", () => {
+  it("redirects /passport/camera permanently (308) to https://camera.axiomid.app/", () => {
+    for (const pathname of ["/passport/camera", "/PASSPORT/CAMERA", "/passport/camera/"]) {
+      const req = makeRequest(`https://www.axiomid.app${pathname}`, {
+        headers: { host: "www.axiomid.app" },
+      });
+      const res = middleware(req);
+      expect(res.status).toBe(308);
+      expect(res.headers.get("location")).toBe("https://camera.axiomid.app/");
+    }
+  });
+
+  it("redirects /passport/pai and /passport/eve permanently (308) to https://pai.axiomid.app/", () => {
+    for (const pathname of ["/passport/pai", "/passport/eve", "/PASSPORT/PAI", "/passport/eve/"]) {
+      const req = makeRequest(`https://www.axiomid.app${pathname}`, {
+        headers: { host: "www.axiomid.app" },
+      });
+      const res = middleware(req);
+      expect(res.status).toBe(308);
+      expect(res.headers.get("location")).toBe("https://pai.axiomid.app/");
+    }
+  });
+});

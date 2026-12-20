@@ -474,7 +474,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     // Click PAI Agent icon -> opens PAI Agent live deployment & MCP window (session preserved)
     const assistantLink = screen.getByRole("link", { name: "PAI Agent" });
     expect(assistantLink).toHaveAttribute("href", "https://pai.axiomid.app");
-    expect(screen.getByTestId("eve-monogram-svg")).toBeInTheDocument();
+    expect(screen.getByTestId("pai-agent-icon-svg")).toBeInTheDocument();
     fireEvent.click(assistantLink);
     expect(screen.getByTestId("desktop-window-assistant")).toBeInTheDocument();
     expect(screen.getByTestId("eve-live-iframe")).toHaveAttribute(
