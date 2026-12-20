@@ -106,6 +106,9 @@ describe("GET /api/trade/market — Live Bybit V5 Public Proxy", () => {
           { status: 200 },
         );
       }
+      if (parsed.hostname === "www.okx.com") {
+        return new Response(JSON.stringify({ code: "1", data: [] }), { status: 429 });
+      }
       if (parsed.hostname === "api.coingecko.com") {
         return new Response(
           JSON.stringify({
@@ -176,9 +179,24 @@ describe("GET /api/trade/market — Live Bybit V5 Public Proxy", () => {
     expect(body.piNote).toContain("10001");
   });
 
-  it("returns 502 instead of mock data when all Bybit hosts fail", async () => {
-    global.fetch = jest.fn(async () => new Response("Blocked", { status: 403 })) as unknown as typeof fetch;
+  it("returns 503 instead of mock data when all Bybit hosts fail", async () => {
+    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const parsed = new URL(String(input));
+      if (parsed.hostname === "www.okx.com") {
+        return new Response(
+          JSON.stringify({
+            code: "0",
+            data: [{ last: "0.05233", open24h: "0.0528", volCcy24h: "1781729.2" }],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response("Blocked", { status: 403 });
+    }) as unknown as typeof fetch;
     const res = await GET(new NextRequest("https://www.axiomid.app/api/trade/market?symbol=BTCUSDT"));
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body.piSpot.source).toBe("okx");
+    expect(body.piSpot.usdPrice).toBeCloseTo(0.05233, 5);
   });
 });
