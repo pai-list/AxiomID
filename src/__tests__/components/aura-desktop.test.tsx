@@ -321,7 +321,7 @@ describe("DesktopIcons — MCP app launcher grid", () => {
     );
     expect(screen.getByRole("link", { name: "AI Trading" })).toHaveAttribute(
       "href",
-      "https://trade.axiomid.app/",
+      "/trade",
     );
     expect(screen.getByRole("link", { name: "AI Agency" })).toHaveAttribute(
       "href",

@@ -5,7 +5,7 @@
  * - ambient particle canvas (DesktopCanvas) + blurred orbs + cyan grid
  * - desktop icon grid (DesktopIcons): all 16 Aura OS MCP desktop apps
  *   wired live (including PAI Agent -> pai.axiomid.app, AI Notes -> memory.axiomid.app,
- *   AI Camera -> camera.axiomid.app, AI Trading -> trade.axiomid.app,
+ *   AI Camera -> camera.axiomid.app, AI Trading -> /trade,
  *   AI Agency -> agency.axiomid.app, Settings -> /dashboard/settings)
  * - taskbar (DesktopTaskbar) with logo, status pill and live clock
  * - brand strip removed from the desktop (taskbar owns the bottom chrome)
@@ -139,7 +139,7 @@ describe("Home — Aura OS Desktop (English)", () => {
     );
     expect(screen.getByRole("link", { name: "AI Trading" })).toHaveAttribute(
       "href",
-      "https://trade.axiomid.app/",
+      "/trade",
     );
     expect(screen.getByRole("link", { name: "AI Agency" })).toHaveAttribute(
       "href",

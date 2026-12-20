@@ -181,7 +181,7 @@ export const AURA_APPS: Record<CoreAuraAppId, AuraAppDefinition> = {
     kind: "iframe",
     href: AI_TRADING_URL,
     embedUrl: buildAuraEmbedUrl(AI_TRADING_URL),
-    isExternal: true,
+    isExternal: false,
     titleKey: "desktop_trading",
     fallbackTitle: {
       en: "AI Trading",

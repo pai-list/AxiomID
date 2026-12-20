@@ -509,15 +509,15 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(screen.getByTestId("eve-live-iframe")).toBeInTheDocument();
     expect(screen.getByTestId("ai-camera-studio")).toBeInTheDocument();
 
-    // Click AI Trading icon -> opens live embeddable trade.axiomid.app?embed=aura
+    // Click AI Trading icon -> opens live Bybit V5 /trade?embed=aura
     const tradingLink = screen.getByRole("link", { name: "AI Trading" });
-    expect(tradingLink).toHaveAttribute("href", "https://trade.axiomid.app/");
+    expect(tradingLink).toHaveAttribute("href", "/trade");
     expect(screen.getByTestId("ai-trading-icon-svg")).toBeInTheDocument();
     fireEvent.click(tradingLink);
     expect(screen.getByTestId("desktop-window-trading")).toBeInTheDocument();
     expect(screen.getByTestId("live-app-iframe-trading")).toHaveAttribute(
       "src",
-      "https://trade.axiomid.app/?embed=aura",
+      "/trade?embed=aura",
     );
 
     // Click AI Agency icon -> opens live embeddable agency.axiomid.app?embed=aura

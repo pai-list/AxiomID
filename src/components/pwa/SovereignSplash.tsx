@@ -190,15 +190,12 @@ export default function SovereignSplash() {
     setIsVisible(false);
   }, []);
 
-  // Show once per session; respect prefers-reduced-motion.
+  // Show once per session (or when ?splash=1 is passed); render static logo when prefers-reduced-motion is enabled.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (sessionStorage.getItem("axiom_splash_shown") === "true") return;
-    const prefersReduced =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const forceSplash = new URLSearchParams(window.location.search).has("splash");
+    if (!forceSplash && sessionStorage.getItem("axiom_splash_shown") === "true") return;
     sessionStorage.setItem("axiom_splash_shown", "true");
-    if (prefersReduced) return;
 
     const initTimer = setTimeout(() => {
       setIsVisible(true);
@@ -747,7 +744,7 @@ export default function SovereignSplash() {
                       : "border-[#fbbf24]/35 bg-[#fbbf24]/12 text-[#fbbf24]"
                 }`}
               >
-                <i className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" aria-hidden="true" />
+                <i className="h-1.5 w-1.5 rounded-full bg-current animate-pulse motion-reduce:animate-none" aria-hidden="true" />
                 <b>{liveBadgeLabel}</b>
               </span>
             </div>
