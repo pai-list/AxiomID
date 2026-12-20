@@ -154,7 +154,7 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
         name: "AI Agents",
         windowTitle: "AI Agents — Sovereign MCP Fleet Hub",
         subtitle: "Google Gemini ADK + Pi Network DID · Multi-Agent Control Plane",
-        mcpSummary: "Orchestrates Pioneer Identity, Eve 7-Layer Memory, Harness Verifier, and Gspace Sentinel via MCP & A2A.",
+        mcpSummary: "Orchestrates Pioneer Identity, PAI 7-Layer Memory, Harness Verifier, and Gspace Sentinel via MCP & A2A.",
       },
       ar: {
         name: "وكلاء الذكاء الاصطناعي",

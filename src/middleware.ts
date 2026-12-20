@@ -128,6 +128,14 @@ export function middleware(request: NextRequest) {
     return withCors(NextResponse.redirect(new URL("/claim", request.url)));
   }
 
+  const lowerPath = url.pathname.toLowerCase().replace(/\/+$/, "");
+  if (lowerPath === "/passport/camera") {
+    return withCors(NextResponse.redirect(new URL("https://camera.axiomid.app"), 308));
+  }
+  if (lowerPath === "/passport/pai" || lowerPath === "/passport/eve") {
+    return withCors(NextResponse.redirect(new URL("https://pai.axiomid.app"), 308));
+  }
+
   const isSubdomain =
     host.endsWith(`.${ROOT_DOMAIN}`) &&
     host !== `www.${ROOT_DOMAIN}` &&
