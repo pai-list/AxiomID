@@ -15,11 +15,17 @@ import {
   type TradeMarketPayload,
 } from "@/lib/trade-types";
 
+// Edge Runtime respects preferredRegion=["fra1"] even when the project default Serverless
+// Region is iad1 (US East), avoiding Bybit's US HTTP 403 geo-block.
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
-// Bybit blocks US and Mainland China IPs (HTTP 403). Pin execution to Frankfurt (EU).
 export const preferredRegion = ["fra1"];
 
-const BYBIT_HOSTS = ["https://api.bybit.com", "https://api.bytick.com"] as const;
+const BYBIT_HOSTS = [
+  "https://api.bybit.com",
+  "https://api.bytick.com",
+  "https://api.bybit.eu",
+] as const;
 const UPSTREAM_TIMEOUT_MS = 6000;
 const SYMBOL_SET = new Set<string>(BYBIT_ALLOWED_SYMBOLS);
 const INTERVAL_SET = new Set<string>(BYBIT_ALLOWED_INTERVALS);
@@ -57,6 +63,16 @@ interface RawBybitOrderbookResult {
   ts?: number;
 }
 
+interface RawOkxTickerResponse {
+  code?: string;
+  data?: Array<{
+    last?: string;
+    open24h?: string;
+    volCcy24h?: string;
+    ts?: string;
+  }>;
+}
+
 interface RawCoinGeckoPi {
   "pi-network"?: {
     usd?: number;
@@ -71,17 +87,27 @@ function toFiniteNumber(value: string | number | undefined): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
+async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchBybitJson<T>(
   pathWithQuery: string,
 ): Promise<{ host: string; data: BybitEnvelope<T> }> {
   let lastError: Error | null = null;
   for (const host of BYBIT_HOSTS) {
     try {
-      const res = await fetch(`${host}${pathWithQuery}`, {
-        headers: { Accept: "application/json" },
-        cache: "no-store",
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      });
+      const res = await fetchWithTimeout(`${host}${pathWithQuery}`, UPSTREAM_TIMEOUT_MS);
       if (!res.ok) {
         lastError = new Error(`Bybit HTTP ${res.status} from ${host}`);
         continue;
@@ -113,15 +139,37 @@ function parseLevels(rows: string[][] | undefined): OrderbookLevel[] {
   return levels;
 }
 
-async function fetchPiSpotFromCoinGecko(): Promise<PiSpotQuote | null> {
+async function fetchPiSpotFromOkxOrCoinGecko(): Promise<PiSpotQuote | null> {
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
+      "https://www.okx.com/api/v5/market/ticker?instId=PI-USDT",
+      4000,
+    );
+    if (res.ok) {
+      const json = (await res.json()) as RawOkxTickerResponse;
+      const entry = json.code === "0" ? json.data?.[0] : undefined;
+      const last = toFiniteNumber(entry?.last);
+      if (last !== null && last > 0) {
+        const open24h = toFiniteNumber(entry?.open24h);
+        const change24hPcnt =
+          open24h !== null && open24h > 0 ? ((last - open24h) / open24h) * 100 : null;
+        return {
+          source: "okx",
+          usdPrice: last,
+          change24hPcnt,
+          volume24hUsd: toFiniteNumber(entry?.volCcy24h),
+          updatedAt: new Date().toISOString(),
+        };
+      }
+    }
+  } catch {
+    // Fall through to CoinGecko
+  }
+
+  try {
+    const res = await fetchWithTimeout(
       "https://api.coingecko.com/api/v3/simple/price?ids=pi-network&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true",
-      {
-        headers: { Accept: "application/json" },
-        cache: "no-store",
-        signal: AbortSignal.timeout(4000),
-      },
+      4000,
     );
     if (!res.ok) return null;
     const json = (await res.json()) as RawCoinGeckoPi;
@@ -194,16 +242,18 @@ export async function GET(request: NextRequest) {
       fetchBybitJson<{ list?: RawBybitTicker[] }>(
         `/v5/market/tickers?category=linear&symbol=${encodeURIComponent(symbol)}`,
       ),
-      fetchPiSpotFromCoinGecko(),
+      fetchPiSpotFromOkxOrCoinGecko(),
     ]);
 
     if (tickersRes.status === "rejected" && klineRes.status === "rejected") {
+      // Return 503 (not 502) so Cloudflare passes our JSON payload through intact.
       return NextResponse.json(
         {
           error: "Live Bybit market data temporarily unavailable",
           detail: tickersRes.reason instanceof Error ? tickersRes.reason.message : "upstream error",
+          piSpot: piSpot.status === "fulfilled" ? piSpot.value : null,
         },
-        { status: 502 },
+        { status: 503 },
       );
     }
 
@@ -295,7 +345,7 @@ export async function GET(request: NextRequest) {
 
     const piQuote = piSpot.status === "fulfilled" ? piSpot.value : null;
     if (!piQuote) {
-      warnings.push("PI/USD reference feed (CoinGecko) temporarily unavailable.");
+      warnings.push("PI/USD reference feed (OKX/CoinGecko) temporarily unavailable.");
     }
 
     const payload: TradeMarketPayload = {
@@ -312,7 +362,7 @@ export async function GET(request: NextRequest) {
       orderbook,
       linearStats,
       piSpot: piQuote,
-      piNote: "PIUSDT is not listed on Bybit Spot (retCode 10001). PI/USD uses CoinGecko when available.",
+      piNote: "PIUSDT is not listed on Bybit Spot (retCode 10001). PI/USD uses OKX Spot (fallback CoinGecko).",
       warnings,
     };
 
@@ -328,7 +378,7 @@ export async function GET(request: NextRequest) {
         error: "Failed to load Bybit market feed",
         detail: err instanceof Error ? err.message : "unknown error",
       },
-      { status: 502 },
+      { status: 503 },
     );
   }
 }

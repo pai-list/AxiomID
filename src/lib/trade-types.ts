@@ -58,7 +58,7 @@ export interface LinearPerpStats {
 }
 
 export interface PiSpotQuote {
-  source: "coingecko";
+  source: "okx" | "coingecko";
   usdPrice: number;
   change24hPcnt: number | null;
   volume24hUsd: number | null;

@@ -496,20 +496,26 @@ export function LiveTradingDesk() {
     };
   }, []);
 
+  const selectionMatches =
+    data !== null &&
+    data.symbol === symbol &&
+    data.category === category &&
+    data.interval === interval;
+
   const activeTicker = useMemo(
     () => data?.tickers.find((t) => t.symbol === symbol) ?? null,
     [data, symbol],
   );
 
   const asksDescending = useMemo(() => {
-    if (!data?.orderbook?.asks) return [];
+    if (!selectionMatches || !data?.orderbook?.asks) return [];
     return [...data.orderbook.asks].slice(0, 10).reverse();
-  }, [data]);
+  }, [data, selectionMatches]);
 
   const bids = useMemo(() => {
-    if (!data?.orderbook?.bids) return [];
+    if (!selectionMatches || !data?.orderbook?.bids) return [];
     return data.orderbook.bids.slice(0, 10);
-  }, [data]);
+  }, [data, selectionMatches]);
 
   const maxDepth = useMemo(() => {
     let max = 0;
@@ -519,11 +525,12 @@ export function LiveTradingDesk() {
   }, [asksDescending, bids]);
 
   const spread = useMemo(() => {
+    if (!selectionMatches) return null;
     const bestAsk = data?.orderbook?.asks?.[0]?.price;
     const bestBid = data?.orderbook?.bids?.[0]?.price;
     if (bestAsk === undefined || bestBid === undefined) return null;
     return bestAsk - bestBid;
-  }, [data]);
+  }, [data, selectionMatches]);
 
   const handleCopyMcp = async () => {
     try {
@@ -663,7 +670,11 @@ export function LiveTradingDesk() {
           <span className="font-mono text-sm font-bold text-white">
             {data?.piSpot ? `$${formatPrice(data.piSpot.usdPrice)}` : copy.piUnavailable}
           </span>
-          <span className="font-mono text-[9px] text-purple-200/80">{copy.piNotOnBybit}</span>
+          <span className="font-mono text-[9px] text-purple-200/80">
+            {data?.piSpot?.source === "okx"
+              ? "OKX Spot (not on Bybit)"
+              : copy.piNotOnBybit}
+          </span>
         </div>
       </section>
 
@@ -723,7 +734,10 @@ export function LiveTradingDesk() {
             </div>
           </div>
 
-          <CandlestickChart klines={data?.klines ?? []} emptyLabel={copy.chartEmpty} />
+          <CandlestickChart
+            klines={selectionMatches ? (data?.klines ?? []) : []}
+            emptyLabel={copy.chartEmpty}
+          />
 
           {/* 24h & Linear Perpetual Stats */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
