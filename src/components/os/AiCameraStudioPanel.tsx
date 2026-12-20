@@ -642,6 +642,7 @@ export function AiCameraStudioPanel({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const captureFrameRef = useRef<() => void>(() => {});
   const userTriggeredRef = useRef(false);
 
   const guidePlatform = manualGuidePlatform ?? detectedPlatform;
@@ -913,6 +914,10 @@ export function AiCameraStudioPanel({
     setPhotos((prev) => [photo, ...prev].slice(0, 12));
   }, [aspectRatio, cameraActive, computedCssFilter, computedVignette, facingMode, mirrored, preset]);
 
+  useEffect(() => {
+    captureFrameRef.current = captureFrameNow;
+  }, [captureFrameNow]);
+
   const handleCaptureClick = () => {
     if (!cameraActive || countdown !== null) return;
     if (timerSeconds === 0) {
@@ -930,7 +935,7 @@ export function AiCameraStudioPanel({
           timerIntervalRef.current = null;
         }
         setCountdown(null);
-        captureFrameNow();
+        captureFrameRef.current();
       } else {
         setCountdown(remaining);
       }
@@ -963,7 +968,7 @@ export function AiCameraStudioPanel({
           createdAt: new Date().toISOString(),
         },
         ...prev,
-      ].slice(0, 8));
+      ].slice(0, 12));
     };
     reader.readAsDataURL(file);
     e.target.value = "";
@@ -1135,12 +1140,26 @@ export function AiCameraStudioPanel({
                 type="button"
                 data-testid="camera-compare-btn"
                 aria-label={studio.compare}
+                aria-pressed={comparingOriginal}
                 title={studio.compare}
                 onPointerDown={() => setComparingOriginal(true)}
                 onPointerUp={() => setComparingOriginal(false)}
                 onPointerLeave={() => setComparingOriginal(false)}
                 onPointerCancel={() => setComparingOriginal(false)}
-                className={`flex h-5 w-5 items-center justify-center rounded-full transition-colors ${
+                onBlur={() => setComparingOriginal(false)}
+                onKeyDown={(e) => {
+                  if (e.key === " " || e.key === "Enter") {
+                    e.preventDefault();
+                    setComparingOriginal(true);
+                  }
+                }}
+                onKeyUp={(e) => {
+                  if (e.key === " " || e.key === "Enter") {
+                    e.preventDefault();
+                    setComparingOriginal(false);
+                  }
+                }}
+                className={`flex h-5 w-5 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
                   comparingOriginal ? "bg-cyan-400/30 text-cyan-200" : "text-white/65 hover:text-white"
                 }`}
               >
@@ -1402,7 +1421,7 @@ export function AiCameraStudioPanel({
                     aria-label={pinned ? studio.unpin : studio.pin}
                     title={pinned ? studio.unpin : studio.pin}
                     onClick={() => toggleFavorite(item.id)}
-                    className={`absolute top-2 right-2 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 backdrop-blur-md transition-opacity ${
+                    className={`absolute top-2 right-2 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 backdrop-blur-md transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                       pinned
                         ? "opacity-100 text-amber-300"
                         : "opacity-0 group-hover/chip:opacity-100 text-white/70 hover:text-amber-200"

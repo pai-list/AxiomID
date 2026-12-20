@@ -114,7 +114,7 @@ export function StatusBar() {
             data-testid="theme-switcher-btn"
             aria-label="Change AuraOS background theme"
             onClick={() => window.dispatchEvent(new CustomEvent("aura:wallpaper-menu-toggle"))}
-            className="flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-2.5 py-1 text-[10px] font-sans font-medium text-white/85 backdrop-blur-md transition-all hover:border-white/25 hover:bg-white/[0.12] hover:text-white"
+            className="flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-2.5 py-1 text-[10px] font-sans font-medium text-white/85 backdrop-blur-md transition-all hover:border-white/25 hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           >
             <span
               suppressHydrationWarning
@@ -140,7 +140,7 @@ export function StatusBar() {
                 onClick={() => setLanguage(code)}
                 aria-pressed={language === code}
                 aria-label={`Switch language to ${code.toUpperCase()}`}
-                className={`rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-sans transition-all ${
+                className={`rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-sans transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                   language === code
                     ? "bg-white/[0.18] text-white font-semibold shadow-sm"
                     : "text-white/60 hover:bg-white/[0.09] hover:text-white"
