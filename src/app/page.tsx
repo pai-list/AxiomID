@@ -48,8 +48,6 @@ const LABEL_KEYS = [
   "notes",
   "code",
   "files",
-  "automation",
-  "autopilot",
   "assistant",
   "camera",
   "trading",

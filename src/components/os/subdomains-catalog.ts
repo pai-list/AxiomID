@@ -108,7 +108,6 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     embeddable: true,
     gradient: ["#38bdf8", "#10b981"],
     shortTag: "LEARN",
-    windowApp: "learn",
     protocolStub: true,
     locales: {
       en: { name: "PAI Learn", tagline: "Interactive protocol tracks, specs & agent onboarding" },
@@ -126,7 +125,6 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     embeddable: true,
     gradient: ["#fbbf24", "#f97316"],
     shortTag: "PI BOUNTY",
-    windowApp: "earn",
     protocolStub: true,
     locales: {
       en: { name: "PAI Earn", tagline: "Pi Network machine-labor bounties & escrow settlements" },
@@ -244,7 +242,6 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     embeddable: true,
     gradient: ["#06b6d4", "#14b8a6"],
     shortTag: "WIRE",
-    windowApp: "automation",
     protocolStub: true,
     locales: {
       en: { name: "PPP Connector", tagline: "USB-like universal wire format for plug-and-play agents" },
@@ -295,7 +292,6 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     embeddable: true,
     gradient: ["#10b981", "#fbbf24"],
     shortTag: "COMMERCE",
-    windowApp: "autopilot",
     protocolStub: true,
     locales: {
       en: { name: "AGDP Engine", tagline: "Agentic Gross Domestic Product & autonomous commerce ledger" },

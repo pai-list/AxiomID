@@ -633,11 +633,7 @@ const DEFAULT_LIVE_APPS = new Set<DesktopAppId>([
   "gspace",
   "skills",
   "mcp",
-  "earn",
-  "learn",
   "settings",
-  "automation",
-  "autopilot",
 ]);
 
 function getDefaultWindowTab(appId: DesktopAppId): WindowTab {

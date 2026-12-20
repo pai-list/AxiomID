@@ -329,15 +329,19 @@ describe("DesktopIcons — MCP app launcher grid", () => {
     );
     expect(screen.queryByRole("link", { name: "Axiom Reset" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "AI Terminal" })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("listitem")).toHaveLength(16);
-    expect(screen.getAllByText("MCP")).toHaveLength(16);
+    expect(screen.queryByRole("link", { name: "PAI Learn" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "PAI Earn" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "AI Autopilot" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "AI Automation" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(12);
+    expect(screen.getAllByText("MCP")).toHaveLength(12);
     expect(screen.queryByText("soon")).not.toBeInTheDocument();
 
     // Desktop Filter Strip filters and resets cleanly
     fireEvent.click(screen.getByTestId("desktop-filter-ai-apps"));
-    expect(screen.getAllByRole("listitem")).toHaveLength(7);
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
     fireEvent.click(screen.getByTestId("desktop-filter-all"));
-    expect(screen.getAllByRole("listitem")).toHaveLength(16);
+    expect(screen.getAllByRole("listitem")).toHaveLength(12);
   });
 
   it("falls back to the id when a label is missing", () => {

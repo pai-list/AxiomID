@@ -161,14 +161,10 @@ describe("Home — Aura OS Desktop (English)", () => {
       "https://harness.axiomid.app",
     );
     expect(screen.getByRole("link", { name: "AI File Manager" })).toHaveAttribute("href", "/llms.txt");
-    expect(screen.getByRole("link", { name: "AI Automation" })).toHaveAttribute(
-      "href",
-      "https://ppp.axiomid.app",
-    );
-    expect(screen.getByRole("link", { name: "AI Autopilot" })).toHaveAttribute(
-      "href",
-      "https://agdp.axiomid.app",
-    );
+    expect(screen.queryByRole("link", { name: "AI Automation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "AI Autopilot" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "PAI Learn" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "PAI Earn" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "PAI Agent" })).toHaveAttribute(
       "href",
       "https://pai.axiomid.app",

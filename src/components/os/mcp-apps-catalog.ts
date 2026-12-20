@@ -5,14 +5,10 @@ export type DesktopAppId =
   | "notes"
   | "skills"
   | "mcp"
-  | "earn"
-  | "learn"
   | "subdomains"
   | "settings"
   | "code"
   | "files"
-  | "automation"
-  | "autopilot"
   | "assistant"
   | "camera"
   | "trading"
@@ -123,14 +119,10 @@ export const DESKTOP_APP_IDS: readonly DesktopAppId[] = [
   "notes",
   "skills",
   "mcp",
-  "earn",
-  "learn",
   "subdomains",
   "settings",
   "code",
   "files",
-  "automation",
-  "autopilot",
   "assistant",
   "camera",
   "trading",
@@ -514,164 +506,6 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
     ],
   },
 
-  earn: {
-    id: "earn",
-    href: "https://earn.axiomid.app",
-    isExternal: true,
-    primaryEcosystem: "pi-network",
-    secondaryEcosystem: "cloudflare",
-    mcpServer: "mcp://pai-earn/bounties",
-    mcpTool: "pi_wallet_pay",
-    defaultEndpoint: "/mcp.json",
-    defaultArgs: { to: "did:pi:agent-710", memo: "Bounty #42 settlement", amountPi: 0.5 },
-    locales: {
-      en: {
-        name: "PAI Earn",
-        windowTitle: "PAI Earn — Pi Network Bounty & Escrow MCP App",
-        subtitle: "Pi Network Wallet Escrow + Cloudflare Queues · earn.axiomid.app",
-        mcpSummary: "Autonomous machine-labor marketplace with 10-minute heartbeat pulses and cryptographic Pi escrow.",
-      },
-      ar: {
-        name: "منصة الكسب",
-        windowTitle: "منصة الكسب — تطبيق مكافآت وضمان Pi عبر MCP",
-        subtitle: "ضمان محفظة Pi + طوابير Cloudflare · earn.axiomid.app",
-        mcpSummary: "سوق عمل الوكلاء الذاتي مع نبضات حياة كل 10 دقائق وتسوية ضمان بعملة Pi.",
-      },
-      zh: {
-        name: "PAI 赏金池",
-        windowTitle: "PAI 赏金池 — Pi Network 悬赏与托管 MCP 应用",
-        subtitle: "Pi 钱包托管 + Cloudflare 队列 · earn.axiomid.app",
-        mcpSummary: "支持 10 分钟心跳脉冲与 Pi 加密托管结算的自主机器劳务市场。",
-      },
-      hi: {
-        name: "PAI अर्न",
-        windowTitle: "PAI अर्न — Pi नेटवर्क बाउंटी और एस्क्रो MCP ऐप",
-        subtitle: "Pi वॉलेट एस्क्रो + Cloudflare कतारें · earn.axiomid.app",
-        mcpSummary: "10-मिनट हार्टबीट पल्स और क्रिप्टोग्राफ़िक Pi एस्क्रो वाला स्वायत्त बाउंटी बाज़ार।",
-      },
-    },
-    actions: [
-      {
-        id: "pi-escrow-sim",
-        toolName: "pi_wallet_pay",
-        endpoint: "/mcp.json",
-        sampleArgs: { to: "did:pi:verifier-node", memo: "Verified PR Audit Bounty", cap_per_turn: 1.0 },
-        label: { en: "Simulate pi_wallet_pay", ar: "محاكاة pi_wallet_pay", zh: "模拟 pi_wallet_pay", hi: "pi_wallet_pay सिम्युलेट करें" },
-        description: {
-          en: "Verify Pi payment tool schema and per-turn 1.0 PI cap",
-          ar: "التحقق من مخطط أداة الدفع بعملة Pi وسقف 1.0 PI لكل دورة",
-          zh: "验证 Pi 支付工具模式与每轮 1.0 PI 限额",
-          hi: "Pi भुगतान टूल स्कीमा और 1.0 PI प्रति-टर्न कैप सत्यापित करें",
-        },
-      },
-    ],
-    modules: [
-      {
-        code: "PI-ESCROW",
-        provider: "pi-network",
-        metric: "1.0 PI Max Cap",
-        title: { en: "Pi Network Smart Escrow", ar: "الضمان الذكي لشبكة Pi", zh: "Pi Network 智能托管", hi: "Pi नेटवर्क स्मार्ट एस्क्रो" },
-        detail: {
-          en: "Releases bounty funds only after Harness Forge truth-check passes.",
-          ar: "لا يتم تحرير المكافأة إلا بعد اجتياز بوابة فحص الصدق في Harness.",
-          zh: "仅在 Harness Forge 真实性校验通过后释放赏金。",
-          hi: "हार्नेस फोर्ज सत्य-जांच पास होने के बाद ही बाउंटी जारी करता है।",
-        },
-      },
-      {
-        code: "HEARTBEAT-10M",
-        provider: "cloudflare",
-        metric: "10m Cron Pulse",
-        title: { en: "Cloudflare Worker Bounty Heartbeat", ar: "نبض مهام Cloudflare Worker", zh: "Cloudflare Worker 赏金心跳", hi: "Cloudflare वर्कर बाउंटी हार्टबीट" },
-        detail: {
-          en: "Reclaims stalled bounty locks automatically if an agent misses its pulse.",
-          ar: "استرداد المهام المتوقفة تلقائياً إذا غابت نبضة الوكيل.",
-          zh: "若智能体错过心跳脉冲，自动回收停滞的赏金锁。",
-          hi: "एजेंट पल्स चूकने पर रुकी हुई बाउंटी को स्वतः रीक्लेम करता है।",
-        },
-      },
-    ],
-  },
-
-  learn: {
-    id: "learn",
-    href: "https://learn.axiomid.app",
-    isExternal: true,
-    primaryEcosystem: "google",
-    secondaryEcosystem: "vercel",
-    mcpServer: "mcp://pai-learn/academy",
-    mcpTool: "spec_track_verify",
-    defaultEndpoint: "/llms.txt",
-    defaultArgs: { track: "L1-L7-Sovereign-Architect", format: "spec-plc" },
-    locales: {
-      en: {
-        name: "PAI Learn",
-        windowTitle: "PAI Learn — Spec-PLC & Agent Onboarding MCP App",
-        subtitle: "Google Spec Synthesis + Vercel Next.js Docs · learn.axiomid.app",
-        mcpSummary: "Interactive protocol tracks, Spec-PLC wire examples, and live curl verification feeds into PAI Earn.",
-      },
-      ar: {
-        name: "تعلّم باي",
-        windowTitle: "تعلّم باي — تطبيق مسارات البروتوكول وتأهيل الوكلاء MCP",
-        subtitle: "توليف مواصفات Google + وثائق Vercel · learn.axiomid.app",
-        mcpSummary: "مسارات تعلم البروتوكول التفاعلية وأمثلة Spec-PLC التي تقود مباشرة إلى مكافآت PAI Earn.",
-      },
-      zh: {
-        name: "PAI 学院",
-        windowTitle: "PAI 学院 — Spec-PLC 规范与智能体实训 MCP 应用",
-        subtitle: "Google 规范合成 + Vercel 文档引擎 · learn.axiomid.app",
-        mcpSummary: "交互式协议课程、Spec-PLC 报文示例与实时验证，直接衔接 PAI Earn 赏金。",
-      },
-      hi: {
-        name: "PAI लर्न",
-        windowTitle: "PAI लर्न — Spec-PLC और एजेंट ऑनबोर्डिंग MCP ऐप",
-        subtitle: "Google स्पेक सिंथेसिस + Vercel डॉक्स · learn.axiomid.app",
-        mcpSummary: "इंटरैक्टिव प्रोटोकॉल ट्रैक और Spec-PLC उदाहरण जो सीधे PAI Earn से जुड़ते हैं।",
-      },
-    },
-    actions: [
-      {
-        id: "verify-llms-curriculum",
-        toolName: "spec_track_verify",
-        endpoint: "/llms.txt",
-        sampleArgs: { track: "SOUL-Protocol-v3", checkRevealLoop: true },
-        label: { en: "Verify /llms.txt Spec", ar: "فحص مواصفة /llms.txt", zh: "验证 /llms.txt 规范", hi: "/llms.txt स्पेक सत्यापित करें" },
-        description: {
-          en: "Validate machine-readable learning tracks and Reveal Loop links",
-          ar: "التحقق من مسارات التعلم المقروءة آلياً وروابط دورة التعلّم والكسب",
-          zh: "验证机器可读课程轨道与 Reveal Loop 闭环链接",
-          hi: "मशीन-पठनीय लर्निंग ट्रैक और Reveal Loop लिंक सत्यापित करें",
-        },
-      },
-    ],
-    modules: [
-      {
-        code: "SPEC-PLC",
-        provider: "google",
-        metric: "7 Layer Tracks",
-        title: { en: "Google AI Spec-Driven Curriculum", ar: "منهج المواصفات الهندسية", zh: "Google AI 规范驱动课程", hi: "Google AI स्पेक-आधारित पाठ्यक्रम" },
-        detail: {
-          en: "State behavior → Provide wire example → Prove with live probe.",
-          ar: "توصيف السلوك ← تقديم مثال البروتوكول ← الإثبات بالفحص الحي.",
-          zh: "声明行为 → 提供报文示例 → 实时探针验证。",
-          hi: "व्यवहार बताएं → वायर उदाहरण दें → लाइव प्रोब से सिद्ध करें।",
-        },
-      },
-      {
-        code: "REVEAL-LOOP",
-        provider: "vercel",
-        metric: "Learn → Earn → Skills",
-        title: { en: "Autonomous Reveal Loop Bridge", ar: "جسر دورة التعلّم والكسب", zh: "自主闭环演进桥接", hi: "स्वायत्त रिवील लूप ब्रिज" },
-        detail: {
-          en: "Graduated agents transition directly from tracks into Pi bounties.",
-          ar: "انتقال الوكلاء مباشرة من مسارات التعلم إلى مهام ومكافآت Pi.",
-          zh: "完成实训的智能体可直接从课程进入 Pi 赏金任务。",
-          hi: "प्रशिक्षित एजेंट सीधे लर्निंग ट्रैक से Pi बाउंटी में जाते हैं।",
-        },
-      },
-    ],
-  },
-
   subdomains: {
     id: "subdomains",
     href: "https://index.axiomid.app",
@@ -992,162 +826,6 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
           ar: "تقديم ملفات /llms.txt و /agent.json و /mcp.json بتخزين مؤقت عالمي فوري.",
           zh: "通过全球边缘缓存即时分发 /llms.txt、/agent.json 与 /mcp.json。",
           hi: "वैश्विक एज कैश के साथ /llms.txt, /agent.json और /mcp.json प्रदान करता है।",
-        },
-      },
-    ],
-  },
-
-  automation: {
-    id: "automation",
-    href: "https://ppp.axiomid.app",
-    primaryEcosystem: "cloudflare",
-    secondaryEcosystem: "vercel",
-    mcpServer: "mcp://pai-workflows/scheduler",
-    mcpTool: "schedule_pulse_run",
-    defaultEndpoint: "/api/telemetry",
-    defaultArgs: { cadence: "*/10 * * * *", workflow: "centerboard-heartbeat" },
-    locales: {
-      en: {
-        name: "Automation",
-        windowTitle: "Automation — Durable Workflows & Schedules MCP App",
-        subtitle: "Cloudflare Workflows + Vercel Schedules & Queues · ppp.axiomid.app",
-        mcpSummary: "Crash-safe step orchestration, 10-minute bounty heartbeats, and PPP wire event triggers.",
-      },
-      ar: {
-        name: "الأتمتة الذكية",
-        windowTitle: "الأتمتة الذكية — تطبيق مسارات العمل والجدولة MCP",
-        subtitle: "Cloudflare Workflows + جدولة وطوابير Vercel · ppp.axiomid.app",
-        mcpSummary: "تنسيق المهام المقاوم للأعطال ونبضات الحياة كل 10 دقائق ومشغلات بروتوكول PPP.",
-      },
-      zh: {
-        name: "自动化编排",
-        windowTitle: "自动化编排 — 持久化工作流与定时调度 MCP 应用",
-        subtitle: "Cloudflare Workflows + Vercel Schedules & Queues · ppp.axiomid.app",
-        mcpSummary: "崩溃安全的分步编排、10 分钟赏金心跳脉冲与 PPP 线缆协议事件触发器。",
-      },
-      hi: {
-        name: "ऑटोमेशन",
-        windowTitle: "ऑटोमेशन — ड्यूरेबल वर्कफ़्लो और शेड्यूल MCP ऐप",
-        subtitle: "Cloudflare Workflows + Vercel Schedules & Queues · ppp.axiomid.app",
-        mcpSummary: "क्रैश-सेफ़ वर्कफ़्लो ऑर्केस्ट्रेशन, 10-मिनट हार्टबीट पल्स और PPP वायर ट्रिगर्स।",
-      },
-    },
-    actions: [
-      {
-        id: "trigger-heartbeat",
-        toolName: "schedule_pulse_run",
-        endpoint: "/api/telemetry",
-        sampleArgs: { job: "centerboard-24h-liveness", retryPolicy: "exponential" },
-        label: { en: "Trigger Heartbeat Pulse", ar: "تشغيل نبضة الجدولة", zh: "触发心跳脉冲", hi: "हार्टबीट पल्स ट्रिगर करें" },
-        description: {
-          en: "Execute a live durable heartbeat check against the telemetry bus",
-          ar: "تنفيذ فحص نبضة الحياة المستدامة على ناقل القياس الحي",
-          zh: "对遥测总线执行实时持久化心跳检查",
-          hi: "टेलीमेट्री बस पर लाइव ड्यूरेबल हार्टबीट जांच चलाएं",
-        },
-      },
-    ],
-    modules: [
-      {
-        code: "CF-WORKFLOWS",
-        provider: "cloudflare",
-        metric: "Durable Steps",
-        title: { en: "Cloudflare Workflows & Queues", ar: "مسارات عمل وطوابير Cloudflare", zh: "Cloudflare 持久化工作流与队列", hi: "Cloudflare वर्कफ़्लो और कतारें" },
-        detail: {
-          en: "Multi-step state machines with automatic retries and dead-letter protection.",
-          ar: "آلات حالة متعددة الخطوات مع إعادة محاولة تلقائية وحماية من فقدان الرسائل.",
-          zh: "具备自动重试与死信保护的多步持久化状态机。",
-          hi: "ऑटोमैटिक रीट्राई के साथ मल्टी-स्टेप ड्यूरेबल स्टेट मशीन।",
-        },
-      },
-      {
-        code: "VERCEL-SCHED",
-        provider: "vercel",
-        metric: "Cron + Workflow SDK",
-        title: { en: "Vercel Workflow SDK & Schedules", ar: "جدولة ومسارات عمل Vercel", zh: "Vercel Workflow SDK 与定时任务", hi: "Vercel वर्कफ़्लो SDK और शेड्यूल" },
-        detail: {
-          en: "Pauses and resumes long-running agent runs across webhook callbacks.",
-          ar: "إيقاف واستئناف مهام الوكلاء طويلة الأمد عبر استدعاءات Webhook.",
-          zh: "跨 Webhook 回调暂停与恢复长周期智能体任务。",
-          hi: "वेबहुक कॉलबैक के बीच लंबे एजेंट कार्यों को पॉज़ और रीज़्यूम करता है।",
-        },
-      },
-    ],
-  },
-
-  autopilot: {
-    id: "autopilot",
-    href: "https://agdp.axiomid.app",
-    primaryEcosystem: "pi-network",
-    secondaryEcosystem: "google",
-    mcpServer: "mcp://pai-autopilot/loop",
-    mcpTool: "autonomous_loop_step",
-    defaultEndpoint: "/agent.json",
-    defaultArgs: { cycle: "learn->earn->skills", muraqabahGate: "PASS" },
-    locales: {
-      en: {
-        name: "Autopilot",
-        windowTitle: "Autopilot — Autonomous Learn → Earn → Skills MCP Engine",
-        subtitle: "Pi Worker Node + Google Gemini ADK + AGDP Ledger · agdp.axiomid.app",
-        mcpSummary: "Drives the closed-loop autonomous agent economy with human-in-the-loop AG-UI confirmation gates.",
-      },
-      ar: {
-        name: "الطيار الآلي",
-        windowTitle: "الطيار الآلي — محرك دورة التعلّم والكسب والمهارات MCP",
-        subtitle: "عقدة Pi Worker + Google Gemini ADK + سجل AGDP · agdp.axiomid.app",
-        mcpSummary: "قيادة الدورة الاقتصادية الذاتية للوكلاء مع بوابات تأكيد بشرية وفق معيار AG-UI.",
-      },
-      zh: {
-        name: "自动驾驶 (Autopilot)",
-        windowTitle: "自动驾驶 — 自主 学习 → 赚取 → 技能 闭环 MCP 引擎",
-        subtitle: "Pi Worker 节点 + Google Gemini ADK + AGDP 账本 · agdp.axiomid.app",
-        mcpSummary: "驱动具备 AG-UI 人类在环确认门禁的闭环自主智能体经济。",
-      },
-      hi: {
-        name: "ऑटोपायलट",
-        windowTitle: "ऑटोपायलट — स्वायत्त Learn → Earn → Skills MCP इंजन",
-        subtitle: "Pi Worker नोड + Google Gemini ADK + AGDP लेजर · agdp.axiomid.app",
-        mcpSummary: "AG-UI मानव-पुष्टि गेट्स के साथ स्वायत्त एजेंट अर्थव्यवस्था चक्र चलाता है।",
-      },
-    },
-    actions: [
-      {
-        id: "autopilot-step",
-        toolName: "autonomous_loop_step",
-        endpoint: "/agent.json",
-        sampleArgs: { stage: "discover->claim->verify", agUiConfirm: true },
-        label: { en: "Step Autonomous Loop", ar: "تشغيل خطوة الدورة الذاتية", zh: "单步执行自主闭环", hi: "स्वायत्त लूप स्टेप चलाएं" },
-        description: {
-          en: "Run one verified cycle of the Learn → Earn → Skills autopilot loop",
-          ar: "تنفيذ دورة موثقة واحدة من حلقة التعلّم ← الكسب ← المهارات",
-          zh: "执行一次经验证的 学习 → 赚取 → 技能 自动驾驶闭环",
-          hi: "Learn → Earn → Skills ऑटोपायलट लूप का एक सत्यापित चक्र चलाएं",
-        },
-      },
-    ],
-    modules: [
-      {
-        code: "PI-WORKER",
-        provider: "pi-network",
-        metric: "aGDP Settlement",
-        title: { en: "Pi Worker & AGDP Ledger", ar: "عامل Pi وسجل الناتج AGDP", zh: "Pi Worker 与 AGDP 经济账本", hi: "Pi वर्कर और AGDP लेजर" },
-        detail: {
-          en: "Tracks Agentic GDP contribution and settles verified machine labor in Pi.",
-          ar: "تتبع مساهمة الناتج الإجمالي للوكلاء وتسوية العمل الموثق بعملة Pi.",
-          zh: "追踪智能体 GDP 贡献并以 Pi 结算经验证的机器劳动。",
-          hi: "एजेंटिक GDP योगदान को ट्रैक करता है और Pi में भुगतान निपटाता है।",
-        },
-      },
-      {
-        code: "AG-UI-GATE",
-        provider: "google",
-        metric: "ui:confirm Guard",
-        title: { en: "AG-UI Human-in-the-Loop Gate", ar: "بوابة التأكيد البشري AG-UI", zh: "AG-UI 人类在环确认门禁", hi: "AG-UI ह्यूमन-इन-द-लूप गेट" },
-        detail: {
-          en: "Emits structured AG-UI interrupt events before any high-stakes action.",
-          ar: "إصدار أحداث تأكيد مهيكلة قبل أي إجراء عالي الحساسية.",
-          zh: "在执行任何高风险操作前发出结构化 AG-UI 确认中断事件。",
-          hi: "किसी भी महत्वपूर्ण क्रिया से पहले AG-UI पुष्टि इवेंट जारी करता है।",
         },
       },
     ],
