@@ -40,16 +40,16 @@
 
 ## AuraOS Desktop Capabilities
 
-- **5 Procedural Canvas Themes (`src/lib/wallpapers.ts`)**: `aurora`, `deep-space`, `neon-grid`, `ocean`, and `axiom-void`, complete with reactive ambient orbs, constellation particle links, right-click/`Shift+F10` wallpaper picker, and a top `StatusBar` theme switcher button.
-- **Sovereign Boot & Accessible Loading (`src/components/pwa/SovereignSplash.tsx`, `src/app/loading.tsx`)**: Session-once AuraOS boot splash (with subsystem status pills, instant Skip, and `prefers-reduced-motion` support) plus accessible skeleton shimmer states.
-- **Unified macOS + Split-View Window Manager (`AuraWindowProvider.tsx`, `AuraAppWindow.tsx`, `aura-apps.ts`)**:
-  - **4 Native OS Modals**: `AI Agents` (`/dashboard` + endpoint health probes), `AI Notes` (`/memory` + local bitemporal 7-layer notes), `AI Camera` (`https://camera.axiomid.app` / `/camera` via [`AiCameraStudioPanel.tsx`](./src/components/os/AiCameraStudioPanel.tsx) — live WebRTC capture with 7 Nano Banana filter presets, front/rear lens flip, upload fallback, Nano Banana Cam v0 preview tab, and Chrome/Safari/Pi Browser permission recovery guidance backed by `Permissions-Policy` & CSP in [`vercel.json`](./vercel.json)), and `Subdomains` (searchable, categorized directory of **26 live `*.axiomid.app` portals**).
-  - **8 `?embed=aura` In-OS Iframe Windows**: `PAI Gspace`, `PAI Skills`, `MCP Gateway`, `PAI Earn`, `PAI Learn`, `Settings` (`/dashboard/settings?embed=aura`), `AI Trading` (`https://trade.axiomid.app/`), and `AI Agency` (`https://agency.axiomid.app/`) open inside draggable windows with `Cmd/Ctrl+Click` preserved for new-tab opening.
+- **5 Procedural Canvas Themes (`src/lib/wallpapers.ts`)**: `aurora`, `deep-space`, `neon-grid`, `ocean`, and `axiom-void`, complete with reactive ambient orbs, constellation particle links, right-click/`Shift+F10` wallpaper picker, and a top frosted `StatusBar` theme switcher pill.
+- **Instant Frame-0 SSR Splash & Single Unified Loading Screen (`src/app/layout.tsx`, `src/components/pwa/SovereignSplash.tsx`, `src/app/loading.tsx`)**: Inline Frame-0 SSR `#aura-ssr-splash` hands off seamlessly to the interactive Canvas particle-logo `SovereignSplash` running parallel real readiness probes (`/api/healthz`, DOM ready, `/mcp.json`) with instant Skip, `prefers-reduced-motion` static particle rendering, `?splash=1` replay, and a single unified Aura OS loading route (legacy route skeletons removed in `#564`).
+- **Unified macOS Sequoia + Split-View Window Manager (`AuraWindowProvider.tsx`, `AuraAppWindow.tsx`, `aura-apps.ts`)**:
+  - **3 Native OS Modals**: `AI Notes` (`/memory` + local bitemporal 7-layer notes), `AI Camera` (`/camera` & `https://camera.axiomid.app` via [`AiCameraStudioPanel.tsx`](./src/components/os/AiCameraStudioPanel.tsx) & [`camera-filters.ts`](./src/components/os/camera-filters.ts) — live WebRTC capture with **24 real-time filters** across 6 quad-lingual categories, live color swatches, intensity & fine-tune sliders, 4 aspect ratios baked into PNG export, rule-of-thirds grid, Hold-to-Compare Original, pinned favorites, front/rear lens flip, upload fallback, and Chrome/Safari/Pi Browser permission recovery guidance), and `Subdomains` (searchable, categorized directory of **26 live `*.axiomid.app` portals**).
+  - **6 `?embed=aura` In-OS Iframe Windows**: `PAI Gspace`, `PAI Skills`, `MCP Gateway`, `Settings` (`/dashboard/settings?embed=aura`), `AI Trading` (`/trade` — live Bybit V5 Edge `fra1` desk with 8 Spot pairs, 60 klines, 12-level orderbook, linear funding/OI, live OKX `PI-USDT`, and official `bybit-exchange/trading-mcp` config), and `AI Agency` (`https://agency.axiomid.app/`), with `Cmd/Ctrl+Click` preserved for new-tab opening.
   - **macOS & Split-View Chrome**: Red/Yellow/Green traffic-light controls (Close unmount, Minimize via CSS `hidden` preserving iframe state while releasing `AI Camera` hardware tracks, green-button tile popover, Maximize), `Split Left (50%)`, `Split Right (50%)`, `Reload`, `Open in new tab (↗)`, transparent unfocused/drag iframe shield, and safe viewport bounds (`top-11 bottom-16`) below `StatusBar`/`Cyber Ops` and above `DesktopTaskbar`.
   - **Mobile-First Responsive UX**: 4-column scrollable Springboard icon grid on `< 768px`, zero-overflow mobile Dock & `StatusBar`, and full-screen safe-area touch windows.
   - **`useAuraEmbedMode` (`src/hooks/useAuraEmbedMode.ts`)**: Hides duplicate navbars when `?embed=aura` or embedded in an iframe, syncs `EN/AR/ZH/HI` via `AURA_LANG_CHANGE`, and supports `AURA_OPEN_APP` `postMessage` navigation.
-- **17 Live Desktop Apps (`mcp-apps-catalog.ts`, `SubdomainIcons.tsx`, `SkillsMcpStudioPanel.tsx`)**: Bespoke 32×32 macOS-grade SVG icons (`PAI Skills`, `MCP Gateway`, `AI Camera`, `AI Trading`, `AI Agency`, `PAI Agent`), filterable desktop grid (`All`, `AI & Apps`, `Protocol`, `Workspace`, `Identity`), `AI Code Editor` (`harness.axiomid.app` + standalone `/harness`), `AI File Manager` (`/llms.txt`), `AI Automation` (`ppp.axiomid.app`), `AI Autopilot` (`agdp.axiomid.app`), and passwordless/BYOK `PAI Agent` (`pai.axiomid.app`) with MCP Studio & Edge Health tabs.
-- **Cyber Defense Center (`SecurityCenter.tsx`)**: 4-team simulation (`Red Team`, `Black Hat`, `Blue Team`, `Red Hat`) and desktop notification feed.
+- **12 Live Desktop Apps (`mcp-apps-catalog.ts`, `SubdomainIcons.tsx`, `SkillsMcpStudioPanel.tsx`)**: Unified macOS Sequoia liquid-glass squircle SVG icons across all 12 desktop apps (`PAI Gspace`, `AI Notes`, `PAI Skills`, `MCP Gateway`, `Subdomains`, `Settings`, `AI Code Editor` / `harness.axiomid.app`, `AI File Manager` / `/llms.txt`, quad-lingual passwordless `PAI Agent` / `pai.axiomid.app`, `AI Camera`, `AI Trading`, and `AI Agency`), filterable desktop grid (`All (12)`, `AI & Apps`, `Protocol`, `Workspace`, `Identity`) with live category counts, and MCP Studio & Edge Health tabs.
+- **Live 17-Check Cyber Ops Security Center (`SecurityCenter.tsx`)**: Real 4-team live security audit (`Red Team`, `Black Hat`, `Blue Team`, `Red Hat`) executing real HTTP/header/manifest/P0-auth/`localStorage` probes with `AbortController` timeouts, localized summary bar, Copy JSON report, and zero mock data.
 
 ## Pi Network Mainnet, Identity, Security & Protocol Capabilities
 
@@ -62,14 +62,15 @@
 
 ## App Router Pages & Endpoints (Verified on Disk)
 
-The repository currently contains **37 Next.js App Router pages** (`src/app/**/page.tsx`) and **95 route handlers** (`src/app/**/route.ts`):
+The repository currently contains **38 Next.js App Router pages** (`src/app/**/page.tsx`) and **96 route handlers** (`src/app/**/route.ts`), with 100% quad-lingual parity (**725 keys** each across `en.json`, `ar.json`, `zh.json`, and `hi.json`):
 
 ### Key Pages
 
 | Route | Purpose |
 |---|---|
-| `/` | AuraOS Sovereign AI Desktop (`en` / `ar` / `zh` / `hi`) |
-| `/harness` · `/memory` · `/camera` | Standalone views for AI Terminal (Harness Forge), 7-Layer AI Notes, and `camera.axiomid.app` Nano Banana AI Camera Studio |
+| `/` | AuraOS Sovereign AI Desktop (`en` / `ar` / `zh` / `hi`) with 12 liquid-glass icons & 17-check Cyber Ops |
+| `/trade` | Live Bybit V5 Trading Desk (Edge `fra1`, 8 Spot pairs, klines, orderbook, OKX `PI-USDT`, `bybit-exchange/trading-mcp`) |
+| `/camera` · `/harness` · `/memory` | Standalone views for 24-Filter AI Camera Studio, Harness Forge Terminal, and 7-Layer AI Notes |
 | `/claim` · `/onboarding` | Identity claim and 4-step Pi KYC onboarding flows |
 | `/dashboard` · `/dashboard/settings` · `/dashboard/marketplace` | Authenticated control center, VC settings, and skills marketplace |
 | `/passport/[slug]` · `/agent/[username]` | Public verifiable passport and agent profiles |
@@ -100,7 +101,7 @@ The repository currently contains **37 Next.js App Router pages** (`src/app/**/p
 | **Databases & State** | PostgreSQL via Prisma 6 (`prisma/`) · Cloudflare D1 (`DB`, `TRUTH_DB`) · Upstash Redis · TanStack Query v5 |
 | **Storage & AI** | Cloudflare KV (`CACHE_KV`) · Vectorize · Workers AI (`@cf/meta/llama-3.1-8b-instruct-fp8`, `@cf/baai/bge-base-en-v1.5`) · Vercel Blob |
 | **Auth & Crypto** | Pi Network SDK · Ed25519 keys · `did:axiom` W3C DID · scoped AIP tokens |
-| **Testing** | **215** Jest unit/component test files in `src/__tests__/` · **14** Playwright E2E files in `e2e/` |
+| **Testing** | **213** Jest unit/component test files in `src/__tests__/` · **14** Playwright E2E files in `e2e/` |
 
 ## Workspace Packages & Companion Worker
 

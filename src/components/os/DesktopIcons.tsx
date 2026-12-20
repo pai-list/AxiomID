@@ -15,7 +15,7 @@ import {
   type DesktopAppId,
 } from "./mcp-apps-catalog";
 import { SUBDOMAINS_CATALOG } from "./subdomains-catalog";
-import { APP_GRADIENTS, SubdomainIcon } from "./SubdomainIcons";
+import { SubdomainIcon } from "./SubdomainIcons";
 
 type DesktopFilterCategory = "all" | "ai-apps" | "protocol" | "workspace" | "identity";
 
@@ -143,10 +143,14 @@ export function DesktopIcons({ labels }: Props) {
         role="group"
         aria-label="Filter desktop apps"
         data-testid="desktop-filter-strip"
-        className="flex w-full md:w-fit max-w-full flex-nowrap md:flex-wrap items-center gap-1 overflow-x-auto rounded-full border border-white/15 bg-[#101422]/80 p-1 ring-1 ring-inset ring-white/[0.06] backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+        className="flex w-full md:w-fit max-w-full flex-nowrap md:flex-wrap items-center gap-1 overflow-x-auto rounded-full border border-white/15 bg-[#0e1322]/75 p-1 ring-1 ring-inset ring-white/[0.08] backdrop-blur-2xl shadow-[0_14px_36px_rgba(0,0,0,0.48)]"
       >
         {(["all", "ai-apps", "protocol", "workspace", "identity"] as const).map((cat) => {
           const active = filterCategory === cat;
+          const count =
+            cat === "all"
+              ? allItems.length
+              : allItems.filter((item) => APP_FILTER_CATEGORY[item.id] === cat).length;
           return (
             <button
               key={cat}
@@ -154,22 +158,31 @@ export function DesktopIcons({ labels }: Props) {
               data-testid={`desktop-filter-${cat}`}
               aria-pressed={active}
               onClick={() => setFilterCategory(cat)}
-              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 md:py-1 font-sans text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 md:py-1 font-sans text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                 active
-                  ? "bg-white/[0.16] text-white ring-1 ring-inset ring-white/20 shadow-sm"
-                  : "text-white/65 hover:bg-white/[0.08] hover:text-white"
+                  ? "bg-white/[0.18] text-white ring-1 ring-inset ring-white/25 shadow-[0_2px_10px_rgba(0,0,0,0.28)]"
+                  : "text-white/68 hover:bg-white/[0.09] hover:text-white"
               }`}
             >
-              {FILTER_LABELS[lang][cat]}
+              <span>{FILTER_LABELS[lang][cat]}</span>
+              {cat !== "all" && (
+                <span
+                  className={`rounded-full px-1.5 py-px font-mono text-[9px] tabular-nums ${
+                    active ? "bg-white/20 text-white" : "bg-white/[0.08] text-white/55"
+                  }`}
+                >
+                  {count}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
-      {/* Frosted Squircle Icon Grid — 4-col Springboard on mobile (<768px), desktop column wrap on md+ */}
+      {/* macOS Sequoia Squircle Icon Grid — 4-col Springboard on mobile (<768px), desktop column wrap on md+ */}
       <div
         data-testid="desktop-icon-grid"
-        className="grid w-full grid-cols-4 gap-x-2 gap-y-3 sm:gap-x-3 sm:gap-y-4 md:flex md:w-auto md:max-h-[calc(100vh-185px)] md:flex-col md:flex-wrap md:items-start md:gap-3"
+        className="grid w-full grid-cols-4 gap-x-2 gap-y-3.5 sm:gap-x-3 sm:gap-y-4 md:flex md:w-auto md:max-h-[calc(100vh-185px)] md:flex-col md:flex-wrap md:items-start md:gap-2.5"
         role="list"
         aria-label="Aura OS desktop"
       >
@@ -188,7 +201,6 @@ export function DesktopIcons({ labels }: Props) {
                   subdomainById[id]?.locales.en.name ??
                   EXTRA_LABELS[id]?.en ??
                   id);
-          const [gradStart, gradEnd] = APP_GRADIENTS[id] ?? ["#06b6d4", "#3b82f6"];
           const appSpec = MCP_APPS_CATALOG[id];
           const provider = ECOSYSTEM_PROVIDERS[appSpec.primaryEcosystem];
           const openWindow = auraWindows?.windows.find((w) => w.id === id);
@@ -206,10 +218,10 @@ export function DesktopIcons({ labels }: Props) {
               data-testid={`desktop-icon-${id}`}
               data-mcp-tool={appSpec.mcpTool}
               data-ecosystem={appSpec.primaryEcosystem}
-              className={`group relative flex w-full md:w-28 flex-col items-center gap-1 rounded-2xl p-1 md:p-1.5 transition-all duration-200 hover:z-20 focus-within:z-20 ${
+              className={`group relative flex w-full md:w-[104px] flex-col items-center gap-1 rounded-[20px] p-1.5 transition-all duration-200 hover:z-20 focus-within:z-20 ${
                 isActive
-                  ? "bg-white/[0.08] ring-1 ring-inset ring-white/15"
-                  : "hover:bg-white/[0.06]"
+                  ? "bg-white/[0.11] ring-1 ring-inset ring-cyan-300/35 shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
+                  : "hover:bg-white/[0.07]"
               }`}
             >
               <a
@@ -231,30 +243,23 @@ export function DesktopIcons({ labels }: Props) {
                     }
                   }
                 }}
-                className="flex flex-col items-center gap-1.5 sm:gap-2 rounded-xl text-cyan-400 transition-transform duration-200 active:scale-95 md:group-hover:scale-105 md:group-hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                className="flex flex-col items-center gap-1.5 rounded-2xl transition-transform duration-200 ease-out active:scale-95 md:group-hover:scale-[1.06] md:group-hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 aria-label={label}
               >
                 <div
-                  className={`relative flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-[18px] sm:rounded-[20px] border backdrop-blur-xl transition-all group-hover:border-white/35 ${
+                  className={`relative flex h-14 w-14 sm:h-[62px] sm:w-[62px] items-center justify-center rounded-[16px] sm:rounded-[18px] transition-all duration-200 ${
                     launchingId === id ? "aura-macos-icon-bounce" : ""
                   } ${
                     isActive
-                      ? "border-cyan-300/60 ring-1 ring-inset ring-cyan-200/35 shadow-[0_12px_32px_rgba(34,211,238,0.28)]"
+                      ? "shadow-[0_14px_30px_rgba(34,211,238,0.34)] ring-2 ring-cyan-300/55 ring-offset-2 ring-offset-[#0a101f]/60"
                       : featured
-                        ? "border-white/25 ring-1 ring-inset ring-white/20 shadow-[0_12px_30px_rgba(0,0,0,0.45)]"
-                        : "border-white/15 ring-1 ring-inset ring-white/10 shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
+                        ? "shadow-[0_12px_26px_rgba(0,0,0,0.48)]"
+                        : "shadow-[0_10px_22px_rgba(0,0,0,0.42)]"
                   }`}
-                  style={{
-                    background: `linear-gradient(135deg, ${gradStart}30 0%, ${gradEnd}18 100%)`,
-                  }}
                 >
-                  <SubdomainIcon id={id} scope="desktop" className="h-8 w-8 sm:h-9 sm:w-9" />
-                  <span
-                    aria-hidden="true"
-                    className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"
-                  />
+                  <SubdomainIcon id={id} scope="desktop" className="h-full w-full" />
                 </div>
-                <span className="line-clamp-2 text-center font-sans text-[11px] font-medium leading-tight text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                <span className="line-clamp-2 max-w-[92px] text-center font-sans text-[11px] font-medium leading-[1.2] tracking-[0.005em] text-white/95 drop-shadow-[0_1px_5px_rgba(0,0,0,0.92)]">
                   {label}
                 </span>
               </a>

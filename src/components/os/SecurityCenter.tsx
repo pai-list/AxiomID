@@ -596,7 +596,7 @@ async function executeTeamChecks(team: CyberTeamId, allConfigsCount: number): Pr
       {
         id: "blue-team-headers",
         team,
-        endpoint: "HEAD /",
+        endpoint: "/",
         method: "HEAD",
         status: headersRes.status,
         latencyMs: headersRes.latencyMs,
@@ -1009,9 +1009,9 @@ export function SecurityCenter() {
                 {summary.warnCount > 0 && (
                   <span className="text-amber-300">WARN {summary.warnCount}</span>
                 )}
-                {summary.failCount > 0 && (
-                  <span className="text-rose-300">FAIL {summary.failCount}</span>
-                )}
+                <span className={summary.failCount > 0 ? "text-rose-300 font-semibold" : "text-slate-400"}>
+                  FAIL {summary.failCount}
+                </span>
                 <span className="text-slate-400">
                   {copy.avgLatency} {summary.avgMs}ms
                 </span>
@@ -1019,7 +1019,11 @@ export function SecurityCenter() {
               <div className="flex items-center gap-2">
                 {lastRunAt && (
                   <span className="text-slate-400">
-                    {copy.lastRunLabel}: {new Date(lastRunAt).toLocaleTimeString()}
+                    {copy.lastRunLabel}:{" "}
+                    {new Date(lastRunAt).toLocaleTimeString(
+                      lang === "ar" ? "ar-EG" : lang === "zh" ? "zh-CN" : lang === "hi" ? "hi-IN" : "en-US",
+                      { hour: "2-digit", minute: "2-digit", second: "2-digit" },
+                    )}
                   </span>
                 )}
                 <button

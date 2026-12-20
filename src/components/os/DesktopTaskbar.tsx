@@ -258,11 +258,13 @@ export function DesktopTaskbar() {
                     }}
                   className="group relative flex flex-col items-center gap-1.5 p-2 rounded-2xl transition-all hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
-                  <span className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.06] group-hover:bg-white/[0.12] group-hover:scale-105 transition-all text-cyan-300">
+                  <span className="relative flex h-11 w-11 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-110 group-hover:-translate-y-0.5">
                     {app ? (
-                      <SubdomainIcon id={app} scope="taskbar" className="h-5 w-5" />
+                      <SubdomainIcon id={app} scope="taskbar" className="h-10 w-10" />
                     ) : (
-                      <FallbackIcon className="h-4 w-4" />
+                      <span className="flex h-10 w-10 items-center justify-center rounded-[11px] border border-white/15 bg-gradient-to-br from-slate-700/80 to-slate-900/90 text-cyan-200 shadow-inner">
+                        <FallbackIcon className="h-4.5 w-4.5" />
+                      </span>
                     )}
                   </span>
                   <span className="text-[11px] font-sans font-medium text-white/85 text-center leading-tight">
@@ -292,8 +294,8 @@ export function DesktopTaskbar() {
                     onClick={() => setLauncherOpen(false)}
                     className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-2 transition-colors hover:border-white/20 hover:bg-white/[0.09] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                   >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/[0.06]">
-                      <SubdomainIcon id={entry.id} scope="taskbar" className="h-4 w-4" />
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg">
+                      <SubdomainIcon id={entry.id} scope="taskbar" className="h-7 w-7" />
                     </span>
                     <div className="min-w-0">
                       <div className="truncate font-sans text-[11px] font-semibold text-white">

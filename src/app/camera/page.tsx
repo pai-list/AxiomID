@@ -4,11 +4,43 @@ import { DesktopWindowManager } from "@/components/os/DesktopWindowManager";
 import { SecurityCenter } from "@/components/os/SecurityCenter";
 
 export const metadata: Metadata = {
-  title: "AI Camera — Nano Banana Cam Studio | Aura OS",
+  title: "AI Camera — 24 Pro Filters & Nano Banana Studio | Aura OS",
   description:
-    "Live WebRTC AI Camera & Nano Banana Cam Studio with style presets, local-first capture, and browser permission guidance on camera.axiomid.app.",
+    "Live WebRTC AI Camera with 24 real-time film, cinematic, monochrome, and neon filters, intensity & fine-tune sliders, aspect ratios, local-first capture, and browser permission guidance.",
+  applicationName: "Aura OS AI Camera",
+  keywords: [
+    "AI Camera",
+    "Nano Banana Cam",
+    "WebRTC Camera",
+    "Photo Filters",
+    "AxiomID",
+    "Aura OS",
+    "Pi Network",
+  ],
   alternates: {
     canonical: "https://camera.axiomid.app",
+  },
+  openGraph: {
+    title: "AI Camera — 24 Pro Filters & Nano Banana Studio",
+    description:
+      "Local-first WebRTC camera studio with 24 real-time filters, intensity & fine-tune controls, and instant PNG capture.",
+    url: "https://camera.axiomid.app",
+    siteName: "AxiomID Aura OS",
+    type: "website",
+    images: [
+      {
+        url: "https://www.axiomid.app/api/og?title=AI%20Camera%20%E2%80%94%2024%20Pro%20Filters&domain=camera.axiomid.app",
+        width: 1200,
+        height: 630,
+        alt: "AI Camera — 24 Pro Filters & Nano Banana Studio",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "AI Camera — 24 Pro Filters & Nano Banana Studio",
+    description:
+      "Local-first WebRTC camera studio with 24 real-time filters, fine-tune controls, and instant PNG export.",
   },
 };
 

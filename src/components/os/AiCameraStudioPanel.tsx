@@ -5,19 +5,53 @@ import {
   Camera,
   Download,
   ExternalLink,
+  Eye,
   FlipHorizontal,
+  Grid3x3,
   HelpCircle,
   ImagePlus,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
+  Star,
   SwitchCamera,
   Timer,
   Trash2,
   VideoOff,
 } from "lucide-react";
 import type { Language } from "@/app/context/language-context";
+import {
+  CAMERA_FILTER_PRESETS,
+  FILTER_CATEGORY_LABELS,
+  NEUTRAL_TUNE,
+  buildCssFilter,
+  type CameraFilterCategory,
+  type ManualTune,
+  type NanoBananaPresetId,
+} from "./camera-filters";
+
+export type { NanoBananaPresetId };
+
+export type CameraAspectRatio = "16:9" | "4:3" | "1:1" | "9:16";
+
+const ASPECT_RATIO_VALUES: Record<CameraAspectRatio, number> = {
+  "16:9": 16 / 9,
+  "4:3": 4 / 3,
+  "1:1": 1,
+  "9:16": 9 / 16,
+};
+
+const ASPECT_VIEWFINDER_CLASSES: Record<CameraAspectRatio, string> = {
+  "16:9": "aspect-video max-h-[60dvh] sm:max-h-[460px]",
+  "4:3": "aspect-[4/3] max-h-[60dvh] sm:max-h-[460px]",
+  "1:1": "aspect-square max-h-[60dvh] max-w-[460px] mx-auto",
+  "9:16": "aspect-[9/16] max-h-[65dvh] max-w-[340px] mx-auto",
+};
+
+const FAVORITES_STORAGE_KEY = "aura.camera.favorites";
 
 export type CameraPermissionState =
   | "checking"
@@ -37,15 +71,6 @@ export type CameraErrorKind =
 
 export type CameraGuidePlatform = "chrome" | "safari" | "pi";
 
-export type NanoBananaPresetId =
-  | "original"
-  | "nano-banana"
-  | "cyber-aura"
-  | "vinyl-3d"
-  | "studio-bw"
-  | "polaroid"
-  | "neon-noir";
-
 interface CapturedPhoto {
   id: string;
   dataUrl: string;
@@ -61,55 +86,95 @@ export interface AiCameraStudioPanelProps {
   onRunVisionMcp?: (args: Record<string, string | number | boolean>) => void;
 }
 
-const PRESETS: readonly {
-  id: NanoBananaPresetId;
-  cssFilter: string;
-  badgeColor: string;
-  label: Record<Language, string>;
-}[] = [
+const STUDIO_LABELS: Record<
+  Language,
   {
-    id: "original",
-    cssFilter: "none",
-    badgeColor: "border-white/25 bg-white/10 text-white",
-    label: { en: "Original", ar: "الأصلي", zh: "原图", hi: "मूल" },
+    filtersCount: string;
+    intensity: string;
+    adjust: string;
+    reset: string;
+    grid: string;
+    compare: string;
+    pin: string;
+    unpin: string;
+    brightness: string;
+    contrast: string;
+    saturation: string;
+    warmth: string;
+    blur: string;
+    vignette: string;
+    noPinned: string;
+  }
+> = {
+  en: {
+    filtersCount: "24 Pro Filters",
+    intensity: "Intensity",
+    adjust: "Tune",
+    reset: "Reset",
+    grid: "Grid",
+    compare: "Hold Original",
+    pin: "Pin filter",
+    unpin: "Unpin filter",
+    brightness: "Brightness",
+    contrast: "Contrast",
+    saturation: "Saturation",
+    warmth: "Warmth",
+    blur: "Soft Blur",
+    vignette: "Vignette",
+    noPinned: "Tap ★ on any filter to pin your favorites here.",
   },
-  {
-    id: "nano-banana",
-    cssFilter: "saturate(1.45) contrast(1.12) brightness(1.06) sepia(0.18)",
-    badgeColor: "border-amber-400/40 bg-amber-500/20 text-amber-200",
-    label: { en: "Nano Banana Pop", ar: "نانو بنانا بوب", zh: "Nano 香蕉流行", hi: "नैनो बनाना पॉप" },
+  ar: {
+    filtersCount: "24 فلتر احترافي",
+    intensity: "القوة",
+    adjust: "تعديل دقيق",
+    reset: "إعادة ضبط",
+    grid: "شبكة",
+    compare: "اضغط للأصلي",
+    pin: "تثبيت الفلتر",
+    unpin: "إلغاء التثبيت",
+    brightness: "السطوع",
+    contrast: "التباين",
+    saturation: "التشبع",
+    warmth: "الدفء",
+    blur: "نعومة",
+    vignette: "تعتيم الحواف",
+    noPinned: "اضغط ★ على أي فلتر لتثبيته في المفضلة.",
   },
-  {
-    id: "cyber-aura",
-    cssFilter: "contrast(1.22) saturate(1.35) hue-rotate(165deg)",
-    badgeColor: "border-cyan-400/40 bg-cyan-500/20 text-cyan-200",
-    label: { en: "Cyber Aura", ar: "هالة سايبر", zh: "赛博光环", hi: "साइबर ऑरा" },
+  zh: {
+    filtersCount: "24 款专业滤镜",
+    intensity: "强度",
+    adjust: "微调",
+    reset: "重置",
+    grid: "网格",
+    compare: "按住对比原图",
+    pin: "收藏滤镜",
+    unpin: "取消收藏",
+    brightness: "亮度",
+    contrast: "对比度",
+    saturation: "饱和度",
+    warmth: "暖色调",
+    blur: "柔焦",
+    vignette: "暗角",
+    noPinned: "点击任意滤镜上的 ★ 将其固定在此处。",
   },
-  {
-    id: "vinyl-3d",
-    cssFilter: "contrast(1.18) saturate(1.5) brightness(1.08)",
-    badgeColor: "border-purple-400/40 bg-purple-500/20 text-purple-200",
-    label: { en: "3D Vinyl", ar: "فينيل ثلاثي", zh: "3D 潮玩", hi: "3D विनाइल" },
+  hi: {
+    filtersCount: "24 प्रो फ़िल्टर",
+    intensity: "तीव्रता",
+    adjust: "ट्यून",
+    reset: "रीसेट",
+    grid: "ग्रिड",
+    compare: "मूल देखें",
+    pin: "फ़िल्टर पिन करें",
+    unpin: "पिन हटाएं",
+    brightness: "चमक",
+    contrast: "कंट्रास्ट",
+    saturation: "सैचुरेशन",
+    warmth: "गर्माहट",
+    blur: "सॉफ्ट ब्लर",
+    vignette: "विनेट",
+    noPinned: "यहाँ जोड़ने के लिए किसी फ़िल्टर पर ★ दबाएँ।",
   },
-  {
-    id: "studio-bw",
-    cssFilter: "grayscale(1) contrast(1.3) brightness(1.04)",
-    badgeColor: "border-slate-300/40 bg-slate-500/20 text-slate-100",
-    label: { en: "Studio B&W", ar: "استوديو أبيض وأسود", zh: "影棚黑白", hi: "स्टूडियो B&W" },
-  },
-  {
-    id: "polaroid",
-    cssFilter: "sepia(0.32) contrast(0.96) saturate(1.15) brightness(1.05)",
-    badgeColor: "border-orange-400/40 bg-orange-500/20 text-orange-200",
-    label: { en: "Retro Polaroid", ar: "بولارويد كلاسيك", zh: "复古拍立得", hi: "रेट्रो पोलरॉइड" },
-  },
-  {
-    id: "neon-noir",
-    cssFilter: "contrast(1.38) brightness(0.92) saturate(1.45) hue-rotate(-25deg)",
-    badgeColor: "border-pink-400/40 bg-pink-500/20 text-pink-200",
-    label: { en: "Neon Noir", ar: "نيون نوار", zh: "霓虹暗夜", hi: "नियॉन नोयर" },
-  },
-];
+};
 
 interface CameraCopy {
   nativeTab: string;
@@ -534,14 +599,50 @@ export function AiCameraStudioPanel({
   const [timerSeconds, setTimerSeconds] = useState<0 | 3>(0);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [preset, setPreset] = useState<NanoBananaPresetId>("nano-banana");
+  const [filterCategory, setFilterCategory] = useState<CameraFilterCategory>("all");
+  const [intensity, setIntensity] = useState(100);
+  const [tune, setTune] = useState<ManualTune>(NEUTRAL_TUNE);
+  const [tuneOpen, setTuneOpen] = useState(false);
+  const [aspectRatio, setAspectRatio] = useState<CameraAspectRatio>("16:9");
+  const [showGrid, setShowGrid] = useState(false);
+  const [comparingOriginal, setComparingOriginal] = useState(false);
+  const [favorites, setFavorites] = useState<NanoBananaPresetId[]>(() => {
+    if (typeof window === "undefined") return ["nano-banana", "cyber-aura"];
+    try {
+      const saved = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+      if (!saved) return ["nano-banana", "cyber-aura"];
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed)
+        ? parsed.filter((id): id is NanoBananaPresetId =>
+            CAMERA_FILTER_PRESETS.some((p) => p.id === id),
+          )
+        : ["nano-banana", "cyber-aura"];
+    } catch {
+      return ["nano-banana", "cyber-aura"];
+    }
+  });
   const [cameraActive, setCameraActive] = useState(false);
   const [starting, setStarting] = useState(false);
   const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
+  const studio = STUDIO_LABELS[lang];
+
+  const toggleFavorite = useCallback((id: NanoBananaPresetId) => {
+    setFavorites((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+      try {
+        window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const captureFrameRef = useRef<() => void>(() => {});
   const userTriggeredRef = useRef(false);
 
   const guidePlatform = manualGuidePlatform ?? detectedPlatform;
@@ -738,40 +839,84 @@ export function AiCameraStudioPanel({
     [attachStream, facingMode, releaseStream],
   );
 
-  const activePreset = PRESETS.find((p) => p.id === preset) ?? PRESETS[1];
+  const activePreset =
+    CAMERA_FILTER_PRESETS.find((p) => p.id === preset) ?? CAMERA_FILTER_PRESETS[1];
+  const { cssFilter: computedCssFilter, vignette: computedVignette } = buildCssFilter(
+    activePreset,
+    intensity,
+    tune,
+  );
+  const effectiveCssFilter = comparingOriginal ? "none" : computedCssFilter;
+  const effectiveVignette = comparingOriginal ? 0 : computedVignette;
+
+  const visiblePresets = CAMERA_FILTER_PRESETS.filter((item) => {
+    if (filterCategory === "all") return true;
+    if (filterCategory === "favorites") return favorites.includes(item.id);
+    return item.category === filterCategory;
+  });
 
   const captureFrameNow = useCallback(() => {
     const videoEl = videoRef.current;
     if (!videoEl || !cameraActive) return;
 
-    const width = videoEl.videoWidth > 0 ? videoEl.videoWidth : 1280;
-    const height = videoEl.videoHeight > 0 ? videoEl.videoHeight : 720;
+    const srcW = videoEl.videoWidth > 0 ? videoEl.videoWidth : 1280;
+    const srcH = videoEl.videoHeight > 0 ? videoEl.videoHeight : 720;
+    const targetRatio = ASPECT_RATIO_VALUES[aspectRatio];
+    const srcRatio = srcW / srcH;
+
+    let sx = 0;
+    let sy = 0;
+    let sw = srcW;
+    let sh = srcH;
+    if (srcRatio > targetRatio) {
+      sw = Math.round(srcH * targetRatio);
+      sx = Math.round((srcW - sw) / 2);
+    } else if (srcRatio < targetRatio) {
+      sh = Math.round(srcW / targetRatio);
+      sy = Math.round((srcH - sh) / 2);
+    }
+
     const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = sw;
+    canvas.height = sh;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    if (activePreset.cssFilter !== "none") {
-      ctx.filter = activePreset.cssFilter;
+    if (typeof ctx.save === "function") ctx.save();
+    if (computedCssFilter !== "none") {
+      ctx.filter = computedCssFilter;
     }
     if (mirrored && facingMode === "user") {
-      ctx.translate(width, 0);
+      ctx.translate(sw, 0);
       ctx.scale(-1, 1);
     }
-    ctx.drawImage(videoEl, 0, 0, width, height);
+    ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, sw, sh);
+    if (typeof ctx.restore === "function") ctx.restore();
+
+    if (computedVignette > 0.01 && typeof ctx.createRadialGradient === "function" && typeof ctx.fillRect === "function") {
+      const outer = Math.hypot(sw, sh) * 0.56;
+      const grad = ctx.createRadialGradient(sw / 2, sh / 2, outer * 0.38, sw / 2, sh / 2, outer);
+      grad.addColorStop(0, "rgba(0,0,0,0)");
+      grad.addColorStop(1, `rgba(0,0,0,${computedVignette.toFixed(2)})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, sw, sh);
+    }
 
     const dataUrl = canvas.toDataURL("image/png");
     const photo: CapturedPhoto = {
       id: `cam-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       dataUrl,
       preset,
-      width,
-      height,
+      width: sw,
+      height: sh,
       createdAt: new Date().toISOString(),
     };
-    setPhotos((prev) => [photo, ...prev].slice(0, 8));
-  }, [activePreset.cssFilter, cameraActive, facingMode, mirrored, preset]);
+    setPhotos((prev) => [photo, ...prev].slice(0, 12));
+  }, [aspectRatio, cameraActive, computedCssFilter, computedVignette, facingMode, mirrored, preset]);
+
+  useEffect(() => {
+    captureFrameRef.current = captureFrameNow;
+  }, [captureFrameNow]);
 
   const handleCaptureClick = () => {
     if (!cameraActive || countdown !== null) return;
@@ -790,7 +935,7 @@ export function AiCameraStudioPanel({
           timerIntervalRef.current = null;
         }
         setCountdown(null);
-        captureFrameNow();
+        captureFrameRef.current();
       } else {
         setCountdown(remaining);
       }
@@ -823,7 +968,7 @@ export function AiCameraStudioPanel({
           createdAt: new Date().toISOString(),
         },
         ...prev,
-      ].slice(0, 8));
+      ].slice(0, 12));
     };
     reader.readAsDataURL(file);
     e.target.value = "";
@@ -919,19 +1064,41 @@ export function AiCameraStudioPanel({
 
         {/* Viewfinder Stage */}
         {cameraActive ? (
-          <div className="relative flex aspect-[3/4] max-h-[60dvh] w-full items-center justify-center bg-black sm:aspect-video sm:max-h-[460px]">
+          <div
+            className={`relative flex w-full items-center justify-center overflow-hidden bg-black ${ASPECT_VIEWFINDER_CLASSES[aspectRatio]}`}
+          >
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted
               data-testid="ai-camera-video"
-              className="h-full w-full object-cover transition-[filter] duration-200"
+              className="h-full w-full object-cover transition-[filter] duration-150"
               style={{
-                filter: activePreset.cssFilter,
+                filter: effectiveCssFilter,
                 transform: mirrored && facingMode === "user" ? "scaleX(-1)" : undefined,
               }}
             />
+            {effectiveVignette > 0.01 && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background: `radial-gradient(circle at center, transparent 38%, rgba(0,0,0,${effectiveVignette.toFixed(2)}) 100%)`,
+                }}
+              />
+            )}
+            {showGrid && (
+              <div
+                aria-hidden="true"
+                data-testid="camera-rule-grid"
+                className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3"
+              >
+                {Array.from({ length: 9 }).map((_, idx) => (
+                  <div key={idx} className="border border-white/20" />
+                ))}
+              </div>
+            )}
             {countdown !== null && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/45 backdrop-blur-[2px]">
                 <span className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-white/80 bg-white/15 font-mono text-4xl font-bold text-white shadow-2xl backdrop-blur-xl">
@@ -939,6 +1106,66 @@ export function AiCameraStudioPanel({
                 </span>
               </div>
             )}
+
+            {/* Top-center Live Aspect & Grid Overlay */}
+            <div className="pointer-events-auto absolute top-14 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-black/45 p-1 backdrop-blur-xl">
+              {(["16:9", "4:3", "1:1", "9:16"] as const).map((ratio) => (
+                <button
+                  key={ratio}
+                  type="button"
+                  data-testid={`camera-ratio-${ratio.replace(":", "x")}`}
+                  aria-pressed={aspectRatio === ratio}
+                  onClick={() => setAspectRatio(ratio)}
+                  className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold transition-colors ${
+                    aspectRatio === ratio ? "bg-white/25 text-white" : "text-white/60 hover:text-white"
+                  }`}
+                >
+                  {ratio}
+                </button>
+              ))}
+              <button
+                type="button"
+                data-testid="camera-grid-toggle-btn"
+                aria-pressed={showGrid}
+                aria-label={studio.grid}
+                title={studio.grid}
+                onClick={() => setShowGrid((g) => !g)}
+                className={`ml-0.5 flex h-5 w-5 items-center justify-center rounded-full transition-colors ${
+                  showGrid ? "bg-amber-400/30 text-amber-200" : "text-white/65 hover:text-white"
+                }`}
+              >
+                <Grid3x3 className="h-3 w-3" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                data-testid="camera-compare-btn"
+                aria-label={studio.compare}
+                aria-pressed={comparingOriginal}
+                title={studio.compare}
+                onPointerDown={() => setComparingOriginal(true)}
+                onPointerUp={() => setComparingOriginal(false)}
+                onPointerLeave={() => setComparingOriginal(false)}
+                onPointerCancel={() => setComparingOriginal(false)}
+                onBlur={() => setComparingOriginal(false)}
+                onKeyDown={(e) => {
+                  if (e.key === " " || e.key === "Enter") {
+                    e.preventDefault();
+                    setComparingOriginal(true);
+                  }
+                }}
+                onKeyUp={(e) => {
+                  if (e.key === " " || e.key === "Enter") {
+                    e.preventDefault();
+                    setComparingOriginal(false);
+                  }
+                }}
+                className={`flex h-5 w-5 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                  comparingOriginal ? "bg-cyan-400/30 text-cyan-200" : "text-white/65 hover:text-white"
+                }`}
+              >
+                <Eye className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </div>
 
             {/* Bottom Floating Liquid-Glass Shutter Dock */}
             <div className="pointer-events-auto absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-4 pt-10 pb-5 sm:pb-6">
@@ -1086,59 +1313,200 @@ export function AiCameraStudioPanel({
         </div>
       )}
 
-      {/* 7 Nano Banana Filter Presets + MCP Vision Action */}
-      <div className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/55 p-2.5 backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
-        <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
-          {PRESETS.map((item) => {
-            const selected = preset === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-testid={`camera-preset-${item.id}`}
-                aria-pressed={selected}
-                onClick={() => setPreset(item.id)}
-                className={`min-h-8 shrink-0 rounded-full border px-3 py-1 font-sans text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
-                  selected
-                    ? `${item.badgeColor} ring-1 ring-inset ring-white/30`
-                    : "border-white/10 bg-white/[0.05] text-white/65 hover:bg-white/[0.12] hover:text-white"
-                }`}
-              >
-                {item.label[lang]}
-              </button>
-            );
-          })}
-        </div>
+      {/* 24 Pro Nano Banana Filters Studio (Categories + Swatches + Intensity + Fine-Tune + MCP Vision) */}
+      <div className="space-y-2.5 rounded-2xl border border-white/12 bg-black/60 p-3 backdrop-blur-2xl shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
+        {/* Category Tabs + Tune / Reset / Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1 overflow-x-auto pb-0.5" role="tablist" aria-label={copy.presetsLabel}>
+            {(["all", "favorites", "signature", "film", "cinema", "mono", "neon"] as const).map((cat) => {
+              const active = filterCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`camera-filter-cat-${cat}`}
+                  onClick={() => setFilterCategory(cat)}
+                  className={`shrink-0 rounded-full border px-2.5 py-1 font-sans text-[10.5px] font-medium transition-all ${
+                    active
+                      ? "border-amber-300/50 bg-amber-400/20 text-amber-100"
+                      : "border-white/10 bg-white/[0.04] text-white/60 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  {cat === "favorites" ? `★ ${FILTER_CATEGORY_LABELS[lang][cat]} (${favorites.length})` : FILTER_CATEGORY_LABELS[lang][cat]}
+                </button>
+              );
+            })}
+          </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-2">
-          {onRunVisionMcp && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="hidden sm:inline font-mono text-[9.5px] text-white/45">{studio.filtersCount}</span>
             <button
               type="button"
-              data-testid="camera-mcp-vision-btn"
-              onClick={() =>
-                onRunVisionMcp({
-                  preset,
-                  facingMode,
-                  captures: photos.length,
-                  mode: "nano-banana-studio",
-                })
-              }
-              className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 font-mono text-[10px] font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
+              data-testid="camera-tune-toggle-btn"
+              aria-pressed={tuneOpen}
+              onClick={() => setTuneOpen((o) => !o)}
+              className={`inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 py-1 font-sans text-[10px] font-medium transition-colors ${
+                tuneOpen
+                  ? "border-cyan-300/50 bg-cyan-400/20 text-cyan-100"
+                  : "border-white/15 bg-white/[0.06] text-white/75 hover:bg-white/12 hover:text-white"
+              }`}
             >
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
-              {copy.analyzeMcpBtn}
+              <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+              {studio.adjust}
             </button>
-          )}
-          <a
-            href="https://camera.axiomid.app"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 font-mono text-[10px] text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-          >
-            camera.axiomid.app
-            <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
-          </a>
+            {onRunVisionMcp && (
+              <button
+                type="button"
+                data-testid="camera-mcp-vision-btn"
+                onClick={() =>
+                  onRunVisionMcp({
+                    preset,
+                    facingMode,
+                    captures: photos.length,
+                    mode: "nano-banana-studio",
+                  })
+                }
+                className="inline-flex min-h-7 items-center justify-center gap-1 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                {copy.analyzeMcpBtn}
+              </button>
+            )}
+            <a
+              href="https://camera.axiomid.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-7 items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 font-mono text-[10px] text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            >
+              camera.axiomid.app
+              <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+            </a>
+          </div>
         </div>
+
+        {/* Live Color-Mood Swatch Preset Strip */}
+        {visiblePresets.length === 0 ? (
+          <p className="py-2 text-center font-sans text-[11px] text-white/50">{studio.noPinned}</p>
+        ) : (
+          <div className="-mx-1 flex items-stretch gap-2 overflow-x-auto px-1 pb-1">
+            {visiblePresets.map((item) => {
+              const selected = preset === item.id;
+              const pinned = favorites.includes(item.id);
+              return (
+                <div key={item.id} className="group/chip relative shrink-0">
+                  <button
+                    type="button"
+                    data-testid={`camera-preset-${item.id}`}
+                    aria-pressed={selected}
+                    onClick={() => setPreset(item.id)}
+                    className={`flex w-[86px] flex-col items-center gap-1 rounded-xl border p-1.5 font-sans text-[10px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+                      selected
+                        ? `${item.badgeColor} ring-1 ring-inset ring-white/35 shadow-[0_6px_18px_rgba(0,0,0,0.4)]`
+                        : "border-white/10 bg-white/[0.04] text-white/70 hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-8 w-full rounded-lg border border-white/15 shadow-inner"
+                      style={{ background: item.swatch }}
+                    />
+                    <span className="line-clamp-1 w-full text-center leading-tight">
+                      {item.label[lang]}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={pinned ? studio.unpin : studio.pin}
+                    title={pinned ? studio.unpin : studio.pin}
+                    onClick={() => toggleFavorite(item.id)}
+                    className={`absolute top-2 right-2 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 backdrop-blur-md transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                      pinned
+                        ? "opacity-100 text-amber-300"
+                        : "opacity-0 group-hover/chip:opacity-100 text-white/70 hover:text-amber-200"
+                    }`}
+                  >
+                    <Star className={`h-2.5 w-2.5 ${pinned ? "fill-amber-300" : ""}`} aria-hidden="true" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Filter Intensity Slider */}
+        {preset !== "original" && (
+          <div className="flex items-center gap-3 px-1">
+            <label htmlFor="camera-intensity-range" className="shrink-0 font-mono text-[10px] text-white/65">
+              {studio.intensity}
+            </label>
+            <input
+              id="camera-intensity-range"
+              data-testid="camera-intensity-slider"
+              type="range"
+              min={0}
+              max={100}
+              value={intensity}
+              onChange={(e) => setIntensity(Number(e.target.value))}
+              className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-white/15 accent-amber-400"
+            />
+            <span className="w-8 text-right font-mono text-[10px] tabular-nums text-amber-200">
+              {intensity}%
+            </span>
+          </div>
+        )}
+
+        {/* Expandable Fine-Tune Adjustments Panel */}
+        {tuneOpen && (
+          <div
+            data-testid="camera-tune-panel"
+            className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-3"
+          >
+            {(
+              [
+                { key: "brightness", label: studio.brightness, min: -0.3, max: 0.3, step: 0.02 },
+                { key: "contrast", label: studio.contrast, min: -0.3, max: 0.4, step: 0.02 },
+                { key: "saturate", label: studio.saturation, min: -0.6, max: 0.8, step: 0.04 },
+                { key: "warmth", label: studio.warmth, min: 0, max: 0.6, step: 0.02 },
+                { key: "blur", label: studio.blur, min: 0, max: 2.5, step: 0.1 },
+                { key: "vignette", label: studio.vignette, min: -0.2, max: 0.5, step: 0.02 },
+              ] as const
+            ).map((ctrl) => (
+              <label key={ctrl.key} className="flex flex-col gap-1 font-mono text-[9.5px] text-white/70">
+                <span className="flex justify-between">
+                  <span>{ctrl.label}</span>
+                  <span className="text-cyan-200 tabular-nums">{tune[ctrl.key].toFixed(2)}</span>
+                </span>
+                <input
+                  type="range"
+                  min={ctrl.min}
+                  max={ctrl.max}
+                  step={ctrl.step}
+                  value={tune[ctrl.key]}
+                  onChange={(e) =>
+                    setTune((prev) => ({ ...prev, [ctrl.key]: Number(e.target.value) }))
+                  }
+                  className="h-1 cursor-pointer appearance-none rounded-full bg-white/15 accent-cyan-400"
+                />
+              </label>
+            ))}
+            <div className="col-span-2 sm:col-span-3 flex justify-end pt-1">
+              <button
+                type="button"
+                data-testid="camera-tune-reset-btn"
+                onClick={() => {
+                  setTune(NEUTRAL_TUNE);
+                  setIntensity(100);
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 font-sans text-[10px] text-white/75 hover:bg-white/15 hover:text-white"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                {studio.reset}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Captured Photo Gallery */}

@@ -349,32 +349,40 @@ export function SubdomainIcon({
   if (cleanId === "assistant" || cleanId === "eve") {
     const bgGrad = `${gradId}-pai-bg`;
     const ringGrad = `${gradId}-pai-ring`;
+    const sheenGrad = `${gradId}-pai-sheen`;
     return (
       <svg
         viewBox="0 0 128 128"
         fill="none"
         data-testid={scope === "desktop" ? "pai-agent-icon-svg" : undefined}
-        className={`${className} drop-shadow-[0_3px_14px_rgba(14,165,233,0.45)]`}
+        className={`${className} drop-shadow-[0_6px_18px_rgba(14,165,233,0.48)]`}
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id={bgGrad} x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#0ea5e9" />
-            <stop offset="52%" stopColor="#6366f1" />
+          <linearGradient id={bgGrad} x1="8" y1="4" x2="120" y2="124" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#38bdf8" />
+            <stop offset="48%" stopColor="#6366f1" />
             <stop offset="100%" stopColor="#10b981" />
           </linearGradient>
-          <linearGradient id={ringGrad} x1="20" y1="16" x2="108" y2="112" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.65" />
-            <stop offset="100%" stopColor="#a5f3fc" stopOpacity="0.15" />
+          <linearGradient id={ringGrad} x1="20" y1="10" x2="108" y2="118" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.82" />
+            <stop offset="50%" stopColor="#a5f3fc" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#6ee7b7" stopOpacity="0.45" />
+          </linearGradient>
+          <linearGradient id={sheenGrad} x1="64" y1="4" x2="64" y2="62" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.38" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <rect width="128" height="128" rx="32" fill={`url(#${bgGrad})`} />
-        <rect x="6" y="6" width="116" height="116" rx="26" stroke={`url(#${ringGrad})`} strokeWidth="2.5" />
+        <rect width="128" height="128" rx="30" fill={`url(#${bgGrad})`} />
+        <path d="M30 4h68a26 26 0 0 1 26 26v14C96 60 32 60 4 44V30A26 26 0 0 1 30 4Z" fill={`url(#${sheenGrad})`} />
+        <rect x="4" y="4" width="120" height="120" rx="26" stroke={`url(#${ringGrad})`} strokeWidth="2.5" />
         <path
           d="M35 44.5C35 40.91 37.91 38 41.5 38H88.5C92.09 38 95 40.91 95 44.5C95 48.09 92.09 51 88.5 51H81V75.5C81 79.3 83.2 81.2 86.2 81.2C87.8 81.2 89.2 80.7 90.4 80C93.2 78.4 96.8 80.4 96.8 83.7C96.8 86.1 95.3 88.2 93.1 89.3C90.4 90.6 87.3 91.4 83.8 91.4C73.7 91.4 67.5 85.4 67.5 75.2V51H55.5V84.5C55.5 88.09 52.59 91 49 91C45.41 91 42.5 88.09 42.5 84.5V51H41.5C37.91 51 35 48.09 35 44.5Z"
           fill="white"
         />
-        <circle cx="95" cy="30" r="6" fill="#fef08a" />
+        <circle cx="95" cy="30" r="7" fill="#fef08a" />
+        <circle cx="95" cy="30" r="3" fill="#ffffff" opacity="0.8" />
       </svg>
     );
   }
@@ -382,51 +390,47 @@ export function SubdomainIcon({
   if (cleanId === "skills") {
     const bgGrad = `${gradId}-skills-bg`;
     const coreGrad = `${gradId}-skills-core`;
+    const sheenGrad = `${gradId}-skills-sheen`;
     return (
       <svg
         viewBox="0 0 32 32"
         fill="none"
         data-testid={scope === "desktop" ? "pai-skills-icon-svg" : undefined}
-        className={`${className} drop-shadow-[0_3px_14px_rgba(16,185,129,0.42)]`}
+        className={`${className} drop-shadow-[0_6px_16px_rgba(16,185,129,0.45)]`}
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id={bgGrad} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#10b981" />
-            <stop offset="55%" stopColor="#06b6d4" />
-            <stop offset="100%" stopColor="#38bdf8" />
+          <linearGradient id={bgGrad} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#059669" />
+            <stop offset="52%" stopColor="#0891b2" />
+            <stop offset="100%" stopColor="#0284c7" />
           </linearGradient>
-          <linearGradient id={coreGrad} x1="20%" y1="0%" x2="80%" y2="100%">
+          <linearGradient id={coreGrad} x1="10" y1="6" x2="22" y2="26" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#ffffff" />
             <stop offset="100%" stopColor="#a7f3d0" />
           </linearGradient>
+          <linearGradient id={sheenGrad} x1="16" y1="1" x2="16" y2="15" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.4" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+          </linearGradient>
         </defs>
-        <rect
-          x="2.5"
-          y="2.5"
-          width="27"
-          height="27"
-          rx="8"
-          fill={`url(#${bgGrad})`}
-          fillOpacity="0.18"
-          stroke={`url(#${bgGrad})`}
-          strokeWidth="1.6"
-        />
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill={`url(#${bgGrad})`} />
+        <path d="M8 1.5h16a6.5 6.5 0 0 1 6.5 6.5v3.5c-8 3.5-21 3.5-29 0V8A6.5 6.5 0 0 1 8 1.5Z" fill={`url(#${sheenGrad})`} />
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" stroke="#ffffff" strokeOpacity="0.3" strokeWidth="1" />
         <path
-          d="M16 5.4L24.8 10.5v11L16 26.6 7.2 21.5v-11L16 5.4z"
-          fill={`url(#${bgGrad})`}
-          fillOpacity="0.22"
-          stroke={`url(#${bgGrad})`}
-          strokeWidth="1.7"
+          d="M16 5.6L24.5 10.6v10.8L16 26.4 7.5 21.4V10.6L16 5.6z"
+          fill="#042f2e"
+          fillOpacity="0.42"
+          stroke="#a7f3d0"
+          strokeOpacity="0.7"
+          strokeWidth="1.35"
           strokeLinejoin="round"
         />
         <path
-          d="M17.2 9.4l-5.2 7h3.8l-1 6.2 5.2-7h-3.8l1-6.2z"
+          d="M17.3 9.2l-5.3 7.1h3.9l-1 6.5 5.3-7.1h-3.9l1-6.5z"
           fill={`url(#${coreGrad})`}
         />
-        <circle cx="24.6" cy="10.6" r="1.7" fill="#34d399" />
-        <circle cx="7.4" cy="21.4" r="1.5" fill="#22d3ee" />
-        <circle cx="16" cy="5.5" r="1.4" fill="#ffffff" opacity="0.9" />
+        <circle cx="24.3" cy="10.8" r="1.5" fill="#fef08a" />
       </svg>
     );
   }
@@ -434,61 +438,40 @@ export function SubdomainIcon({
   if (cleanId === "mcp") {
     const bgGrad = `${gradId}-mcp-bg`;
     const coreGrad = `${gradId}-mcp-core`;
+    const sheenGrad = `${gradId}-mcp-sheen`;
     return (
       <svg
         viewBox="0 0 32 32"
         fill="none"
         data-testid={scope === "desktop" ? "pai-mcp-icon-svg" : undefined}
-        className={`${className} drop-shadow-[0_3px_14px_rgba(139,92,246,0.45)]`}
+        className={`${className} drop-shadow-[0_6px_16px_rgba(139,92,246,0.48)]`}
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id={bgGrad} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#a855f7" />
-            <stop offset="50%" stopColor="#6366f1" />
-            <stop offset="100%" stopColor="#06b6d4" />
+          <linearGradient id={bgGrad} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#9333ea" />
+            <stop offset="52%" stopColor="#4f46e5" />
+            <stop offset="100%" stopColor="#0891b2" />
           </linearGradient>
-          <linearGradient id={coreGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+          <linearGradient id={coreGrad} x1="12" y1="12" x2="20" y2="20" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#ffffff" />
             <stop offset="100%" stopColor="#67e8f9" />
           </linearGradient>
+          <linearGradient id={sheenGrad} x1="16" y1="1" x2="16" y2="15" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.4" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+          </linearGradient>
         </defs>
-        <rect
-          x="2.5"
-          y="2.5"
-          width="27"
-          height="27"
-          rx="8"
-          fill={`url(#${bgGrad})`}
-          fillOpacity="0.18"
-          stroke={`url(#${bgGrad})`}
-          strokeWidth="1.6"
-        />
-        <circle
-          cx="16"
-          cy="16"
-          r="9.2"
-          stroke={`url(#${bgGrad})`}
-          strokeWidth="1.35"
-          strokeDasharray="3.2 2.4"
-          opacity="0.7"
-        />
-        <path
-          d="M10.4 11.4L16 16M21.6 11.4L16 16M16 23.2V16"
-          stroke={`url(#${bgGrad})`}
-          strokeWidth="1.9"
-          strokeLinecap="round"
-        />
-        <circle cx="9.8" cy="10.8" r="2.5" fill="#1e1b4b" stroke="#c084fc" strokeWidth="1.7" />
-        <circle cx="22.2" cy="10.8" r="2.5" fill="#082f49" stroke="#38bdf8" strokeWidth="1.7" />
-        <circle cx="16" cy="23.4" r="2.5" fill="#064e3b" stroke="#34d399" strokeWidth="1.7" />
-        <polygon
-          points="16,12.2 19.6,16 16,19.8 12.4,16"
-          fill={`url(#${coreGrad})`}
-          stroke={`url(#${bgGrad})`}
-          strokeWidth="1.2"
-        />
-        <circle cx="16" cy="16" r="1.4" fill="#0f172a" />
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill={`url(#${bgGrad})`} />
+        <path d="M8 1.5h16a6.5 6.5 0 0 1 6.5 6.5v3.5c-8 3.5-21 3.5-29 0V8A6.5 6.5 0 0 1 8 1.5Z" fill={`url(#${sheenGrad})`} />
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" stroke="#ffffff" strokeOpacity="0.3" strokeWidth="1" />
+        <circle cx="16" cy="16" r="9.1" stroke="#e9d5ff" strokeOpacity="0.42" strokeWidth="1.2" strokeDasharray="3 2.2" />
+        <path d="M10.4 11.4L16 16M21.6 11.4L16 16M16 23.2V16" stroke="#ffffff" strokeOpacity="0.9" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="9.8" cy="10.8" r="2.4" fill="#312e81" stroke="#f0abfc" strokeWidth="1.5" />
+        <circle cx="22.2" cy="10.8" r="2.4" fill="#0c4a6e" stroke="#7dd3fc" strokeWidth="1.5" />
+        <circle cx="16" cy="23.4" r="2.4" fill="#064e3b" stroke="#6ee7b7" strokeWidth="1.5" />
+        <polygon points="16,12.1 19.7,16 16,19.9 12.3,16" fill={`url(#${coreGrad})`} />
+        <circle cx="16" cy="16" r="1.4" fill="#312e81" />
       </svg>
     );
   }
@@ -496,144 +479,113 @@ export function SubdomainIcon({
   if (cleanId === "camera") {
     const bgGrad = `${gradId}-camera-bg`;
     const lensGrad = `${gradId}-camera-lens`;
+    const sheenGrad = `${gradId}-camera-sheen`;
     return (
       <svg
         viewBox="0 0 32 32"
         fill="none"
         data-testid={scope === "desktop" ? "ai-camera-icon-svg" : undefined}
-        className={`${className} drop-shadow-[0_3px_14px_rgba(250,204,21,0.45)]`}
+        className={`${className} drop-shadow-[0_6px_16px_rgba(245,158,11,0.48)]`}
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id={bgGrad} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#fde047" />
-            <stop offset="55%" stopColor="#f59e0b" />
-            <stop offset="100%" stopColor="#fb7185" />
+          <linearGradient id={bgGrad} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#facc15" />
+            <stop offset="50%" stopColor="#f97316" />
+            <stop offset="100%" stopColor="#e11d48" />
           </linearGradient>
-          <linearGradient id={lensGrad} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#22d3ee" />
+          <linearGradient id={lensGrad} x1="11" y1="12" x2="21" y2="22" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#67e8f9" />
+            <stop offset="55%" stopColor="#38bdf8" />
             <stop offset="100%" stopColor="#34d399" />
           </linearGradient>
+          <linearGradient id={sheenGrad} x1="16" y1="1" x2="16" y2="15" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.42" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+          </linearGradient>
         </defs>
-        <rect
-          x="2.5"
-          y="2.5"
-          width="27"
-          height="27"
-          rx="8"
-          fill={`url(#${bgGrad})`}
-          fillOpacity="0.2"
-          stroke={`url(#${bgGrad})`}
-          strokeWidth="1.6"
-        />
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill={`url(#${bgGrad})`} />
+        <path d="M8 1.5h16a6.5 6.5 0 0 1 6.5 6.5v3.5c-8 3.5-21 3.5-29 0V8A6.5 6.5 0 0 1 8 1.5Z" fill={`url(#${sheenGrad})`} />
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" stroke="#ffffff" strokeOpacity="0.34" strokeWidth="1" />
         <path
-          d="M7 11.5a2.2 2.2 0 0 1 2.2-2.2h2.3l1.3-1.8h6.4l1.3 1.8h2.3a2.2 2.2 0 0 1 2.2 2.2v10a2.2 2.2 0 0 1-2.2 2.2H9.2A2.2 2.2 0 0 1 7 21.5v-10Z"
+          d="M6.8 11.7a2.2 2.2 0 0 1 2.2-2.2h2.2l1.3-1.9h7l1.3 1.9H23a2.2 2.2 0 0 1 2.2 2.2v9.8a2.2 2.2 0 0 1-2.2 2.2H9a2.2 2.2 0 0 1-2.2-2.2v-9.8Z"
           fill="#0f172a"
-          fillOpacity="0.82"
-          stroke={`url(#${bgGrad})`}
-          strokeWidth="1.5"
+          fillOpacity="0.88"
+          stroke="#ffffff"
+          strokeOpacity="0.65"
+          strokeWidth="1.2"
           strokeLinejoin="round"
         />
-        <circle cx="16" cy="16.5" r="4.6" stroke={`url(#${lensGrad})`} strokeWidth="1.8" fill="#082f49" />
-        <circle cx="16" cy="16.5" r="2.1" fill={`url(#${lensGrad})`} />
-        <circle cx="22.4" cy="12.2" r="1.2" fill="#fef08a" />
-        <circle cx="25.2" cy="6.8" r="1.3" fill="#fde047" />
+        <circle cx="16" cy="16.6" r="4.9" fill="#082f49" stroke={`url(#${lensGrad})`} strokeWidth="1.8" />
+        <circle cx="16" cy="16.6" r="2.2" fill={`url(#${lensGrad})`} />
+        <circle cx="14.9" cy="15.4" r="0.85" fill="#ffffff" opacity="0.9" />
+        <circle cx="22.3" cy="12.2" r="1.2" fill="#fef08a" />
       </svg>
     );
   }
 
   if (cleanId === "trading" || cleanId === "trade") {
     const bgGrad = `${gradId}-trade-bg`;
+    const sheenGrad = `${gradId}-trade-sheen`;
     return (
       <svg
         viewBox="0 0 32 32"
         fill="none"
         data-testid={scope === "desktop" && cleanId === "trading" ? "ai-trading-icon-svg" : undefined}
-        className={`${className} drop-shadow-[0_3px_14px_rgba(16,185,129,0.42)]`}
+        className={`${className} drop-shadow-[0_6px_16px_rgba(16,185,129,0.45)]`}
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id={bgGrad} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#10b981" />
-            <stop offset="55%" stopColor="#06b6d4" />
-            <stop offset="100%" stopColor="#8b5cf6" />
+          <linearGradient id={bgGrad} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#047857" />
+            <stop offset="52%" stopColor="#0f766e" />
+            <stop offset="100%" stopColor="#4f46e5" />
+          </linearGradient>
+          <linearGradient id={sheenGrad} x1="16" y1="1" x2="16" y2="15" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <rect
-          x="2.5"
-          y="2.5"
-          width="27"
-          height="27"
-          rx="8"
-          fill={`url(#${bgGrad})`}
-          fillOpacity="0.18"
-          stroke={`url(#${bgGrad})`}
-          strokeWidth="1.6"
-        />
-        <path
-          d="M7.5 22.5v-4.5M12.5 22.5v-7.5M17.5 22.5v-5.5M22.5 22.5v-10.5"
-          stroke={`url(#${bgGrad})`}
-          strokeWidth="2.1"
-          strokeLinecap="round"
-          opacity="0.7"
-        />
-        <path
-          d="M6.8 18.2l5.2-5 4.2 3.2 7.2-7.8"
-          stroke="#ffffff"
-          strokeWidth="2.1"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="23.4" cy="8.6" r="2" fill="#34d399" stroke="#ffffff" strokeWidth="1" />
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill={`url(#${bgGrad})`} />
+        <path d="M8 1.5h16a6.5 6.5 0 0 1 6.5 6.5v3.5c-8 3.5-21 3.5-29 0V8A6.5 6.5 0 0 1 8 1.5Z" fill={`url(#${sheenGrad})`} />
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="1" />
+        <path d="M7.5 23.2v-5.2M12.7 23.2v-8.4M17.9 23.2v-6.2M23.1 23.2v-11.2" stroke="#a7f3d0" strokeOpacity="0.45" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M6.6 18.8l5.4-5.2 4.3 3.2 7.4-8" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="23.7" cy="8.8" r="2.2" fill="#34d399" stroke="#ffffff" strokeWidth="1.2" />
       </svg>
     );
   }
 
   if (cleanId === "agency") {
     const bgGrad = `${gradId}-agency-bg`;
+    const sheenGrad = `${gradId}-agency-sheen`;
     return (
       <svg
         viewBox="0 0 32 32"
         fill="none"
         data-testid={scope === "desktop" ? "ai-agency-icon-svg" : undefined}
-        className={`${className} drop-shadow-[0_3px_14px_rgba(236,72,153,0.42)]`}
+        className={`${className} drop-shadow-[0_6px_16px_rgba(236,72,153,0.45)]`}
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id={bgGrad} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#6366f1" />
-            <stop offset="55%" stopColor="#a855f7" />
-            <stop offset="100%" stopColor="#ec4899" />
+          <linearGradient id={bgGrad} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#4f46e5" />
+            <stop offset="50%" stopColor="#9333ea" />
+            <stop offset="100%" stopColor="#db2777" />
+          </linearGradient>
+          <linearGradient id={sheenGrad} x1="16" y1="1" x2="16" y2="15" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.38" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <rect
-          x="2.5"
-          y="2.5"
-          width="27"
-          height="27"
-          rx="8"
-          fill={`url(#${bgGrad})`}
-          fillOpacity="0.2"
-          stroke={`url(#${bgGrad})`}
-          strokeWidth="1.6"
-        />
-        <polygon
-          points="16,6.2 24.8,11.2 24.8,20.8 16,25.8 7.2,20.8 7.2,11.2"
-          fill={`url(#${bgGrad})`}
-          fillOpacity="0.22"
-          stroke={`url(#${bgGrad})`}
-          strokeWidth="1.7"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M16 16l8.5-4.7M16 16v9.6M16 16L7.5 11.3"
-          stroke="#f8fafc"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
-        <circle cx="16" cy="16" r="2.2" fill="#f472b6" />
-        <circle cx="24.5" cy="11.4" r="1.4" fill="#38bdf8" />
-        <circle cx="7.5" cy="20.6" r="1.4" fill="#a78bfa" />
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill={`url(#${bgGrad})`} />
+        <path d="M8 1.5h16a6.5 6.5 0 0 1 6.5 6.5v3.5c-8 3.5-21 3.5-29 0V8A6.5 6.5 0 0 1 8 1.5Z" fill={`url(#${sheenGrad})`} />
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" stroke="#ffffff" strokeOpacity="0.3" strokeWidth="1" />
+        <polygon points="16,6 24.8,11 24.8,21 16,26 7.2,21 7.2,11" fill="#1e1b4b" fillOpacity="0.4" stroke="#ffffff" strokeOpacity="0.88" strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M16 16l8.5-4.7M16 16v9.6M16 16L7.5 11.3" stroke="#ffffff" strokeOpacity="0.9" strokeWidth="1.45" strokeLinecap="round" />
+        <circle cx="16" cy="16" r="2.2" fill="#f9a8d4" />
+        <circle cx="24.5" cy="11.2" r="1.4" fill="#7dd3fc" />
+        <circle cx="7.5" cy="20.8" r="1.4" fill="#c4b5fd" />
       </svg>
     );
   }
@@ -654,25 +606,23 @@ export function SubdomainIcon({
           </linearGradient>
         </defs>
         <rect
-          x="3"
-          y="3"
-          width="26"
-          height="26"
-          rx="7"
+          x="1.5"
+          y="1.5"
+          width="29"
+          height="29"
+          rx="8"
           fill={`url(#${gradId})`}
-          fillOpacity="0.18"
-          stroke={`url(#${gradId})`}
-          strokeWidth="1.8"
         />
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" stroke="#ffffff" strokeOpacity="0.3" strokeWidth="1" />
         <path
           d="M23.5 11.5A8.5 8.5 0 1 0 24.3 18"
-          stroke={`url(#${gradId})`}
+          stroke="#ffffff"
           strokeWidth="1.9"
           strokeLinecap="round"
         />
         <path
           d="M24.2 7.8v4.1h-4.1"
-          stroke="#00C4B4"
+          stroke="#ccfbf1"
           strokeWidth="1.9"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -688,20 +638,32 @@ export function SubdomainIcon({
     );
   }
 
+  // Unified macOS Sequoia liquid-glass squircle for Gspace, Notes, Subdomains, Settings, Code, Files & all 20+ subdomain icons
+  const sheenGrad = `${gradId}-sheen`;
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 32 32"
       fill="none"
-      className={`${className} drop-shadow-[0_2px_10px_rgba(0,240,255,0.22)]`}
+      data-testid={scope === "desktop" ? `aura-icon-svg-${cleanId}` : undefined}
+      className={`${className} drop-shadow-[0_6px_16px_rgba(15,23,42,0.45)]`}
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id={gradId} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor={gradStart} />
           <stop offset="100%" stopColor={gradEnd} />
         </linearGradient>
+        <linearGradient id={sheenGrad} x1="16" y1="1" x2="16" y2="15" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.4" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+        </linearGradient>
       </defs>
-      {renderVectorPaths(cleanId, `url(#${gradId})`)}
+      <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill={`url(#${gradId})`} />
+      <path d="M8 1.5h16a6.5 6.5 0 0 1 6.5 6.5v3.5c-8 3.5-21 3.5-29 0V8A6.5 6.5 0 0 1 8 1.5Z" fill={`url(#${sheenGrad})`} />
+      <rect x="1.5" y="1.5" width="29" height="29" rx="8" stroke="#ffffff" strokeOpacity="0.32" strokeWidth="1" />
+      <g transform="translate(5.2 5.2) scale(0.9)" opacity="0.98">
+        {renderVectorPaths(cleanId, "#ffffff")}
+      </g>
     </svg>
   );
 }
