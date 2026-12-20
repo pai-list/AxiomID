@@ -26,8 +26,8 @@ describe("GET /api/trade/market — Live Bybit V5 Public Proxy", () => {
 
   it("parses Bybit V5 tickers, ascending klines, orderbook, linear stats, and CoinGecko PI quote", async () => {
     global.fetch = jest.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("/v5/market/tickers?category=spot")) {
+      const parsed = new URL(String(input));
+      if (parsed.hostname === "api.bybit.com" && parsed.pathname === "/v5/market/tickers" && parsed.searchParams.get("category") === "spot") {
         return new Response(
           JSON.stringify({
             retCode: 0,
@@ -57,7 +57,7 @@ describe("GET /api/trade/market — Live Bybit V5 Public Proxy", () => {
           { status: 200 },
         );
       }
-      if (url.includes("/v5/market/kline")) {
+      if (parsed.hostname === "api.bybit.com" && parsed.pathname === "/v5/market/kline") {
         return new Response(
           JSON.stringify({
             retCode: 0,
@@ -72,7 +72,7 @@ describe("GET /api/trade/market — Live Bybit V5 Public Proxy", () => {
           { status: 200 },
         );
       }
-      if (url.includes("/v5/market/orderbook")) {
+      if (parsed.hostname === "api.bybit.com" && parsed.pathname === "/v5/market/orderbook") {
         return new Response(
           JSON.stringify({
             retCode: 0,
@@ -85,7 +85,7 @@ describe("GET /api/trade/market — Live Bybit V5 Public Proxy", () => {
           { status: 200 },
         );
       }
-      if (url.includes("/v5/market/tickers?category=linear")) {
+      if (parsed.hostname === "api.bybit.com" && parsed.pathname === "/v5/market/tickers" && parsed.searchParams.get("category") === "linear") {
         return new Response(
           JSON.stringify({
             retCode: 0,
@@ -106,7 +106,7 @@ describe("GET /api/trade/market — Live Bybit V5 Public Proxy", () => {
           { status: 200 },
         );
       }
-      if (url.includes("api.coingecko.com")) {
+      if (parsed.hostname === "api.coingecko.com") {
         return new Response(
           JSON.stringify({
             "pi-network": {
@@ -143,11 +143,11 @@ describe("GET /api/trade/market — Live Bybit V5 Public Proxy", () => {
 
   it("falls back to api.bytick.com and leaves piSpot null when CoinGecko fails (never fabricates)", async () => {
     global.fetch = jest.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("api.bybit.com")) {
+      const parsed = new URL(String(input));
+      if (parsed.hostname === "api.bybit.com") {
         return new Response("Forbidden", { status: 403 });
       }
-      if (url.includes("api.bytick.com/v5/market/tickers?category=spot")) {
+      if (parsed.hostname === "api.bytick.com" && parsed.pathname === "/v5/market/tickers" && parsed.searchParams.get("category") === "spot") {
         return new Response(
           JSON.stringify({
             retCode: 0,
@@ -156,13 +156,13 @@ describe("GET /api/trade/market — Live Bybit V5 Public Proxy", () => {
           { status: 200 },
         );
       }
-      if (url.includes("api.bytick.com/v5/market/kline")) {
+      if (parsed.hostname === "api.bytick.com" && parsed.pathname === "/v5/market/kline") {
         return new Response(JSON.stringify({ retCode: 0, result: { list: [] } }), { status: 200 });
       }
-      if (url.includes("api.bytick.com/v5/market/orderbook")) {
+      if (parsed.hostname === "api.bytick.com" && parsed.pathname === "/v5/market/orderbook") {
         return new Response(JSON.stringify({ retCode: 0, result: { b: [], a: [], ts: 1 } }), { status: 200 });
       }
-      if (url.includes("api.bytick.com/v5/market/tickers?category=linear")) {
+      if (parsed.hostname === "api.bytick.com" && parsed.pathname === "/v5/market/tickers" && parsed.searchParams.get("category") === "linear") {
         return new Response(JSON.stringify({ retCode: 0, result: { list: [] } }), { status: 200 });
       }
       return new Response("Rate Limited", { status: 429 });
