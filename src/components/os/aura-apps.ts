@@ -16,8 +16,6 @@ export type CoreAuraAppId =
   | "gspace"
   | "skills"
   | "mcp"
-  | "earn"
-  | "learn"
   | "settings"
   | "trading"
   | "agency";
@@ -48,9 +46,9 @@ export function buildAuraEmbedUrl(rawUrl: string): string {
 }
 
 /**
- * Unified registry for the 11 core Aura OS desktop apps:
+ * Unified registry for the 9 core Aura OS desktop apps:
  * - 3 native modals: AI Notes, Subdomains, AI Camera
- * - 8 iframe-embedded apps: PAI Gspace, PAI Skills, MCP Gateway, PAI Earn, PAI Learn, Settings, AI Trading, AI Agency
+ * - 6 iframe-embedded apps: PAI Gspace, PAI Skills, MCP Gateway, Settings, AI Trading, AI Agency
  */
 export const AURA_APPS: Record<CoreAuraAppId, AuraAppDefinition> = {
   notes: {
@@ -132,34 +130,6 @@ export const AURA_APPS: Record<CoreAuraAppId, AuraAppDefinition> = {
       ar: "بوابة MCP",
       zh: "MCP 网关",
       hi: "MCP गेटवे",
-    },
-  },
-  earn: {
-    id: "earn",
-    kind: "iframe",
-    href: "https://earn.axiomid.app",
-    embedUrl: buildAuraEmbedUrl("https://earn.axiomid.app"),
-    isExternal: true,
-    titleKey: "desktop_earn",
-    fallbackTitle: {
-      en: "PAI Earn",
-      ar: "اربح مع باي",
-      zh: "PAI 收益",
-      hi: "PAI अर्न",
-    },
-  },
-  learn: {
-    id: "learn",
-    kind: "iframe",
-    href: "https://learn.axiomid.app",
-    embedUrl: buildAuraEmbedUrl("https://learn.axiomid.app"),
-    isExternal: true,
-    titleKey: "desktop_learn",
-    fallbackTitle: {
-      en: "PAI Learn",
-      ar: "تعلّم باي",
-      zh: "PAI 学院",
-      hi: "PAI लर्न",
     },
   },
   settings: {

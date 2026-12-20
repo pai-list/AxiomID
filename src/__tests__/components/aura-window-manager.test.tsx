@@ -52,8 +52,8 @@ function renderAuraDesktop() {
 }
 
 describe("AURA_APPS unified registry", () => {
-  it("defines all 11 core desktop apps (3 native + 8 ?embed=aura iframes)", () => {
-    expect(CORE_AURA_APP_IDS).toHaveLength(11);
+  it("defines all 9 core desktop apps (3 native + 6 ?embed=aura iframes)", () => {
+    expect(CORE_AURA_APP_IDS).toHaveLength(9);
 
     const nativeIds = CORE_AURA_APP_IDS.filter((id) => AURA_APPS[id].kind === "native");
     const iframeIds = CORE_AURA_APP_IDS.filter((id) => AURA_APPS[id].kind === "iframe");
@@ -61,9 +61,7 @@ describe("AURA_APPS unified registry", () => {
     expect(nativeIds.sort()).toEqual(["camera", "notes", "subdomains"]);
     expect(iframeIds.sort()).toEqual([
       "agency",
-      "earn",
       "gspace",
-      "learn",
       "mcp",
       "settings",
       "skills",
@@ -245,15 +243,15 @@ describe("AuraAppWindow — macOS traffic lights, Split View, safe bounds & task
       window.dispatchEvent(
         new MessageEvent("message", {
           origin: "https://gspace.axiomid.app",
-          data: { type: "AURA_OPEN_APP", appId: "learn" },
+          data: { type: "AURA_OPEN_APP", appId: "skills" },
         }),
       );
     });
 
-    expect(screen.getByTestId("desktop-window-learn")).toBeInTheDocument();
-    expect(screen.getByTestId("live-app-iframe-learn")).toHaveAttribute(
+    expect(screen.getByTestId("desktop-window-skills")).toBeInTheDocument();
+    expect(screen.getByTestId("live-app-iframe-skills")).toHaveAttribute(
       "src",
-      "https://learn.axiomid.app?embed=aura",
+      "https://skills.axiomid.app?embed=aura",
     );
   });
 

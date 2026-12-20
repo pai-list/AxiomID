@@ -21,28 +21,28 @@ type DesktopFilterCategory = "all" | "ai-apps" | "protocol" | "workspace" | "ide
 
 const FILTER_LABELS: Record<Language, Record<DesktopFilterCategory, string>> = {
   en: {
-    all: "All (16)",
+    all: "All (12)",
     "ai-apps": "AI & Apps",
     protocol: "Protocol",
     workspace: "Workspace",
     identity: "Identity",
   },
   ar: {
-    all: "الكل (16)",
+    all: "الكل (12)",
     "ai-apps": "الوكلاء والتطبيقات",
     protocol: "البروتوكول",
     workspace: "مساحة العمل",
     identity: "الهوية والأمان",
   },
   zh: {
-    all: "全部 (16)",
+    all: "全部 (12)",
     "ai-apps": "智能体与应用",
     protocol: "协议矩阵",
     workspace: "工作空间",
     identity: "身份与安全",
   },
   hi: {
-    all: "सभी (16)",
+    all: "सभी (12)",
     "ai-apps": "AI और ऐप्स",
     protocol: "प्रोटोकॉल",
     workspace: "वर्कस्पेस",
@@ -60,21 +60,17 @@ const EXTRA_LABELS: Record<string, Record<Language, string>> = {
 };
 
 const WINDOW_APPS = new Set<string>(DESKTOP_APP_IDS);
-const SUBDOMAIN_SHORTCUT_IDS = ["skills", "mcp", "earn", "learn"] as const;
+const SUBDOMAIN_SHORTCUT_IDS = ["skills", "mcp"] as const;
 
 const APP_FILTER_CATEGORY: Record<DesktopAppId, Exclude<DesktopFilterCategory, "all">> = {
   gspace: "workspace",
   notes: "workspace",
   skills: "ai-apps",
   mcp: "protocol",
-  earn: "ai-apps",
-  learn: "ai-apps",
   subdomains: "protocol",
   settings: "identity",
   code: "workspace",
   files: "workspace",
-  automation: "protocol",
-  autopilot: "protocol",
   assistant: "ai-apps",
   camera: "ai-apps",
   trading: "ai-apps",
@@ -129,8 +125,6 @@ export function DesktopIcons({ labels }: Props) {
     { id: "settings", href: "/dashboard/settings", hostHint: "dashboard/settings" },
     { id: "code", href: "https://harness.axiomid.app", hostHint: "harness.axiomid.app" },
     { id: "files", href: "/llms.txt", hostHint: "axiomid.app/llms.txt" },
-    { id: "automation", href: "https://ppp.axiomid.app", hostHint: "ppp.axiomid.app" },
-    { id: "autopilot", href: "https://agdp.axiomid.app", hostHint: "agdp.axiomid.app" },
     { id: "assistant", href: EVE_ASSISTANT_URL, hostHint: "pai.axiomid.app", isExternal: true, featured: true },
     { id: "camera", href: AI_CAMERA_URL, hostHint: "camera.axiomid.app", isExternal: true, featured: true },
     { id: "trading", href: AI_TRADING_URL, hostHint: "Bybit V5 Live · /trade", featured: true },

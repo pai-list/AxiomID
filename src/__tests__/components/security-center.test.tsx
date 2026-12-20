@@ -270,14 +270,8 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
       "href",
       "https://mcp.axiomid.app",
     );
-    expect(screen.getByRole("link", { name: "PAI Earn" })).toHaveAttribute(
-      "href",
-      "https://earn.axiomid.app",
-    );
-    expect(screen.getByRole("link", { name: "PAI Learn" })).toHaveAttribute(
-      "href",
-      "https://learn.axiomid.app",
-    );
+    expect(screen.queryByRole("link", { name: "PAI Earn" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "PAI Learn" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("link", { name: "Subdomains" }));
     expect(screen.getByTestId("desktop-window-subdomains")).toBeInTheDocument();
@@ -396,8 +390,8 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     window.removeEventListener("aura:wallpaper", onTheme);
   });
 
-  it("opens all 16 desktop icons as MCP App Windows with Vercel, Cloudflare, Pi Network, and Google tools", async () => {
-    expect(DESKTOP_APP_IDS).toHaveLength(16);
+  it("opens all 12 desktop icons as MCP App Windows with Vercel, Cloudflare, Pi Network, and Google tools", async () => {
+    expect(DESKTOP_APP_IDS).toHaveLength(12);
     for (const appId of DESKTOP_APP_IDS) {
       const spec = MCP_APPS_CATALOG[appId];
       expect(spec.mcpServer).toMatch(/^mcp:\/\//);
@@ -422,8 +416,6 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
             notes: "AI Notes",
             code: "AI Code",
             files: "Cloud Files",
-            automation: "Automation",
-            autopilot: "Autopilot",
             assistant: "PAI Agent",
             camera: "AI Camera",
             trading: "AI Trading",
