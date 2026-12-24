@@ -46,14 +46,16 @@
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }]
     }
   ],
-  "crons": [
-    {
+  "schedules": {
+    "daily-sync": {
+      "schedule": "0 0 * * *",
       "path": "/api/sync",
-      "schedule": "0 0 * * *"
+      "requestMethod": "GET"
     },
-    {
+    "daily-review": {
+      "schedule": "0 3 * * *",
       "path": "/api/daily-review",
-      "schedule": "0 3 * * *"
+      "requestMethod": "GET"
     }
-  ]
+  }
 }
