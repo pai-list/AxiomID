@@ -119,6 +119,10 @@ const SPLASH_LOCALE: Record<
 };
 
 const STAGE_ORDER: readonly BootStageId[] = ["did", "desktop", "mcp"];
+export const SPLASH_MIN_DISPLAY_MS = 4500;
+export const SPLASH_REDUCED_MOTION_MIN_MS = 2500;
+export const SPLASH_READY_HOLD_MS = 950;
+export const SPLASH_SAFETY_CAP_MS = 6500;
 const MAX_PARTICLES = 9000;
 const LEVELS = 10;
 const REPULSE = 95;
@@ -579,9 +583,12 @@ export default function SovereignSplash() {
     const failed = new Set<BootStageId>();
     let ready = false;
     let apiTouched = false;
+    let minHoldTimer: ReturnType<typeof setTimeout> | null = null;
     let autoDismissTimer: ReturnType<typeof setTimeout> | null = null;
     let safetyCapTimer: ReturnType<typeof setTimeout> | null = null;
     const probeController = new AbortController();
+    const splashShownAt = performance.now();
+    const minDisplayMs = reduceMotion ? SPLASH_REDUCED_MOTION_MIN_MS : SPLASH_MIN_DISPLAY_MS;
 
     const finish = () => {
       if (ready || disposed) return;
@@ -593,7 +600,7 @@ export default function SovereignSplash() {
       window.dispatchEvent(new CustomEvent("aura:ready"));
       autoDismissTimer = setTimeout(() => {
         if (!disposed) setIsVisible(false);
-      }, 360);
+      }, SPLASH_READY_HOLD_MS);
     };
 
     const applyStage = (name: BootStageId, state: BootStageState) => {
@@ -632,13 +639,20 @@ export default function SovereignSplash() {
         setProgress(nextPct);
         if (label) setStatusText(label);
         if (completed.size === STAGE_ORDER.length) {
+          const remainingMinMs = Math.max(0, minDisplayMs - (performance.now() - splashShownAt));
           if (failed.size === 0) {
-            finish();
+            if (remainingMinMs > 0) {
+              minHoldTimer = setTimeout(() => {
+                if (!disposed && !apiTouched) finish();
+              }, remainingMinMs);
+            } else {
+              finish();
+            }
           } else {
             setLiveState("error");
             autoDismissTimer = setTimeout(() => {
               if (!disposed) setIsVisible(false);
-            }, 900);
+            }, Math.max(1200, remainingMinMs));
           }
         }
       };
@@ -676,31 +690,35 @@ export default function SovereignSplash() {
         if (disposed || apiTouched || ready) return;
         probeController.abort();
         if (!disposed) setIsVisible(false);
-      }, 1800);
+      }, SPLASH_SAFETY_CAP_MS);
     };
 
     window.AuraBoot = {
       setProgress: (p, label) => {
         apiTouched = true;
         probeController.abort();
+        if (minHoldTimer) clearTimeout(minHoldTimer);
         if (safetyCapTimer) clearTimeout(safetyCapTimer);
         applyProgress(p, label);
       },
       setStage: (stage, state) => {
         apiTouched = true;
         probeController.abort();
+        if (minHoldTimer) clearTimeout(minHoldTimer);
         if (safetyCapTimer) clearTimeout(safetyCapTimer);
         applyStage(stage, state);
       },
       fail: (stage, msg) => {
         apiTouched = true;
         probeController.abort();
+        if (minHoldTimer) clearTimeout(minHoldTimer);
         if (safetyCapTimer) clearTimeout(safetyCapTimer);
         applyFail(stage, msg);
       },
       complete: () => {
         apiTouched = true;
         probeController.abort();
+        if (minHoldTimer) clearTimeout(minHoldTimer);
         if (safetyCapTimer) clearTimeout(safetyCapTimer);
         STAGE_ORDER.forEach((s) => applyStage(s, "ok"));
         applyProgress(100);
@@ -724,6 +742,7 @@ export default function SovereignSplash() {
       stop();
       probeController.abort();
       if (resizeTimer) clearTimeout(resizeTimer);
+      if (minHoldTimer) clearTimeout(minHoldTimer);
       if (autoDismissTimer) clearTimeout(autoDismissTimer);
       if (safetyCapTimer) clearTimeout(safetyCapTimer);
       document.removeEventListener("visibilitychange", onVisibility);
