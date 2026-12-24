@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import { BUS_EVENTS, emit, on } from "./agent-bus";
+import { useOptionalAuraWindows } from "./AuraWindowProvider";
 
 export type CyberTeamId = "red-team" | "blue-team" | "red-hat" | "black-hat";
 
@@ -754,6 +755,8 @@ function normalizeBusNotification(payload: unknown): SecurityNotification {
 
 export function SecurityCenter() {
   const { language, allConfigs } = useLanguage();
+  const auraWindows = useOptionalAuraWindows();
+  const hasVisibleWindow = Boolean(auraWindows?.windows.some((w) => !w.minimized));
   const lang: Language = language in COPY ? language : "en";
   const copy = COPY[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
@@ -903,7 +906,9 @@ export function SecurityCenter() {
       suppressHydrationWarning
       dir={dir}
       aria-label={copy.panelTitle}
-      className="fixed right-2.5 top-11 sm:right-4 sm:top-12 z-50 flex flex-col items-end gap-2"
+      className={`fixed right-2.5 top-11 sm:right-4 sm:top-12 z-50 flex flex-col items-end gap-2 ${
+        hasVisibleWindow && !open ? "max-md:hidden" : ""
+      }`}
     >
       <button
         type="button"
@@ -981,7 +986,7 @@ export function SecurityCenter() {
             <span>{runningTeam === "all" ? copy.running : copy.runAll}</span>
           </button>
 
-          <div className="mb-3 grid grid-cols-2 gap-2">
+          <div className="mb-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
             {TEAMS.map((team) => (
               <button
                 key={team.id}

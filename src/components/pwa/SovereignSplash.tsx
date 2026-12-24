@@ -119,6 +119,10 @@ const SPLASH_LOCALE: Record<
 };
 
 const STAGE_ORDER: readonly BootStageId[] = ["did", "desktop", "mcp"];
+export const SPLASH_MIN_DISPLAY_MS = 4500;
+export const SPLASH_REDUCED_MOTION_MIN_MS = 2500;
+export const SPLASH_READY_HOLD_MS = 950;
+export const SPLASH_SAFETY_CAP_MS = 6500;
 const MAX_PARTICLES = 9000;
 const LEVELS = 10;
 const REPULSE = 95;
@@ -189,12 +193,20 @@ export default function SovereignSplash() {
     setIsVisible(false);
   }, []);
 
-  // Hide the Frame-0 SSR splash overlay once React takes over, show interactive canvas splash
-  // immediately (no setTimeout flicker), and allow Escape to dismiss.
+  // Single canonical AuraOS loading screen: show once per session (or with ?splash),
+  // suppress inside embedded AuraOS iframe windows, and allow Escape to dismiss.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const ssrEl = document.getElementById("aura-ssr-splash");
-    const forceSplash = new URLSearchParams(window.location.search).has("splash");
+    const params = new URLSearchParams(window.location.search);
+    const forceSplash = params.has("splash");
+    let isEmbedded = params.has("embed");
+    if (!isEmbedded) {
+      try {
+        isEmbedded = window.self !== window.top;
+      } catch {
+        isEmbedded = true;
+      }
+    }
     let alreadyShown = false;
     try {
       alreadyShown = sessionStorage.getItem("axiom_splash_shown") === "true";
@@ -202,8 +214,7 @@ export default function SovereignSplash() {
       alreadyShown = false;
     }
 
-    if (!forceSplash && alreadyShown) {
-      if (ssrEl) ssrEl.style.display = "none";
+    if (!forceSplash && (alreadyShown || isEmbedded)) {
       return;
     }
 
@@ -215,7 +226,6 @@ export default function SovereignSplash() {
 
     const frameId = requestAnimationFrame(() => {
       setIsVisible(true);
-      if (ssrEl) ssrEl.style.display = "none";
     });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setIsVisible(false);
@@ -573,9 +583,12 @@ export default function SovereignSplash() {
     const failed = new Set<BootStageId>();
     let ready = false;
     let apiTouched = false;
+    let minHoldTimer: ReturnType<typeof setTimeout> | null = null;
     let autoDismissTimer: ReturnType<typeof setTimeout> | null = null;
     let safetyCapTimer: ReturnType<typeof setTimeout> | null = null;
     const probeController = new AbortController();
+    const splashShownAt = performance.now();
+    const minDisplayMs = reduceMotion ? SPLASH_REDUCED_MOTION_MIN_MS : SPLASH_MIN_DISPLAY_MS;
 
     const finish = () => {
       if (ready || disposed) return;
@@ -587,7 +600,7 @@ export default function SovereignSplash() {
       window.dispatchEvent(new CustomEvent("aura:ready"));
       autoDismissTimer = setTimeout(() => {
         if (!disposed) setIsVisible(false);
-      }, 360);
+      }, SPLASH_READY_HOLD_MS);
     };
 
     const applyStage = (name: BootStageId, state: BootStageState) => {
@@ -626,13 +639,20 @@ export default function SovereignSplash() {
         setProgress(nextPct);
         if (label) setStatusText(label);
         if (completed.size === STAGE_ORDER.length) {
+          const remainingMinMs = Math.max(0, minDisplayMs - (performance.now() - splashShownAt));
           if (failed.size === 0) {
-            finish();
+            if (remainingMinMs > 0) {
+              minHoldTimer = setTimeout(() => {
+                if (!disposed && !apiTouched) finish();
+              }, remainingMinMs);
+            } else {
+              finish();
+            }
           } else {
             setLiveState("error");
             autoDismissTimer = setTimeout(() => {
               if (!disposed) setIsVisible(false);
-            }, 900);
+            }, Math.max(1200, remainingMinMs));
           }
         }
       };
@@ -670,31 +690,35 @@ export default function SovereignSplash() {
         if (disposed || apiTouched || ready) return;
         probeController.abort();
         if (!disposed) setIsVisible(false);
-      }, 1800);
+      }, SPLASH_SAFETY_CAP_MS);
     };
 
     window.AuraBoot = {
       setProgress: (p, label) => {
         apiTouched = true;
         probeController.abort();
+        if (minHoldTimer) clearTimeout(minHoldTimer);
         if (safetyCapTimer) clearTimeout(safetyCapTimer);
         applyProgress(p, label);
       },
       setStage: (stage, state) => {
         apiTouched = true;
         probeController.abort();
+        if (minHoldTimer) clearTimeout(minHoldTimer);
         if (safetyCapTimer) clearTimeout(safetyCapTimer);
         applyStage(stage, state);
       },
       fail: (stage, msg) => {
         apiTouched = true;
         probeController.abort();
+        if (minHoldTimer) clearTimeout(minHoldTimer);
         if (safetyCapTimer) clearTimeout(safetyCapTimer);
         applyFail(stage, msg);
       },
       complete: () => {
         apiTouched = true;
         probeController.abort();
+        if (minHoldTimer) clearTimeout(minHoldTimer);
         if (safetyCapTimer) clearTimeout(safetyCapTimer);
         STAGE_ORDER.forEach((s) => applyStage(s, "ok"));
         applyProgress(100);
@@ -718,6 +742,7 @@ export default function SovereignSplash() {
       stop();
       probeController.abort();
       if (resizeTimer) clearTimeout(resizeTimer);
+      if (minHoldTimer) clearTimeout(minHoldTimer);
       if (autoDismissTimer) clearTimeout(autoDismissTimer);
       if (safetyCapTimer) clearTimeout(safetyCapTimer);
       document.removeEventListener("visibilitychange", onVisibility);
@@ -779,7 +804,7 @@ export default function SovereignSplash() {
           />
 
           {/* Top Header */}
-          <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-4">
+          <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between px-4 sm:px-6 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3">
             <div className="flex items-center gap-2.5">
               <span
                 aria-hidden="true"
@@ -809,7 +834,7 @@ export default function SovereignSplash() {
               type="button"
               onClick={dismiss}
               data-testid="sovereign-splash-skip"
-              className="pointer-events-auto rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1 font-mono text-[11px] font-medium text-white/75 backdrop-blur-xl transition-colors hover:border-[#22d3ee]/45 hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22d3ee]"
+              className="pointer-events-auto min-h-[36px] rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 font-mono text-[11px] font-medium text-white/75 backdrop-blur-xl transition-colors hover:border-[#22d3ee]/45 hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22d3ee]"
             >
               {copy.skip}
             </button>
@@ -818,7 +843,7 @@ export default function SovereignSplash() {
           {/* Bottom Boot Telemetry Overlay */}
           <footer
             ref={overlayRef}
-            className="pointer-events-none fixed inset-x-0 bottom-[clamp(24px,5vh,48px)] z-10 flex flex-col items-center px-4"
+            className="pointer-events-none fixed inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-10 flex max-w-full flex-col items-center px-4"
           >
             <p className="m-0 text-center font-mono text-[clamp(11px,1.6vw,14px)] tracking-[0.24em] text-[#9ca3af] uppercase">
               {copy.tagline}
@@ -869,14 +894,14 @@ export default function SovereignSplash() {
               {statusText}
             </p>
 
-            <div className="relative mt-3.5">
+            <div dir="ltr" className="mt-3.5 flex items-center justify-center gap-2.5">
               <div
                 role="progressbar"
                 aria-label="Boot progress"
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={Math.round(progress)}
-                className="h-[2px] w-40 overflow-hidden rounded-full bg-[#1f2430]"
+                className="h-[2px] w-36 sm:w-40 overflow-hidden rounded-full bg-[#1f2430]"
               >
                 <div
                   className={`h-full w-full origin-left transition-[transform,background-color] duration-150 ease-linear ${
@@ -887,7 +912,7 @@ export default function SovereignSplash() {
                   style={{ transform: `scaleX(${progress / 100})` }}
                 />
               </div>
-              <span className="absolute left-[calc(100%+10px)] top-1/2 -translate-y-1/2 font-mono text-[10px] text-[#6b7280] tabular-nums">
+              <span className="font-mono text-[10px] text-[#6b7280] tabular-nums">
                 {Math.round(progress)}%
               </span>
             </div>

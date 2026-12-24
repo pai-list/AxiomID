@@ -5,11 +5,11 @@ import { useLanguage, type Language } from "@/app/context/language-context";
 import { WALLPAPER_STORAGE_KEY, getWallpaper } from "@/lib/wallpapers";
 
 const GATEWAY_HEALTH_URL = "/api/healthz";
-const SUPPORTED_LANGS: ReadonlyArray<{ code: Language; label: string }> = [
-  { code: "en", label: "EN" },
-  { code: "ar", label: "العربية" },
-  { code: "zh", label: "中文" },
-  { code: "hi", label: "हिन्दी" },
+const SUPPORTED_LANGS: ReadonlyArray<{ code: Language; label: string; shortLabel: string }> = [
+  { code: "en", label: "EN", shortLabel: "EN" },
+  { code: "ar", label: "العربية", shortLabel: "ع" },
+  { code: "zh", label: "中文", shortLabel: "中" },
+  { code: "hi", label: "हिन्दी", shortLabel: "हि" },
 ];
 
 type Health = "checking" | "ok" | "down";
@@ -87,7 +87,7 @@ export function StatusBar() {
       role="banner"
       aria-label={t("aura_os")}
     >
-      <div className="mx-auto w-full max-w-6xl flex items-center justify-between gap-2 rounded-full border border-white/[0.12] bg-[#0b1020]/65 px-2.5 sm:px-3.5 py-1 shadow-[0_8px_28px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-white/[0.06] backdrop-blur-2xl pointer-events-auto">
+      <div className="mx-auto w-full max-w-6xl min-w-0 flex items-center justify-between gap-1.5 sm:gap-2 rounded-full border border-white/[0.12] bg-[#0b1020]/65 px-2 sm:px-3.5 py-1 shadow-[0_8px_28px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-white/[0.06] backdrop-blur-2xl pointer-events-auto">
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400/30 to-indigo-500/25 ring-1 ring-inset ring-white/20 text-cyan-200 text-[10px] font-mono font-bold shadow-[0_0_12px_rgba(34,211,238,0.25)]">
             ◉
@@ -108,13 +108,13 @@ export function StatusBar() {
             {health === "ok" ? t("live") : t("degraded")}
           </span>
         </div>
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2.5 min-w-0 shrink-0">
           <button
             type="button"
             data-testid="theme-switcher-btn"
             aria-label="Change AuraOS background theme"
             onClick={() => window.dispatchEvent(new CustomEvent("aura:wallpaper-menu-toggle"))}
-            className="flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-2.5 py-1 text-[10px] font-sans font-medium text-white/85 backdrop-blur-md transition-all hover:border-white/25 hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="flex min-h-[28px] items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-2 sm:px-2.5 py-1 text-[10px] font-sans font-medium text-white/85 backdrop-blur-md transition-all hover:border-white/25 hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           >
             <span
               suppressHydrationWarning
@@ -132,7 +132,7 @@ export function StatusBar() {
             role="group"
             aria-label="Language selector"
           >
-            {SUPPORTED_LANGS.map(({ code, label }) => (
+            {SUPPORTED_LANGS.map(({ code, label, shortLabel }) => (
               <button
                 key={code}
                 type="button"
@@ -140,13 +140,14 @@ export function StatusBar() {
                 onClick={() => setLanguage(code)}
                 aria-pressed={language === code}
                 aria-label={`Switch language to ${code.toUpperCase()}`}
-                className={`rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-sans transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                className={`min-h-[24px] rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-sans whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                   language === code
                     ? "bg-white/[0.18] text-white font-semibold shadow-sm"
                     : "text-white/60 hover:bg-white/[0.09] hover:text-white"
                 }`}
               >
-                {label}
+                <span className="min-[420px]:hidden">{shortLabel}</span>
+                <span className="hidden min-[420px]:inline">{label}</span>
               </button>
             ))}
           </div>

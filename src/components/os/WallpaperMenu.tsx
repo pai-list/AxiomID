@@ -124,7 +124,7 @@ export function WallpaperMenu() {
       role="menu"
       data-wallpaper-menu
       aria-label="Wallpaper"
-      className="fixed z-50 overflow-hidden rounded-xl border border-white/10 bg-[#0d0d16]/95 shadow-2xl backdrop-blur-md"
+      className="fixed z-50 max-w-[calc(100vw-16px)] max-h-[calc(100dvh-96px)] overflow-y-auto rounded-xl border border-white/10 bg-[#0d0d16]/95 shadow-2xl backdrop-blur-md"
       style={{ left: pos.x, top: pos.y, width: MENU_W }}
       onKeyDown={(e) => {
         if (e.key === "ArrowDown") setActiveIndex((i) => (i + 1) % WALLPAPERS.length);

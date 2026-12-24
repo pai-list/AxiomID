@@ -391,13 +391,13 @@ export const SUBDOMAINS_CATALOG: readonly SubdomainEntry[] = [
     provider: "vercel",
     embeddable: true,
     gradient: ["#6366f1", "#ec4899"],
-    shortTag: "SAAAAS",
+    shortTag: "LIVE",
     windowApp: "agency",
     locales: {
-      en: { name: "Axiom Web SaaS Studio", tagline: "SAAAAS autonomous AI engineering studio & client console" },
-      ar: { name: "استوديو Axiom Web", tagline: "منصة الخدمات الذكية المدارة والوكلاء المستقلين للمؤسسات" },
-      zh: { name: "Axiom Web 工作室", tagline: "SAAAAS 自主 AI 智能体工程服务与企业控制台" },
-      hi: { name: "Axiom Web स्टूडियो", tagline: "SAAAAS स्वायत्त AI इंजीनियरिंग स्टूडियो और कंसोल" },
+      en: { name: "AI Agency Studio", tagline: "Live AgentLog orchestration, DB metrics & health checks (zero mock data)" },
+      ar: { name: "استوديو الوكالة الذكية", tagline: "تنسيق حي وسجل AgentLog وإحصاءات قاعدة البيانات بلا بيانات وهمية" },
+      zh: { name: "AI 代理机构工作室", tagline: "实时 AgentLog 编排、数据库指标与健康检查（零模拟数据）" },
+      hi: { name: "AI एजेंसी स्टूडियो", tagline: "लाइव AgentLog ऑर्केस्ट्रेशन और डेटाबेस मेट्रिक्स (शून्य मॉक डेटा)" },
     },
   },
   {

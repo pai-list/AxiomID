@@ -1,18 +1,23 @@
 import React from "react";
 import { render, screen, fireEvent, act } from "@testing-library/react";
-import SovereignSplash from "@/components/pwa/SovereignSplash";
-import RootLoading from "@/app/loading";
+import SovereignSplash, {
+  SPLASH_MIN_DISPLAY_MS,
+  SPLASH_READY_HOLD_MS,
+  SPLASH_SAFETY_CAP_MS,
+} from "@/components/pwa/SovereignSplash";
 import { SubdomainIcon } from "@/components/os/SubdomainIcons";
 import { SkillsMcpStudioPanel } from "@/components/os/SkillsMcpStudioPanel";
 
-describe("AxiomID Loading Screens (SovereignSplash & Root Loading)", () => {
+describe("AxiomID Single Loading Screen (SovereignSplash)", () => {
   beforeEach(() => {
     jest.useFakeTimers();
     sessionStorage.clear();
+    window.history.replaceState({}, "", "/");
   });
 
   afterEach(() => {
     jest.useRealTimers();
+    window.history.replaceState({}, "", "/");
   });
 
   it("renders SovereignSplash once per session with subsystem boot pills and allows instant Skip", () => {
@@ -56,11 +61,41 @@ describe("AxiomID Loading Screens (SovereignSplash & Root Loading)", () => {
     window.matchMedia = origMatchMedia;
   });
 
-  it("renders accessible RootLoading with branded AuraOS header and shimmer track", () => {
-    render(<RootLoading />);
-    const status = screen.getByRole("status", { name: /loading axiomid/i });
-    expect(status).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByText("AuraOS · LIVE")).toBeInTheDocument();
+  it("suppresses SovereignSplash when embedded inside an AuraOS iframe (?embed=aura)", () => {
+    window.history.replaceState({}, "", "/?embed=aura");
+    render(<SovereignSplash />);
+    act(() => {
+      jest.advanceTimersByTime(100);
+    });
+    expect(screen.queryByTestId("sovereign-splash")).not.toBeInTheDocument();
+  });
+
+  it("holds SovereignSplash visible longer before auto-dismissing after AuraBoot.complete()", () => {
+    expect(SPLASH_MIN_DISPLAY_MS).toBeGreaterThanOrEqual(4000);
+    expect(SPLASH_READY_HOLD_MS).toBeGreaterThanOrEqual(800);
+    expect(SPLASH_SAFETY_CAP_MS).toBeGreaterThan(SPLASH_MIN_DISPLAY_MS);
+
+    render(<SovereignSplash />);
+    act(() => {
+      jest.advanceTimersByTime(50);
+    });
+    expect(screen.getByTestId("sovereign-splash")).toBeInTheDocument();
+
+    act(() => {
+      window.AuraBoot?.complete();
+    });
+
+    // Must still be visible after 500ms (previously dismissed at 360ms)
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(screen.getByTestId("sovereign-splash")).toBeInTheDocument();
+
+    // Dismisses gracefully once the ready-wave hold window elapses
+    act(() => {
+      jest.advanceTimersByTime(SPLASH_READY_HOLD_MS + 500);
+    });
+    expect(screen.queryByTestId("sovereign-splash")).not.toBeInTheDocument();
   });
 });
 

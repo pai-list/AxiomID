@@ -102,7 +102,7 @@ describe("AuraAppWindow — macOS traffic lights, Split View, safe bounds & task
 
     const stage = screen.getByTestId("aura-window-stage");
     expect(stage.className).toContain("top-11");
-    expect(stage.className).toContain("bottom-16");
+    expect(stage.className).toContain("bottom-[calc(4rem+env(safe-area-inset-bottom))]");
 
     const skillsWin = screen.getByTestId("desktop-window-skills");
     expect(skillsWin).toBeInTheDocument();

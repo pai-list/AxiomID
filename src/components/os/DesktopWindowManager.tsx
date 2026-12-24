@@ -276,7 +276,7 @@ const COPY: Record<Language, WindowCopy> = {
         { layer: "L4 MCP", name: "Al-Mizan Tool Gateway", detail: "mcp.axiomid.app · ppp.axiomid.app" },
         { layer: "L5 Memory", name: "WikiGraph Bitemporal Store", detail: "memory.axiomid.app · 7-layer recall" },
         { layer: "L6 Discovery", name: "Skills, Learn & Earn Loop", detail: "learn → earn → skills · llms.txt" },
-        { layer: "L7 Workspace", name: "PAI Gspace Mesh Bus", detail: "gspace.axiomid.app · 25 live nodes" },
+        { layer: "L7 Workspace", name: "PAI Gspace Mesh Bus", detail: "gspace.axiomid.app · Live Edge Bus" },
       ],
     },
     eve: {
@@ -376,7 +376,7 @@ const COPY: Record<Language, WindowCopy> = {
         { layer: "L4 MCP", name: "بوابة أدوات الميزان", detail: "mcp.axiomid.app · ppp.axiomid.app" },
         { layer: "L5 الذاكرة", name: "محرك WikiGraph الدلالي", detail: "memory.axiomid.app · 7 طبقات" },
         { layer: "L6 الاكتشاف", name: "حلقة التعلّم والكسب", detail: "learn → earn → skills · llms.txt" },
-        { layer: "L7 مساحة العمل", name: "ناقل شبكة PAI Gspace", detail: "gspace.axiomid.app · 25 عقدة حية" },
+        { layer: "L7 مساحة العمل", name: "ناقل شبكة PAI Gspace", detail: "gspace.axiomid.app · ناقل الحافة الحي" },
       ],
     },
     eve: {
@@ -476,7 +476,7 @@ const COPY: Record<Language, WindowCopy> = {
         { layer: "L4 MCP 层", name: "Al-Mizan 协议网关", detail: "mcp.axiomid.app · ppp.axiomid.app" },
         { layer: "L5 记忆层", name: "WikiGraph 双时态存储", detail: "memory.axiomid.app · 7 层记忆" },
         { layer: "L6 发现层", name: "学习与收益闭环", detail: "learn → earn → skills · llms.txt" },
-        { layer: "L7 工作区", name: "PAI Gspace 遥测总线", detail: "gspace.axiomid.app · 25 个活跃节点" },
+        { layer: "L7 工作区", name: "PAI Gspace 遥测总线", detail: "gspace.axiomid.app · 实时边缘总线" },
       ],
     },
     eve: {
@@ -576,7 +576,7 @@ const COPY: Record<Language, WindowCopy> = {
         { layer: "L4 MCP", name: "Al-Mizan टूल गेटवे", detail: "mcp.axiomid.app · ppp.axiomid.app" },
         { layer: "L5 मेमोरी", name: "WikiGraph बायटेम्पोरल स्टोर", detail: "memory.axiomid.app · 7-लेयर" },
         { layer: "L6 खोज", name: "Learn, Earn और Skills लूप", detail: "learn → earn → skills · llms.txt" },
-        { layer: "L7 वर्कस्पेस", name: "PAI Gspace मेश बस", detail: "gspace.axiomid.app · 25 लाइव नोड्स" },
+        { layer: "L7 वर्कस्पेस", name: "PAI Gspace मेश बस", detail: "gspace.axiomid.app · लाइव एज बस" },
       ],
     },
     eve: {
@@ -752,12 +752,14 @@ function DesktopWindowManagerInner({
   const [healthProbesByApp, setHealthProbesByApp] = useState<Partial<Record<DesktopAppId, ProbeEntry[]>>>({});
   const [loadedIframes, setLoadedIframes] = useState<Record<string, boolean>>({});
 
-  // Gspace GWT telemetry state
+  // Gspace GWT telemetry state (zero mock defaults)
   const [syncingGspace, setSyncingGspace] = useState(false);
   const [gspaceTelemetry, setGspaceTelemetry] = useState<{
-    attention: number;
-    consciousness: string;
-  }>({ attention: 98, consciousness: "ACTIVE" });
+    attention: number | null;
+    consciousness: string | null;
+    activeAgents: number | null;
+    error: boolean;
+  }>({ attention: null, consciousness: null, activeAgents: null, error: false });
 
   // Unified MCP JSON-RPC 2.0 tool execution state
   const [mcpCalling, setMcpCalling] = useState(false);
@@ -1180,24 +1182,60 @@ function DesktopWindowManagerInner({
     setSyncingGspace(true);
     try {
       const res = await fetch("/api/telemetry", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          globalWorkspace?: { attention?: number; consciousness?: string };
-        };
+      if (!res.ok) {
         setGspaceTelemetry({
-          attention:
-            typeof data?.globalWorkspace?.attention === "number"
-              ? data.globalWorkspace.attention
-              : 98,
-          consciousness: data?.globalWorkspace?.consciousness || "ACTIVE",
+          attention: null,
+          consciousness: "UNAVAILABLE",
+          activeAgents: null,
+          error: true,
         });
+        return;
       }
+      const data = (await res.json()) as {
+        globalWorkspace?: {
+          attention?: number;
+          consciousness?: string;
+          activeAgents?: number;
+        };
+      };
+      setGspaceTelemetry({
+        attention:
+          typeof data?.globalWorkspace?.attention === "number"
+            ? data.globalWorkspace.attention
+            : null,
+        consciousness:
+          typeof data?.globalWorkspace?.consciousness === "string"
+            ? data.globalWorkspace.consciousness
+            : null,
+        activeAgents:
+          typeof data?.globalWorkspace?.activeAgents === "number"
+            ? data.globalWorkspace.activeAgents
+            : null,
+        error: false,
+      });
     } catch {
-      // Keep last known local GWT telemetry snapshot
+      setGspaceTelemetry({
+        attention: null,
+        consciousness: "UNAVAILABLE",
+        activeAgents: null,
+        error: true,
+      });
     } finally {
       setSyncingGspace(false);
     }
   }, []);
+
+  const hasVisibleGspaceWindow = standalone
+    ? standaloneApp === "gspace"
+    : Boolean(auraCtx?.windows.some((w) => w.id === "gspace" && !w.minimized));
+
+  useEffect(() => {
+    if (!hasVisibleGspaceWindow || process.env.NODE_ENV === "test") return;
+    const id = requestAnimationFrame(() => {
+      void syncGspaceTelemetry();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [hasVisibleGspaceWindow, syncGspaceTelemetry]);
 
   const invokeMcpTool = useCallback(
     async (
@@ -1558,7 +1596,7 @@ function DesktopWindowManagerInner({
 
           {showModeTabs && (
             <div
-              className="flex items-center gap-0.5 rounded-full border border-white/[0.08] bg-black/35 p-0.5"
+              className="flex flex-nowrap items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-full border border-white/[0.08] bg-black/35 p-0.5 max-w-full"
               role="tablist"
               aria-label="Window view mode"
             >
@@ -1893,8 +1931,8 @@ function DesktopWindowManagerInner({
                 <div className="font-mono text-[10px] uppercase tracking-wider text-white/55">
                   {copy.gspace.attentionLabel}
                 </div>
-                <div className="mt-1 font-mono text-lg font-bold text-cyan-300">
-                  {gspaceTelemetry.attention}%
+                <div className="mt-1 font-mono text-lg font-bold text-cyan-300 tabular-nums">
+                  {gspaceTelemetry.attention !== null ? `${gspaceTelemetry.attention}%` : "—"}
                 </div>
               </div>
               <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/5 p-3">
@@ -1902,15 +1940,17 @@ function DesktopWindowManagerInner({
                   {copy.gspace.consciousnessLabel}
                 </div>
                 <div className="mt-1 font-mono text-lg font-bold text-emerald-300">
-                  {gspaceTelemetry.consciousness}
+                  {gspaceTelemetry.consciousness ?? (syncingGspace ? copy.gspace.syncing : "—")}
                 </div>
               </div>
               <div className="rounded-xl border border-indigo-400/20 bg-indigo-500/5 p-3">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-white/55">
                   {copy.gspace.peersLabel}
                 </div>
-                <div className="mt-1 font-mono text-lg font-bold text-indigo-300">
-                  {SUBDOMAINS_CATALOG.length} *.axiomid.app
+                <div className="mt-1 font-mono text-lg font-bold text-indigo-300 tabular-nums">
+                  {gspaceTelemetry.activeAgents !== null
+                    ? `${gspaceTelemetry.activeAgents} live probes`
+                    : "—"}
                 </div>
               </div>
             </div>
@@ -2188,9 +2228,12 @@ function DesktopWindowManagerInner({
             <div className="flex flex-1 min-h-0 flex-col gap-2">
               {activeApp === "gspace" && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/25 bg-black/50 px-3 py-2 font-mono text-[11px] shrink-0">
-                  <span className="text-cyan-200">
-                    {copy.gspace.attentionLabel}: <strong>{gspaceTelemetry.attention}%</strong> ·{" "}
-                    {gspaceTelemetry.consciousness}
+                  <span className={gspaceTelemetry.error ? "text-amber-200" : "text-cyan-200"}>
+                    {copy.gspace.attentionLabel}:{" "}
+                    <strong className="tabular-nums">
+                      {gspaceTelemetry.attention !== null ? `${gspaceTelemetry.attention}%` : "—"}
+                    </strong>{" "}
+                    · {gspaceTelemetry.consciousness ?? (syncingGspace ? copy.gspace.syncing : "—")}
                   </span>
                   <button
                     type="button"
@@ -2762,7 +2805,7 @@ function DesktopWindowManagerInner({
           >
             {secondaryProvider.shortBadge}
           </span>
-          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[9px] text-white/60">
+          <span className="hidden sm:inline-flex rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[9px] text-white/60">
             {appSpec.mcpServer}
           </span>
           <span className="hidden md:inline-flex rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] text-emerald-300/90">
@@ -2870,7 +2913,7 @@ function DesktopWindowManagerInner({
   return (
     <div
       data-testid="aura-window-stage"
-      className="fixed inset-x-0 top-11 bottom-16 pointer-events-none z-30"
+      className="fixed inset-x-0 top-11 bottom-[calc(4rem+env(safe-area-inset-bottom))] pointer-events-none z-30"
     >
       {windowsToRender.map((win) => renderWindow(win))}
       <ConnectUserAIModal
