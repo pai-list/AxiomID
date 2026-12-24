@@ -123,6 +123,7 @@
     "start": "next start",
 "test": "NODE_OPTIONS='--no-deprecation' npx --yes jest --runInBand --forceExit",
   "test:watch": "jest --watch",
-  "type-check": "tsc --noEmit"
+  "type-check": "tsc --noEmit",
+  "typecheck": "tsc --noEmit"
 }
 }
