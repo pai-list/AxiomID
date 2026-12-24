@@ -143,7 +143,7 @@ export function DesktopIcons({ labels }: Props) {
         role="group"
         aria-label="Filter desktop apps"
         data-testid="desktop-filter-strip"
-        className="flex w-full md:w-fit max-w-full flex-nowrap md:flex-wrap items-center gap-1 overflow-x-auto rounded-full border border-white/15 bg-[#0e1322]/75 p-1 ring-1 ring-inset ring-white/[0.08] backdrop-blur-2xl shadow-[0_14px_36px_rgba(0,0,0,0.48)]"
+        className="flex w-full md:w-fit max-w-full flex-nowrap md:flex-wrap items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-full border border-white/15 bg-[#0e1322]/75 p-1 ring-1 ring-inset ring-white/[0.08] backdrop-blur-2xl shadow-[0_14px_36px_rgba(0,0,0,0.48)]"
       >
         {(["all", "ai-apps", "protocol", "workspace", "identity"] as const).map((cat) => {
           const active = filterCategory === cat;
@@ -158,7 +158,7 @@ export function DesktopIcons({ labels }: Props) {
               data-testid={`desktop-filter-${cat}`}
               aria-pressed={active}
               onClick={() => setFilterCategory(cat)}
-              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 md:py-1 font-sans text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+              className={`inline-flex min-h-[34px] md:min-h-0 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 md:py-1 font-sans text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                 active
                   ? "bg-white/[0.18] text-white ring-1 ring-inset ring-white/25 shadow-[0_2px_10px_rgba(0,0,0,0.28)]"
                   : "text-white/68 hover:bg-white/[0.09] hover:text-white"
@@ -179,10 +179,10 @@ export function DesktopIcons({ labels }: Props) {
         })}
       </div>
 
-      {/* macOS Sequoia Squircle Icon Grid — 4-col Springboard on mobile (<768px), desktop column wrap on md+ */}
+      {/* macOS Sequoia Squircle Icon Grid — 3/4-col Springboard on mobile (<768px), desktop column wrap on md+ */}
       <div
         data-testid="desktop-icon-grid"
-        className="grid w-full grid-cols-4 gap-x-2 gap-y-3.5 sm:gap-x-3 sm:gap-y-4 md:flex md:w-auto md:max-h-[calc(100vh-185px)] md:flex-col md:flex-wrap md:items-start md:gap-2.5"
+        className="grid w-full grid-cols-3 min-[380px]:grid-cols-4 gap-x-2 gap-y-3.5 sm:gap-x-3 sm:gap-y-4 md:flex md:w-auto md:max-h-[calc(100dvh-185px)] md:flex-col md:flex-wrap md:items-start md:gap-2.5"
         role="list"
         aria-label="Aura OS desktop"
       >

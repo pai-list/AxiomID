@@ -577,6 +577,57 @@ describe("middleware — legacy /passport/ subdomain 308 redirects", () => {
     expect(middleware(localReq).status).not.toBe(308);
   });
 
+  it("rewrites agency.axiomid.app root to /agency and passes through /api/, /.well-known/, and /agency paths", () => {
+    const req = makeRequest("https://agency.axiomid.app/", {
+      headers: { host: "agency.axiomid.app" },
+    });
+    const res = middleware(req);
+    expect(res.status).not.toBe(404);
+    expect(res.headers.get("x-middleware-rewrite")).toContain("/agency");
+
+    for (const pathname of ["/api/explorer", "/api/agent/orchestrate", "/.well-known/mcp.json", "/mcp.json", "/agency"]) {
+      const passReq = makeRequest(`https://agency.axiomid.app${pathname}`, {
+        headers: { host: "agency.axiomid.app" },
+      });
+      const passRes = middleware(passReq);
+      expect(passRes.headers.get("x-middleware-rewrite")).toBeNull();
+      expect(passRes.status).not.toBe(403);
+    }
+  });
+
+  it("redirects /agency on apex & www permanently (308) to https://agency.axiomid.app/ while keeping embed and localhost intact", () => {
+    for (const [host, pathname] of [
+      ["www.axiomid.app", "/agency"],
+      ["www.axiomid.app", "/agency/"],
+      ["www.axiomid.app", "/AGENCY"],
+      ["axiomid.app", "/agency"],
+    ] as const) {
+      const req = makeRequest(`https://${host}${pathname}`, {
+        headers: { host },
+      });
+      const res = middleware(req);
+      expect(res.status).toBe(308);
+      expect(res.headers.get("location")).toBe("https://agency.axiomid.app/");
+    }
+
+    const queryReq = makeRequest("https://www.axiomid.app/agency?lang=ar", {
+      headers: { host: "www.axiomid.app" },
+    });
+    const queryRes = middleware(queryReq);
+    expect(queryRes.status).toBe(308);
+    expect(queryRes.headers.get("location")).toBe("https://agency.axiomid.app/?lang=ar");
+
+    const embedReq = makeRequest("https://www.axiomid.app/agency?embed=aura", {
+      headers: { host: "www.axiomid.app" },
+    });
+    expect(middleware(embedReq).status).not.toBe(308);
+
+    const localReq = makeRequest("http://localhost:3000/agency", {
+      headers: { host: "localhost:3000" },
+    });
+    expect(middleware(localReq).status).not.toBe(308);
+  });
+
   it("redirects /passport/pai and /passport/eve permanently (308) to https://pai.axiomid.app/", () => {
     for (const pathname of ["/passport/pai", "/passport/eve", "/PASSPORT/PAI", "/passport/eve/"]) {
       const req = makeRequest(`https://www.axiomid.app${pathname}`, {

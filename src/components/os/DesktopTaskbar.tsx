@@ -227,14 +227,14 @@ export function DesktopTaskbar() {
       {/* macOS Launchpad App Launcher popup */}
       {launcherOpen && (
         <div
-          className="absolute bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100vw-1rem)] sm:w-[min(92vw,580px)] max-h-[65dvh] overflow-y-auto space-y-3 p-3.5 sm:p-4 rounded-[22px] bg-[#101422]/92 backdrop-blur-2xl border border-white/15 ring-1 ring-inset ring-white/[0.08] shadow-[0_24px_70px_rgba(0,0,0,0.75)] animate-in fade-in zoom-in-95 duration-150"
+          className="absolute bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:bottom-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100vw-1rem)] sm:w-[min(92vw,580px)] max-h-[65dvh] overflow-y-auto space-y-3 p-3.5 sm:p-4 rounded-[22px] bg-[#101422]/92 backdrop-blur-2xl border border-white/15 ring-1 ring-inset ring-white/[0.08] shadow-[0_24px_70px_rgba(0,0,0,0.75)] animate-in fade-in zoom-in-95 duration-150"
           role="menu"
           aria-label="PAI Ecosystem Launchers"
         >
           <div className="font-sans text-[11px] font-semibold uppercase tracking-wider text-white/60 px-1">
             {sectionLabels.core}
           </div>
-          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-3 min-[480px]:grid-cols-4 sm:grid-cols-5 gap-1.5">
             {LAUNCHERS.map(({ key, label, href, icon: FallbackIcon, app }) => {
               const translated = t(key);
               const fallback = key === "desktop_subdomains" ? sectionLabels.subdomainsTab : label;
@@ -367,7 +367,7 @@ export function DesktopTaskbar() {
           }
 
           return (
-            <div className="flex flex-1 min-w-0 sm:flex-initial items-center gap-1.5 overflow-x-auto px-0.5 sm:px-1">
+            <div className="flex flex-1 min-w-0 sm:flex-initial items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-0.5 sm:px-1">
               <div
                 className="flex items-center gap-1.5"
                 role="tablist"
@@ -490,7 +490,7 @@ export function DesktopTaskbar() {
             <Globe className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
             <span>{(language || "en").toUpperCase()}</span>
           </div>
-          <div className="hidden xs:flex sm:flex h-9 sm:h-10 items-center gap-1.5 sm:gap-2 rounded-xl bg-emerald-400/10 border border-emerald-400/20 px-2 sm:px-3 transition-colors hover:bg-emerald-400/15">
+          <div className="hidden sm:flex h-9 sm:h-10 items-center gap-1.5 sm:gap-2 rounded-xl bg-emerald-400/10 border border-emerald-400/20 px-2 sm:px-3 transition-colors hover:bg-emerald-400/15">
             <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${cpu === "OFFLINE" ? "bg-rose-400" : "bg-emerald-400 animate-pulse"}`} aria-hidden="true" />
             <span className="text-[11px] sm:text-xs font-mono font-medium text-emerald-300 whitespace-nowrap">
               {cpu === "OFFLINE" ? "EDGE OFFLINE" : `EDGE ${cpu ?? "…"} · LIVE`}
@@ -503,7 +503,11 @@ export function DesktopTaskbar() {
         <button
           type="button"
           aria-label="System time"
-          className="flex shrink-0 flex-col items-center justify-center rounded-xl bg-white/[0.06] px-2.5 sm:px-3.5 py-1 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          className={`${
+            (auraWindows?.windows.length ?? 0) + windowState.openApps.length > 0
+              ? "hidden min-[380px]:flex"
+              : "flex"
+          } shrink-0 flex-col items-center justify-center rounded-xl bg-white/[0.06] px-2.5 sm:px-3.5 py-1 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400`}
         >
           <span className="font-sans text-xs sm:text-sm font-semibold text-white whitespace-nowrap">{now.split(",")[1]?.trim() ?? ""}</span>
           <span className="font-sans text-[9px] sm:text-[10px] text-white/55 whitespace-nowrap">{now.split(",")[0]}</span>

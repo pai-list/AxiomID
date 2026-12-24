@@ -338,7 +338,7 @@ export function AuraAppWindow({
               onClick={onClose}
               aria-label="Close window"
               title={labels.close}
-              className={`flex h-5 w-5 md:h-3.5 md:w-3.5 items-center justify-center rounded-full ring-1 ring-black/25 transition-all duration-150 active:scale-90 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 ${
+              className={`flex h-6 w-6 md:h-3.5 md:w-3.5 items-center justify-center rounded-full ring-1 ring-black/25 transition-all duration-150 active:scale-90 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 ${
                 isActive
                   ? "bg-[#FF5F56]"
                   : "bg-white/20 group-hover/lights:bg-[#FF5F56]"
@@ -366,7 +366,7 @@ export function AuraAppWindow({
               onClick={onMinimize}
               aria-label="Minimize window"
               title={labels.minimize}
-              className={`flex h-5 w-5 md:h-3.5 md:w-3.5 items-center justify-center rounded-full ring-1 ring-black/25 transition-all duration-150 active:scale-90 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+              className={`flex h-6 w-6 md:h-3.5 md:w-3.5 items-center justify-center rounded-full ring-1 ring-black/25 transition-all duration-150 active:scale-90 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                 isActive
                   ? "bg-[#FFBD2E]"
                   : "bg-white/20 group-hover/lights:bg-[#FFBD2E]"

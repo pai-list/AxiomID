@@ -139,11 +139,15 @@ export function middleware(request: NextRequest) {
   const normalizedHost = host.replace(/:\d+$/, "").toLowerCase();
   if (
     (normalizedHost === ROOT_DOMAIN || normalizedHost === `www.${ROOT_DOMAIN}`) &&
-    (lowerPath === "/camera" || lowerPath === "/trade") &&
+    (lowerPath === "/camera" || lowerPath === "/trade" || lowerPath === "/agency") &&
     !url.searchParams.has("embed")
   ) {
     const target = new URL(
-      lowerPath === "/camera" ? "https://camera.axiomid.app/" : "https://trade.axiomid.app/",
+      lowerPath === "/camera"
+        ? "https://camera.axiomid.app/"
+        : lowerPath === "/trade"
+          ? "https://trade.axiomid.app/"
+          : "https://agency.axiomid.app/",
     );
     if (url.search) {
       target.search = url.search;
@@ -183,6 +187,20 @@ export function middleware(request: NextRequest) {
         return withCors(NextResponse.next());
       }
       url.pathname = "/trade";
+      return withCors(NextResponse.rewrite(url));
+    }
+
+    if (subdomain.toLowerCase() === "agency") {
+      if (
+        url.pathname.startsWith("/api/") ||
+        url.pathname.startsWith("/.well-known/") ||
+        url.pathname === "/agency" ||
+        url.pathname.startsWith("/agency/") ||
+        SUBDOMAIN_PASSTHROUGH_EXACT_PATHS.has(url.pathname)
+      ) {
+        return withCors(NextResponse.next());
+      }
+      url.pathname = "/agency";
       return withCors(NextResponse.rewrite(url));
     }
 
