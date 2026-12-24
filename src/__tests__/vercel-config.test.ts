@@ -176,4 +176,26 @@ describe("vercel.json — removed legacy config (regression)", () => {
   it("does not include an alias block (domain managed via Vercel dashboard)", () => {
     expect((vercelConfig as Record<string, unknown>).alias).toBeUndefined();
   });
+
+  it("does not include legacy crons block (migrated to Vercel Schedules to prevent double runs)", () => {
+    expect((vercelConfig as Record<string, unknown>).crons).toBeUndefined();
+  });
+});
+
+describe("vercel.json — Vercel Schedules (migrated from legacy crons)", () => {
+  it("defines daily-sync schedule with explicit GET requestMethod", () => {
+    expect(vercelConfig.schedules["daily-sync"]).toEqual({
+      schedule: "0 0 * * *",
+      path: "/api/sync",
+      requestMethod: "GET",
+    });
+  });
+
+  it("defines daily-review schedule with explicit GET requestMethod", () => {
+    expect(vercelConfig.schedules["daily-review"]).toEqual({
+      schedule: "0 3 * * *",
+      path: "/api/daily-review",
+      requestMethod: "GET",
+    });
+  });
 });
