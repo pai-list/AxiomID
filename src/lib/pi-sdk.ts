@@ -181,25 +181,90 @@ function safeGetHostname(urlStr: string): string {
   }
 }
 
+function isSandboxHost(host: string): boolean {
+  return host === "sandbox.minepi.com" || host.endsWith(".sandbox.minepi.com");
+}
+
+/**
+ * Returns `true` when the current page (or its outermost same-origin AuraOS
+ * host window) is loaded inside Pi's Desktop Sandbox iframe
+ * (`https://sandbox.minepi.com`).
+ *
+ * Verified against `https://sdk.minepi.com/pi-sdk.js`:
+ * `getHostPlatformURL()` returns `"https://sandbox.minepi.com"` ONLY when
+ * `Pi.init({ version: "2.0", sandbox: true })` is called, and
+ * `"https://app-cdn.minepi.com"` (or the `pinet.com` origin) when `sandbox: false`.
+ */
+export function isPiSandboxIframe(): boolean {
+  if (typeof window === "undefined") return false;
+  const targets: Window[] = [window];
+  const hostWin = getPiHostWindow();
+  if (hostWin && hostWin !== window) targets.push(hostWin);
+
+  for (const target of targets) {
+    try {
+      if (target.self === target.top) continue;
+      const doc = target === window && typeof document !== "undefined" ? document : target.document;
+      const referrer = doc?.referrer || "";
+      if (referrer && isSandboxHost(safeGetHostname(referrer))) {
+        return true;
+      }
+      const ancestors = (target.location as (Location & { ancestorOrigins?: DOMStringList }) | undefined)?.ancestorOrigins;
+      if (ancestors && ancestors.length > 0) {
+        for (let i = 0; i < ancestors.length; i++) {
+          if (isSandboxHost(safeGetHostname(ancestors[i]))) {
+            return true;
+          }
+        }
+      }
+    } catch {
+      // Ignore cross-origin frame access errors
+    }
+  }
+  return false;
+}
+
+/**
+ * Determines whether `Pi.init({ version: "2.0", sandbox })` should enable
+ * Pi Desktop Sandbox transport (`sandbox: true` -> `https://sandbox.minepi.com`).
+ *
+ * Critical Pi SDK v2 invariant:
+ * - Inside Pi Desktop Sandbox iframe (`sandbox.minepi.com`) -> MUST be `true`.
+ * - Inside real Pi Browser (both Pi Testnet and Pi Mainnet apps) -> MUST be `false`.
+ *   Testnet vs Mainnet in Pi Browser is controlled exclusively by the Pi Developer
+ *   Portal app configuration and `PI_API_KEY`, never by `Pi.init({ sandbox: true })`.
+ */
 export function determineSandboxMode(): boolean {
   if (typeof window === "undefined" || !window.location) return false;
   if ((window as unknown as { __E2E_NO_SANDBOX__?: boolean }).__E2E_NO_SANDBOX__ === true) return false;
 
-  // 1. Configuration-driven: NEXT_PUBLIC_PI_NETWORK=testnet|mainnet
-  //    Canonical way to set the network. Independent of hostname.
-  const network = process.env.NEXT_PUBLIC_PI_NETWORK;
-  if (network === "testnet" || network === "Testnet") return true;
-  if (network === "mainnet" || network === "Mainnet") return false;
+  // 1. Desktop Pi Sandbox iframe (`sandbox.minepi.com`) ALWAYS requires `sandbox: true`
+  if (isPiSandboxIframe()) {
+    return true;
+  }
 
-  // 2. Legacy override: NEXT_PUBLIC_PI_SANDBOX=true|false
+  // 2. Real Pi Browser / PiNet ALWAYS requires `sandbox: false` — even when
+  //    `NEXT_PUBLIC_PI_NETWORK=testnet` or `NEXT_PUBLIC_PI_SANDBOX=true`.
+  if (checkPiBrowser()) {
+    return false;
+  }
+
+  // 3. Explicit URL query override (`?sandbox=true` / `?sandbox=false`) for local testing
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const sandboxParam = params.get("sandbox");
+    if (sandboxParam === "true") return true;
+    if (sandboxParam === "false") return false;
+  } catch {}
+
+  // 4. Explicit SDK sandbox env override (decoupled from NEXT_PUBLIC_PI_NETWORK)
   if (process.env.NEXT_PUBLIC_PI_SANDBOX !== undefined) {
     return process.env.NEXT_PUBLIC_PI_SANDBOX === "true";
   }
 
-  const hostname = window.location.hostname.toLowerCase();
+  const hostname = (window.location.hostname || "").toLowerCase();
 
-  // 3. Fallback: hostname-based detection for local dev without env vars
-  //    Production domains default to mainnet.
+  // 5. Production domains default to `sandbox: false`
   if (
     hostname === "axiomid.app" ||
     hostname.endsWith(".axiomid.app") ||
@@ -229,58 +294,7 @@ export function determineSandboxMode(): boolean {
   if (hostname.includes("staging")) {
     return true;
   }
-  try {
-    if (window.self !== window.top) {
-      const referrer = document.referrer || "";
-      if (referrer) {
-        const referrerHost = safeGetHostname(referrer);
-        if (
-          referrerHost === "sandbox.minepi.com" ||
-          referrerHost.endsWith(".sandbox.minepi.com")
-        ) {
-          return true;
-        }
-      }
-    }
-  } catch {}
-  try {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("sandbox") === "true") {
-      return true;
-    }
-  } catch {}
-  return false;
-}
 
-/**
- * Returns `true` when the current page is loaded in a Pi sandbox iframe.
- * The sandbox parent sends a postMessage to the SDK that sets internal
- * state (Prod: true).  If we also pass sandbox: true to Pi.init(), the
- * two signals conflict and the SDK discards the connection.
- *
- * When this returns true, ensurePiInitialized should pass sandbox: false
- * to Pi.init() and let the parent's postMessage drive the SDK's mode.
- */
-function isPiSandboxIframe(): boolean {
-  if (typeof window === "undefined" || typeof document === "undefined") return false;
-  const targets: Window[] = [window];
-  const hostWin = getPiHostWindow();
-  if (hostWin && hostWin !== window) targets.push(hostWin);
-
-  for (const target of targets) {
-    try {
-      if (target.self === target.top) continue;
-      const doc = target === window ? document : target.document;
-      const referrer = doc?.referrer || "";
-      if (!referrer) continue;
-      const host = safeGetHostname(referrer);
-      if (host === "sandbox.minepi.com" || host.endsWith(".sandbox.minepi.com")) {
-        return true;
-      }
-    } catch {
-      // Ignore cross-origin frame access errors
-    }
-  }
   return false;
 }
 
@@ -309,9 +323,7 @@ export async function ensurePiInitialized(pushLog?: (msg: string) => void): Prom
   if (!alreadyInit) {
     try {
       pushLog?.("Initializing Pi SDK v2.0...");
-      // ponytail: defer to the sandbox parent's postMessage when in an iframe
-      // so the SDK doesn't receive conflicting sandbox=true + Prod=true signals.
-      const sandbox = isPiSandboxIframe() ? false : determineSandboxMode();
+      const sandbox = determineSandboxMode();
       piInstance.init({
         version: "2.0",
         sandbox,
@@ -369,6 +381,12 @@ export function checkPiBrowser(): boolean {
           const referrerHost = safeGetHostname(referrer);
           if (isPiHostDomain(referrerHost)) return true;
         }
+        const ancestors = (target.location as (Location & { ancestorOrigins?: DOMStringList }) | undefined)?.ancestorOrigins;
+        if (ancestors && ancestors.length > 0) {
+          for (let i = 0; i < ancestors.length; i++) {
+            if (isPiHostDomain(safeGetHostname(ancestors[i]))) return true;
+          }
+        }
       }
     } catch {}
     try {
@@ -408,6 +426,7 @@ export async function connectPi(pushLog?: (msg: string) => void): Promise<PiSdkA
       pushLog?.("[DEBUG] Pi SDK loaded successfully");
       pushLog?.(`[DEBUG] Sandbox mode: ${determineSandboxMode()}`);
       pushLog?.("[DEBUG] Environment variables check:");
+      pushLog?.(`[DEBUG]   NEXT_PUBLIC_PI_NETWORK: ${process.env.NEXT_PUBLIC_PI_NETWORK ?? "not set"}`);
       pushLog?.(`[DEBUG]   NEXT_PUBLIC_PI_SANDBOX: ${process.env.NEXT_PUBLIC_PI_SANDBOX ?? "not set"}`);
       pushLog?.(`[DEBUG]   NEXT_PUBLIC_PI_OAUTH_CLIENT_ID: ${process.env.NEXT_PUBLIC_PI_OAUTH_CLIENT_ID ? "set" : "not set"}`);
       pushLog?.("[DEBUG] Requesting Pi authentication token...");
@@ -580,8 +599,9 @@ function assertPiSdkLoaded(): void {
 export async function runWalletTest(pushLog?: (msg: string) => void): Promise<void> {
   assertPiSdkLoaded();
   try {
-    if (typeof window !== "undefined" && typeof window.Pi?.authenticate === "function") {
-      const result = await window.Pi.authenticate(["username"], (payment: PiPaymentDTO) => {
+    const hostWin = getPiHostWindow() ?? (typeof window !== "undefined" ? window : null);
+    if (hostWin && typeof hostWin.Pi?.authenticate === "function") {
+      const result = await hostWin.Pi.authenticate(["username"], (payment: PiPaymentDTO) => {
         logger.info("[Pi Wallet Test] Incomplete payment found:", payment);
       }) as unknown as PiSdkAuthResult;
       pushLog?.(`Wallet test passed: ${result?.user?.username || result?.user?.uid || "unknown"}`);
@@ -617,6 +637,7 @@ function extractApiErrorMessage(body: unknown, fallback: string): string {
 
 export async function createPiPayment(amount: number, memo: string, metadata?: Record<string, unknown>): Promise<string> {
   assertPiSdkLoaded();
+  const hostWin = getPiHostWindow() ?? window;
   const token = readStoredPiToken();
 
   return new Promise((resolve, reject) => {
@@ -633,7 +654,7 @@ export async function createPiPayment(amount: number, memo: string, metadata?: R
     };
 
     try {
-      window.Pi!.createPayment(
+      hostWin.Pi!.createPayment(
         {
           amount,
           memo,
@@ -722,11 +743,13 @@ export async function createPiPayment(amount: number, memo: string, metadata?: R
 export async function showRewardedAd(pushLog?: (msg: string) => void): Promise<{ success: boolean; adId?: string }> {
   assertPiSdkLoaded();
   try {
-    if (typeof window !== "undefined" && typeof window.Pi?.Ads?.showAd === "function") {
+    const hostWin = getPiHostWindow() ?? (typeof window !== "undefined" ? window : null);
+    const pi = hostWin?.Pi;
+    if (pi && typeof pi.Ads?.showAd === "function") {
       pushLog?.("Initializing rewarded ad request...");
 
-      if (typeof window.Pi.nativeFeaturesList === "function") {
-        const supportedFeatures = await window.Pi.nativeFeaturesList().catch(() => null);
+      if (typeof pi.nativeFeaturesList === "function") {
+        const supportedFeatures = await pi.nativeFeaturesList().catch(() => null);
         if (Array.isArray(supportedFeatures) && !supportedFeatures.includes("ad_network")) {
           throw new PiSdkError(
             PiSdkErrorCode.SDK_NOT_AVAILABLE,
@@ -736,12 +759,12 @@ export async function showRewardedAd(pushLog?: (msg: string) => void): Promise<{
       }
 
       // Pi SDK v2 returns `{ type: "rewarded", ready: boolean }` (while older mocks may return boolean).
-      const readyResult = await window.Pi.Ads.isAdReady("rewarded");
+      const readyResult = await pi.Ads.isAdReady("rewarded");
       const isReady = typeof readyResult === "boolean" ? readyResult : Boolean(readyResult?.ready);
 
       if (!isReady) {
         pushLog?.("Ad not cached. Requesting ad load...");
-        const requestResult = await window.Pi.Ads.requestAd("rewarded");
+        const requestResult = await pi.Ads.requestAd("rewarded");
         if (
           requestResult &&
           typeof requestResult === "object" &&
@@ -756,7 +779,7 @@ export async function showRewardedAd(pushLog?: (msg: string) => void): Promise<{
       }
 
       pushLog?.("Displaying rewarded ad...");
-      const response = await window.Pi.Ads.showAd("rewarded");
+      const response = await pi.Ads.showAd("rewarded");
 
       if (response.result === "AD_REWARDED") {
         pushLog?.(`Ad watched successfully! adId: ${response.adId || "none"}`);

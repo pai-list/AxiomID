@@ -929,3 +929,74 @@ describe("useWalletAuth — connectWallet OAuth redirect when Pi SDK unavailable
     expect(params.setError).not.toHaveBeenCalledWith(expect.any(String));
   });
 });
+
+describe("useWalletAuth — sandbox dev-token production guard", () => {
+  const originalNodeEnv = process.env.NODE_ENV;
+  let mockFetch: jest.Mock;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    localStorage.clear();
+    mockFetch = jest.fn();
+    global.fetch = mockFetch;
+    mockCheckPiBrowser.mockReturnValue(false);
+    mockDetermineSandboxMode.mockReturnValue(true);
+    mockGetPiOAuthClientId.mockReturnValue(null);
+  });
+
+  afterEach(() => {
+    process.env.NODE_ENV = originalNodeEnv;
+    jest.useRealTimers();
+  });
+
+  it("never fetches /api/sandbox/dev-token in production even when determineSandboxMode() is true", async () => {
+    jest.useFakeTimers();
+    process.env.NODE_ENV = "production";
+    const sdkError = new PiSdkError(PiSdkErrorCode.NOT_IN_PI_BROWSER, "Not in Pi Browser");
+    mockConnectPi.mockRejectedValueOnce(sdkError);
+
+    const params = makeAuthParams();
+    const { result } = renderHook(() => useWalletAuth(params));
+
+    await act(async () => {
+      await result.current.connectWallet();
+    });
+
+    expect(mockFetch).not.toHaveBeenCalledWith("/api/sandbox/dev-token");
+    expect(mockConnectPi).toHaveBeenCalledTimes(1);
+    expect(params.setError).toHaveBeenCalledWith(
+      expect.stringContaining("Pi Browser required")
+    );
+  });
+
+  it("fetches /api/sandbox/dev-token only in development mode when outside Pi Browser and in sandbox mode", async () => {
+    process.env.NODE_ENV = "development";
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: { token: "local-dev-sandbox-token" } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          userId: "sandbox-developer",
+          walletAddress: "pi:sandbox-developer",
+          xp: 0,
+          tier: "Visitor",
+          trustScore: 0,
+          createdAt: new Date().toISOString(),
+        }),
+      });
+
+    const params = makeAuthParams();
+    const { result } = renderHook(() => useWalletAuth(params));
+
+    await act(async () => {
+      await result.current.connectWallet();
+    });
+
+    expect(mockFetch).toHaveBeenCalledWith("/api/sandbox/dev-token");
+    expect(mockConnectPi).not.toHaveBeenCalled();
+    expect(params.setUser).toHaveBeenCalled();
+  });
+});

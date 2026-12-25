@@ -115,7 +115,9 @@ export function DeployStep({
                     {t("Network", "الشبكة", "网络")}
                   </span>
                   <span className="font-mono text-xs text-white/60">
-                    {determineSandboxMode() || typeof window === "undefined"
+                    {process.env.NEXT_PUBLIC_PI_NETWORK?.toLowerCase() === "testnet" ||
+                    determineSandboxMode() ||
+                    typeof window === "undefined"
                       ? "Pi Testnet"
                       : "Pi Mainnet"}
                   </span>

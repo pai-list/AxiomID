@@ -80,7 +80,7 @@ export function useWalletAuth({
     try {
       if (typeof window !== "undefined") {
         let result;
-        if (!checkPiBrowser() && determineSandboxMode() && process.env.NODE_ENV !== "test") {
+        if (!checkPiBrowser() && determineSandboxMode() && process.env.NODE_ENV === "development") {
           pushLog("⚠️ Standard browser detected in Sandbox/Dev mode.");
           pushLog("Fetching sandbox dev token from server...");
 
