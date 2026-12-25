@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode } from "react";
 import { getLevelProgress, getNextLevelXP } from "@/lib/tiers";
-import { checkPiBrowser, ensurePiInitialized, isSameOriginChildFrame } from "@/lib/pi-sdk";
+import { checkPiBrowser, ensurePiInitialized, getPiHostWindow, isSameOriginChildFrame } from "@/lib/pi-sdk";
 import { logger } from "@/lib/logger";
 import { User, getStoredWallet, getLocalStorageItem, removeLocalStorageItem, mapApiUser } from "./wallet-types";
 import { setSovereignBadge } from "@/lib/pwa-badging";
@@ -191,10 +191,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     let checkInterval: ReturnType<typeof setInterval> | undefined;
 
     const initPiSdk = () => {
-      if (typeof window !== "undefined" && window.Pi) {
-        void ensurePiInitialized().catch((err: unknown) => {
-          logger.error("Failed to initialize Pi SDK:", err);
-        });
+      if (typeof window !== "undefined") {
+        const hostWin = getPiHostWindow() ?? window;
+        if (hostWin.Pi) {
+          void ensurePiInitialized().catch((err: unknown) => {
+            logger.error("Failed to initialize Pi SDK:", err);
+          });
+        }
       }
     };
 
