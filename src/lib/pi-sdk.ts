@@ -301,7 +301,10 @@ export function determineSandboxMode(): boolean {
 export async function ensurePiInitialized(pushLog?: (msg: string) => void): Promise<unknown> {
   if (typeof window === "undefined") return null;
   const hostWin = getPiHostWindow() ?? window;
-  const win = hostWin as unknown as { Pi?: { init: (args: { version: string; sandbox: boolean }) => void } };
+  const win = hostWin as unknown as {
+    Pi?: { init: (args: { version: string; sandbox: boolean }) => void };
+    __AXIOM_PI_SDK_INIT__?: boolean;
+  };
 
   if (process.env.NODE_ENV === "test" && win.Pi) {
     return win.Pi;
@@ -318,7 +321,7 @@ export async function ensurePiInitialized(pushLog?: (msg: string) => void): Prom
   }
 
   const piInstance = Pi as { init: (args: { version: string; sandbox: boolean }) => void };
-  const alreadyInit = isInitialized && initializedWindows.has(hostWin);
+  const alreadyInit = Boolean(win.__AXIOM_PI_SDK_INIT__) || (isInitialized && initializedWindows.has(hostWin));
 
   if (!alreadyInit) {
     try {
@@ -330,12 +333,14 @@ export async function ensurePiInitialized(pushLog?: (msg: string) => void): Prom
       });
       isInitialized = true;
       initializedWindows.add(hostWin);
+      win.__AXIOM_PI_SDK_INIT__ = true;
       pushLog?.("Pi SDK initialized successfully.");
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       if (errMsg.includes("already initialized")) {
         isInitialized = true;
         initializedWindows.add(hostWin);
+        win.__AXIOM_PI_SDK_INIT__ = true;
         pushLog?.("Pi SDK was already initialized.");
       } else {
         // A genuine init failure: surface it instead of returning an
@@ -517,6 +522,7 @@ export async function connectPi(pushLog?: (msg: string) => void): Promise<PiSdkA
           isInitialized = false;
           const hostWin = getPiHostWindow() ?? window;
           initializedWindows.delete(hostWin);
+          delete (hostWin as unknown as { __AXIOM_PI_SDK_INIT__?: boolean }).__AXIOM_PI_SDK_INIT__;
           await ensurePiInitialized(pushLog);
           result = await authenticateWithTimeout() as typeof result;
         } else {

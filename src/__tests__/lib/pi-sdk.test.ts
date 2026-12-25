@@ -597,6 +597,36 @@ describe('pi-sdk', () => {
       expect(initMock).toHaveBeenCalledWith({ version: '2.0', sandbox: true });
     });
 
+    it('skips duplicate Pi.init() when AuraOS host window is already initialized across iframe module instances', async () => {
+      const initMock = jest.fn();
+      const hostWin: Record<string, unknown> = {
+        Pi: { init: initMock },
+        __AXIOM_PI_SDK_INIT__: true,
+        self: {},
+        top: {},
+        location: { origin: 'https://axiomid.app', hostname: 'axiomid.app', search: '' },
+        document: { referrer: 'https://sandbox.minepi.com/app' },
+      };
+      hostWin.parent = hostWin;
+
+      const childWin = {
+        self: {},
+        top: {},
+        parent: hostWin,
+        location: { origin: 'https://axiomid.app', hostname: 'axiomid.app', search: '?embed=aura' },
+        document: { referrer: 'https://axiomid.app/' },
+      };
+
+      g.window = childWin as unknown as MutableGlobals['window'];
+      g.document = childWin.document;
+      g.navigator = { userAgent: 'Mozilla/5.0' };
+
+      const { ensurePiInitialized } = await import('@/lib/pi-sdk');
+      await ensurePiInitialized();
+
+      expect(initMock).not.toHaveBeenCalled();
+    });
+
     it('returns false on axiomid.app in standard browser even when NEXT_PUBLIC_PI_NETWORK=testnet', async () => {
       process.env.NEXT_PUBLIC_PI_NETWORK = 'testnet';
       process.env.NEXT_PUBLIC_PI_SANDBOX = 'false';
