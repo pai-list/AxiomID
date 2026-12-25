@@ -283,6 +283,23 @@ describe('pi-sdk', () => {
 
       delete g.window.Pi;
     });
+
+    it('preserves real error message from cross-frame Error-like rejections instead of collapsing to Unknown error', async () => {
+      // Errors thrown on a parent AuraOS window (`hostWin.Error`) fail `err instanceof Error`
+      // inside a child iframe realm. connectPi() must still surface `.message`.
+      g.window = g.window || {};
+      g.window.Pi = {
+        authenticate: jest.fn().mockRejectedValue({
+          name: 'Error',
+          message: 'Authentication failed.',
+        }),
+      };
+      const pushLog = jest.fn();
+
+      await expect(connectPi(pushLog)).rejects.toThrow('Pi authentication failed: Authentication failed.');
+
+      delete g.window.Pi;
+    });
   });
 
   describe('checkPiBrowser', () => {

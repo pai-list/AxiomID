@@ -170,6 +170,16 @@ export function loadPiSdk(): Promise<unknown> {
   });
 }
 
+function extractErrorMessage(err: unknown, fallback = "Unknown error"): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (typeof err === "object" && err !== null && "message" in err) {
+    const msg = (err as { message?: unknown }).message;
+    if (typeof msg === "string" && msg.trim().length > 0) return msg;
+  }
+  if (typeof err === "string" && err.trim().length > 0) return err;
+  return fallback;
+}
+
 function safeGetHostname(urlStr: string): string {
   try {
     if (!urlStr || (!urlStr.startsWith("http://") && !urlStr.startsWith("https://"))) {
@@ -336,7 +346,7 @@ export async function ensurePiInitialized(pushLog?: (msg: string) => void): Prom
       win.__AXIOM_PI_SDK_INIT__ = true;
       pushLog?.("Pi SDK initialized successfully.");
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = extractErrorMessage(err, String(err));
       if (errMsg.includes("already initialized")) {
         isInitialized = true;
         initializedWindows.add(hostWin);
@@ -515,7 +525,7 @@ export async function connectPi(pushLog?: (msg: string) => void): Promise<PiSdkA
         result = await authenticateWithTimeout() as typeof result;
         pushLog?.("[DEBUG] Pi.authenticate() returned successfully");
       } catch (authErr) {
-        const authMsg = authErr instanceof Error ? authErr.message : String(authErr);
+        const authMsg = extractErrorMessage(authErr, String(authErr));
         pushLog?.(`[DEBUG] Authentication error: ${authMsg}`);
         if (/not\s*initialized|init\(\)/i.test(authMsg)) {
           pushLog?.("[DEBUG] Pi SDK reported not initialized — re-initializing and retrying...");
@@ -576,7 +586,7 @@ export async function connectPi(pushLog?: (msg: string) => void): Promise<PiSdkA
       pushLog?.(`[DEBUG] PiSdkError: ${error.code} - ${error.message}`);
       throw error;
     }
-    const message = error instanceof Error ? error.message : "Unknown error";
+    const message = extractErrorMessage(error, "Unknown error");
     pushLog?.(`[DEBUG] Generic error: ${message}`);
     pushLog?.(`Auth error: ${message}`);
     throw new PiSdkError(
@@ -618,7 +628,7 @@ export async function runWalletTest(pushLog?: (msg: string) => void): Promise<vo
       "Pi Browser required for wallet test"
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Wallet test failed";
+    const message = extractErrorMessage(error, "Wallet test failed");
     pushLog?.(`Wallet test failed: ${message}`);
     throw error;
   }
@@ -722,7 +732,7 @@ export async function createPiPayment(amount: number, memo: string, metadata?: R
             rejectOnce(
               new PiSdkError(
                 PiSdkErrorCode.GENERIC_ERROR,
-                `Payment failed: ${error.message}`,
+                `Payment failed: ${extractErrorMessage(error, "Payment error")}`,
                 error
               )
             );
@@ -739,7 +749,7 @@ export async function createPiPayment(amount: number, memo: string, metadata?: R
         }
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = extractErrorMessage(err, String(err));
       logger.error("[Pi Payment] createPayment invocation failed:", err);
       rejectOnce(new PiSdkError(PiSdkErrorCode.GENERIC_ERROR, `Payment failed: ${msg}`, err));
     }
@@ -805,7 +815,7 @@ export async function showRewardedAd(pushLog?: (msg: string) => void): Promise<{
       "Pi Browser and SDK required to display ads"
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Ad display failed";
+    const message = extractErrorMessage(error, "Ad display failed");
     pushLog?.(`Ad error: ${message}`);
     throw error;
   }

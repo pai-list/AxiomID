@@ -85,6 +85,9 @@ describe("vercel.json — global security headers on /(.*)", () => {
     expect(csp).toContain("sandbox.minepi.com");
     expect(csp).toContain("app-cdn.minepi.com");
     expect(csp).toContain("*.minepi.com");
+    expect(csp).toContain("https://socialchain.app");
+    expect(csp).toContain("https://*.socialchain.app");
+    expect(csp).toContain("https://*.pinet.com");
     expect(csp).toContain("https://nano-banana-cam-20b129f6b2088fb9.v0.build");
     expect(csp).toContain("img-src 'self' data: blob: https:");
     expect(csp).toContain("media-src 'self' blob:");
