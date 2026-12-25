@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useWallet } from "../../context/wallet-context";
@@ -76,6 +76,7 @@ const SIDEBAR_TABS: { id: SidebarTab; icon: typeof User; labelKey: string; fallb
 export default function SettingsPage() {
   const { user, isConnecting, error: walletError, isPiBrowser, piAccessToken, connectWallet, disconnectWallet, claimAction, refreshUser } = useWallet();
   const { t, language } = useLanguage();
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<SidebarTab>("profile");
   const [showPiFallback, setShowPiFallback] = useState(false);
   const [verifyingPiKyc, setVerifyingPiKyc] = useState(false);
@@ -99,7 +100,7 @@ export default function SettingsPage() {
   const vcDialogRef = useRef<HTMLDialogElement>(null);
 
   const { data: statusDetails, isLoading: detailsLoading, refetch: refetchStatus } = useQuery<StatusDetails>({
-    queryKey: ["user-status"],
+    queryKey: ["user-status", user?.id ?? null],
     queryFn: async () => {
       const storedToken = typeof window !== "undefined" ? localStorage.getItem("pi_access_token") : null;
       const headers: Record<string, string> = {};
@@ -389,12 +390,26 @@ export default function SettingsPage() {
   const isAr = language === "ar";
   const resolvedDid = user ? (user.did || createUserDid(user.id)) : "";
 
+  const handleSignOut = async () => {
+    queryClient.removeQueries({ queryKey: ["user-status"] });
+    await disconnectWallet();
+  };
+
   const handleCopyDid = async () => {
     if (!resolvedDid) return;
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+      toast.error(
+        pickLocale(language, {
+          en: "Clipboard is unavailable in this browser",
+          ar: "الحافظة غير متاحة في هذا المتصفح",
+          zh: "当前浏览器不支持剪贴板",
+          hi: "इस ब्राउज़र में क्लिपबोर्ड उपलब्ध नहीं है",
+        }),
+      );
+      return;
+    }
     try {
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(resolvedDid);
-      }
+      await navigator.clipboard.writeText(resolvedDid);
       setDidCopied(true);
       toast.success(
         pickLocale(language, {
@@ -689,7 +704,7 @@ export default function SettingsPage() {
           </div>
           <button
             type="button"
-            onClick={() => void disconnectWallet()}
+            onClick={() => void handleSignOut()}
             aria-label={pickLocale(language, {
               en: "Sign Out",
               ar: "تسجيل الخروج",
@@ -765,7 +780,7 @@ export default function SettingsPage() {
               <div className="hidden lg:block pt-3 mt-2 border-t border-glass w-full">
                 <button
                   type="button"
-                  onClick={() => void disconnectWallet()}
+                  onClick={() => void handleSignOut()}
                   className="w-full min-h-[42px] flex items-center gap-2.5 px-3.5 py-2 rounded-xl font-sans text-xs text-white/55 hover:text-rose-200 hover:bg-rose-500/10 border border-transparent hover:border-rose-400/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
                 >
                   <LogOut className="w-4 h-4 shrink-0" />
@@ -1243,7 +1258,7 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     data-testid="settings-sign-out-btn"
-                    onClick={() => void disconnectWallet()}
+                    onClick={() => void handleSignOut()}
                     className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-5 py-2.5 font-sans text-xs font-semibold text-white/85 hover:border-rose-400/35 hover:bg-rose-500/15 hover:text-rose-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
                   >
                     <LogOut className="w-4 h-4" />

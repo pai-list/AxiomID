@@ -62,15 +62,31 @@ export function DeployStep({
     delegatedPassport?.humanDid || humanDid || user?.did || user?.agent?.id || "did:axiom:…";
 
   const handleCopyDid = async () => {
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+      toast.error(
+        t(
+          "Clipboard is unavailable",
+          "الحافظة غير متاحة",
+          "剪贴板不可用",
+          "क्लिपबोर्ड उपलब्ध नहीं है"
+        )
+      );
+      return;
+    }
     try {
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(resolvedDid);
-      }
+      await navigator.clipboard.writeText(resolvedDid);
       setDidCopied(true);
       toast.success(t("DID copied", "تم نسخ المعرّف DID", "已复制 DID", "DID कॉपी हो गया"));
       setTimeout(() => setDidCopied(false), 2000);
     } catch {
-      // Ignore clipboard denials
+      toast.error(
+        t(
+          "Could not copy DID",
+          "تعذر نسخ المعرّف DID",
+          "无法复制 DID",
+          "DID कॉपी नहीं हो सका"
+        )
+      );
     }
   };
 
@@ -112,7 +128,7 @@ export function DeployStep({
                   key={preset}
                   type="button"
                   onClick={() => setAgentName(preset)}
-                  className={`min-h-[32px] rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                  className={`min-h-[32px] rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue ${
                     agentName === preset
                       ? "border-electric-blue/45 bg-electric-blue/15 text-blue-200"
                       : "border-white/10 bg-white/[0.03] text-white/60 hover:bg-white/[0.08] hover:text-white"
@@ -256,7 +272,7 @@ export function DeployStep({
                     type="button"
                     onClick={() => void handleCopyDid()}
                     aria-label={t("Copy DID", "نسخ المعرّف DID", "复制 DID", "DID कॉपी करें")}
-                    className="p-1 rounded hover:bg-white/10 text-white/60 hover:text-white transition-colors shrink-0"
+                    className="p-1 rounded hover:bg-white/10 text-white/60 hover:text-white transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
                   >
                     {didCopied ? (
                       <Check className="w-3.5 h-3.5 text-emerald-400" />
