@@ -31,10 +31,25 @@ import { DeployStep, type DelegatedPassportInfo } from "@/components/claim/Deplo
 
 
 const steps = [
-  { id: 1, labelKey: "connect", icon: Wallet },
-  { id: 2, labelKey: "verify", icon: Shield },
-  { id: 3, labelKey: "deploy", icon: Rocket },
-];
+  {
+    id: 1,
+    labelKey: "connect",
+    icon: Wallet,
+    labels: { en: "Connect", ar: "الربط", zh: "连接", hi: "जोड़ें" },
+  },
+  {
+    id: 2,
+    labelKey: "verify",
+    icon: Shield,
+    labels: { en: "Verify", ar: "التحقق", zh: "验证", hi: "सत्यापित" },
+  },
+  {
+    id: 3,
+    labelKey: "deploy",
+    icon: Rocket,
+    labels: { en: "Activate", ar: "التفعيل", zh: "激活", hi: "सक्रिय" },
+  },
+] as const;
 
 // Activation price in Pi — a real testnet payment powers the Developer
 // Portal's final verification step (10/10).
@@ -83,6 +98,7 @@ export default function ClaimPage() {
   );
   const [deployed, setDeployed] = useState(false);
   const [isDeploying, setIsDeploying] = useState(false);
+  const [deployStage, setDeployStage] = useState<"idle" | "payment" | "creating" | "activating">("idle");
   const [activationPaid, setActivationPaid] = useState(false);
   const [agentName, setAgentName] = useState("My Agent");
 
@@ -94,7 +110,8 @@ export default function ClaimPage() {
   const { user, connectWallet, isConnecting, isPiBrowser, createAgent, activateAgent, piAccessToken, connectDemo } = useWallet();
   const { language } = useLanguage();
 
-  const t = (en: string, ar: string, zh: string) => (language === "en" ? en : language === "ar" ? ar : zh);
+  const t = (en: string, ar: string, zh: string, hi?: string) =>
+    language === "en" ? en : language === "ar" ? ar : language === "zh" ? zh : (hi ?? en);
 
 
   const nextStep = () => {
@@ -251,18 +268,21 @@ export default function ClaimPage() {
       // Web2/Web3 user already proved Pi KYC via Pi Sign-In + PiVerify outside
       // Pi Browser (where window.Pi.createPayment does not exist).
       if (!isDemo && !activationPaid && !skipPaymentForPiVerify) {
+        setDeployStage("payment");
         if (!(await payActivation(name))) {
-          toast.error(t("Payment failed — agent not activated", "فشل الدفع — لم يتم تفعيل الوكيل", "支付失败 — 代理未激活"));
+          toast.error(t("Payment failed — agent not activated", "فشل الدفع — لم يتم تفعيل الوكيل", "支付失败 — 代理未激活", "भुगतान विफल — एजेंट सक्रिय नहीं हुआ"));
           return;
         }
         setActivationPaid(true);
       }
 
+      setDeployStage("creating");
       const created = isDemo || await createAgent(name);
       if (!created) {
-        toast.error(t("Agent creation failed", "فشل إنشاء الوكيل", "代理创建失败"));
+        toast.error(t("Agent creation failed", "فشل إنشاء الوكيل", "代理创建失败", "एजेंट निर्माण विफल रहा"));
         return;
       }
+      setDeployStage("activating");
       const activated = isDemo || await activateAgent();
       if (activated) {
         if (!isDemo) {
@@ -296,7 +316,7 @@ export default function ClaimPage() {
           }
         }
         setDeployed(true);
-        toast.success(t("Agent deployed successfully", "تم نشر وتفعيل الوكيل بنجاح", "代理部署成功"));
+        toast.success(t("Agent deployed successfully", "تم نشر وتفعيل الوكيل بنجاح", "代理部署成功", "एजेंट सफलतापूर्वक सक्रिय हो गया"));
         confetti({
           particleCount: 150,
           spread: 70,
@@ -305,13 +325,14 @@ export default function ClaimPage() {
           disableForReducedMotion: true,
         });
       } else {
-        toast.error(t("Agent activation failed", "فشل تفعيل الوكيل", "代理激活失败"));
+        toast.error(t("Agent activation failed", "فشل تفعيل الوكيل", "代理激活失败", "एजेंट सक्रियण विफल रहा"));
       }
     } catch (err) {
       logger.error("Deployment failed:", err);
-      toast.error(t("Deployment failed", "فشل عملية النشر", "部署失败"));
+      toast.error(t("Deployment failed", "فشل عملية النشر", "部署失败", "तैनाती विफल रही"));
     } finally {
       setIsDeploying(false);
+      setDeployStage("idle");
     }
   };
 
@@ -336,7 +357,7 @@ export default function ClaimPage() {
       <Header />
       <DevModeBanner />
 
-      <main className="relative z-10 pt-28 pb-20 px-4 sm:px-6">
+      <main dir={language === "ar" ? "rtl" : "ltr"} className="relative z-10 pt-20 sm:pt-28 pb-16 sm:pb-20 px-3 sm:px-6">
         <div className="max-w-2xl mx-auto">
 
 
@@ -344,16 +365,17 @@ export default function ClaimPage() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-center mb-12"
+            className="text-center mb-8 sm:mb-10"
           >
-            <h1 className="text-4xl sm:text-5xl font-sans font-bold mb-3 bg-gradient-to-r from-white via-electric-blue to-neon-green bg-clip-text text-transparent">
-              {t("Claim Your Identity", "احمل هويتك", "认领您的身份")}
+            <h1 className="text-3xl sm:text-5xl font-sans font-bold mb-2.5 bg-gradient-to-r from-white via-electric-blue to-neon-green bg-clip-text text-transparent">
+              {t("Claim Your Identity", "أثبت هويتك السيادية", "认领您的身份", "अपनी संप्रभु पहचान प्राप्त करें")}
             </h1>
-            <p className="text-white/50 font-sans text-sm">
+            <p className="text-white/55 font-sans text-sm">
               {t(
                 "Your sovereign digital passport awaits",
                 "جواز سفرك الرقمي السيادي في انتظارك",
-                "您的主权数字护照已准备就绪"
+                "您的主权数字护照已准备就绪",
+                "आपका संप्रभु डिजिटल पासपोर्ट तैयार है"
               )}
             </p>
           </motion.div>
@@ -361,11 +383,11 @@ export default function ClaimPage() {
           {/* Stepper Progress */}
            <div className="mb-4">
              <div className="flex items-center justify-between mb-2">
-<span className="text-[10px] font-mono text-white/40 uppercase tracking-widest">
-                  {t("Step", "خطوة", "步骤")} {currentStep}/3
+                <span className="text-[10px] font-mono text-white/45 uppercase tracking-widest tabular-nums">
+                  {t("Step", "خطوة", "步骤", "चरण")} {currentStep}/3
                 </span>
-                <span className="text-[10px] font-mono text-white/40">
-                  {Math.round((currentStep / 3) * 100)}% {t("Complete", "مكتمل", "已完成")}
+                <span className="text-[10px] font-mono text-white/45 tabular-nums">
+                  {Math.round((currentStep / 3) * 100)}% {t("Complete", "مكتمل", "已完成", "पूर्ण")}
                 </span>
              </div>
              <div className="w-full h-1.5 rounded-full bg-glass overflow-hidden p-[1px] border border-glass">
@@ -378,42 +400,66 @@ export default function ClaimPage() {
            </div>
 
           {/* Circle Stepper */}
-          <div className="flex items-center justify-center gap-3 mb-14">
+          <div className="flex items-start justify-center gap-2 sm:gap-3 mb-8 sm:mb-12">
             {steps.map((step, index) => {
               const StepIcon = step.icon;
               const isActive = currentStep === step.id;
               const isCompleted = currentStep > step.id;
+              const stepLabel = t(step.labels.en, step.labels.ar, step.labels.zh, step.labels.hi);
               return (
-                <div key={step.id} className="flex items-center gap-3">
-                  <motion.div
-                    animate={{
-                      scale: isActive ? 1.1 : 1,
-                      borderColor: isCompleted
-                        ? "rgba(0,255,136,0.6)"
-                        : isActive
-                          ? "rgba(0,120,255,0.6)"
-                          : "rgba(255,255,255,0.1)",
-                    }}
-                    className={`w-12 h-12 rounded-full flex items-center justify-center border-2 transition-all duration-500 ${
-                      isCompleted
-                        ? "bg-neon-green/10"
-                        : isActive
-                          ? "bg-electric-blue/10"
-                          : "bg-glass"
-                    }`}
-                  >
-                    {isCompleted ? (
-                      <CheckCircle2 className="w-5 h-5 text-neon-green" />
-                    ) : (
-                      <StepIcon
-                        className={`w-5 h-5 ${
-                          isActive ? "text-electric-blue" : "text-white/30"
-                        }`}
-                      />
-                    )}
-                  </motion.div>
+                <div key={step.id} className="flex items-center gap-2 sm:gap-3">
+                  <div className="flex flex-col items-center gap-1.5">
+                    <motion.button
+                      type="button"
+                      disabled={!isCompleted}
+                      onClick={() => {
+                        if (isCompleted) {
+                          setDirection(-1);
+                          setCurrentStep(step.id);
+                        }
+                      }}
+                      aria-current={isActive ? "step" : undefined}
+                      aria-label={`${step.id}. ${stepLabel}`}
+                      animate={{
+                        scale: isActive ? 1.08 : 1,
+                        borderColor: isCompleted
+                          ? "rgba(0,255,136,0.6)"
+                          : isActive
+                            ? "rgba(0,120,255,0.6)"
+                            : "rgba(255,255,255,0.12)",
+                      }}
+                      className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center border-2 transition-all duration-500 ${
+                        isCompleted
+                          ? "bg-neon-green/10 cursor-pointer hover:bg-neon-green/20"
+                          : isActive
+                            ? "bg-electric-blue/10 cursor-default"
+                            : "bg-glass cursor-default"
+                      }`}
+                    >
+                      {isCompleted ? (
+                        <CheckCircle2 className="w-5 h-5 text-neon-green" />
+                      ) : (
+                        <StepIcon
+                          className={`w-5 h-5 ${
+                            isActive ? "text-electric-blue" : "text-white/35"
+                          }`}
+                        />
+                      )}
+                    </motion.button>
+                    <span
+                      className={`font-sans text-[10px] sm:text-xs font-medium whitespace-nowrap ${
+                        isActive
+                          ? "text-white"
+                          : isCompleted
+                            ? "text-neon-green/80"
+                            : "text-white/35"
+                      }`}
+                    >
+                      {step.id}. {stepLabel}
+                    </span>
+                  </div>
                   {index < steps.length - 1 && (
-                    <div className="w-12 h-0.5 rounded-full overflow-hidden bg-glass-hover">
+                    <div className="w-8 sm:w-12 h-0.5 rounded-full overflow-hidden bg-glass-hover -mt-5">
                       <motion.div
                         initial={{ width: 0 }}
                         animate={{
@@ -430,7 +476,7 @@ export default function ClaimPage() {
           </div>
 
           {/* Step Content */}
-          <div className="relative min-h-[420px]">
+          <div className="relative min-h-[380px] sm:min-h-[420px]">
             <AnimatePresence mode="wait" custom={direction}>
               <motion.div
                 key={currentStep}
@@ -442,7 +488,7 @@ export default function ClaimPage() {
                 transition={{ type: "spring", stiffness: 300, damping: 30 }}
                 className="w-full"
               >
-                <div className="bg-white/[0.03] backdrop-blur-xl border border-white/[0.08] rounded-2xl p-8 sm:p-10 shadow-2xl shadow-black/40">
+                <div className="bg-white/[0.03] backdrop-blur-xl border border-white/[0.08] rounded-2xl p-5 sm:p-8 shadow-2xl shadow-black/40">
 
                   {/* Step 1: Connect */}
                   {currentStep === 1 && (
@@ -457,6 +503,7 @@ export default function ClaimPage() {
                       onDemoConnect={handleDemoConnect}
                       onPiSignIn={handlePiSignIn}
                       externalApp={externalApp}
+                      onContinue={nextStep}
                     />
                   )}
 
@@ -474,6 +521,7 @@ export default function ClaimPage() {
                       user={user}
                       humanDid={humanDid}
                       kycProvider={kycProvider}
+                      onContinue={nextStep}
                     />
                   )}
 
@@ -485,6 +533,7 @@ export default function ClaimPage() {
                       deployed={deployed}
                       handleDeploy={handleDeploy}
                       isDeploying={isDeploying}
+                      deployStage={deployStage}
                       verifiedTrustScore={verifiedTrustScore}
                       user={user}
                       agentName={agentName}
@@ -589,11 +638,11 @@ export default function ClaimPage() {
                 <div className="w-full space-y-3 pt-2">
                   <div className="flex items-center gap-2 p-3 rounded-xl bg-black/40 border border-glass font-mono text-xs text-subtle">
                     <span className="truncate flex-1 select-all">
-                      {typeof window !== "undefined" ? window.location.href : "https://www.axiomid.app/claim"}
+                      {typeof window !== "undefined" ? window.location.href : "https://axiomid.app/claim"}
                     </span>
                     <button
                       onClick={async () => {
-                        const url = typeof window !== "undefined" ? window.location.href : "https://www.axiomid.app/claim";
+                        const url = typeof window !== "undefined" ? window.location.href : "https://axiomid.app/claim";
                         try {
                           if (navigator.clipboard) {
                             await navigator.clipboard.writeText(url);

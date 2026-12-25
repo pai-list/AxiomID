@@ -780,4 +780,49 @@ describe("SettingsPage — Pi Browser login & smooth KYC verification", () => {
     expect(refreshUserMock).toHaveBeenCalled();
     expect(screen.getByTestId("settings-kyc-feedback")).toHaveTextContent(/verified/i);
   });
+
+  it("does not render EXPLORE DEMO MODE button when unauthenticated", () => {
+    mockUseWallet.mockReturnValue(defaultWalletCtx({ user: null, isPiBrowser: false }));
+    render(<SettingsPage />, { wrapper: TestWrapper });
+    expect(screen.queryByText(/EXPLORE DEMO MODE/i)).toBeNull();
+  });
+
+  it("renders the live 3-step Sovereign Setup Progress stepper and copies DID with feedback", async () => {
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const user = makeUser({
+      kycStatus: "VERIFIED",
+      did: "did:axiom:pi:test-did-99",
+      agent: { id: "agent-1", name: "Sentinel", status: "ACTIVE", lastActive: new Date().toISOString() },
+    });
+    mockUseWallet.mockReturnValue(defaultWalletCtx({ user }));
+    render(<SettingsPage />, { wrapper: TestWrapper });
+
+    const stepper = screen.getByTestId("settings-setup-stepper");
+    expect(stepper).toHaveTextContent("3/3");
+    expect(stepper).toHaveTextContent("Sentinel");
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("settings-copy-did-btn"));
+    });
+    expect(writeText).toHaveBeenCalledWith("did:axiom:pi:test-did-99");
+  });
+
+  it("calls disconnectWallet when clicking Sign Out inside the Settings tab", async () => {
+    const disconnectWalletMock = jest.fn().mockResolvedValue(undefined);
+    const user = makeUser();
+    mockUseWallet.mockReturnValue(defaultWalletCtx({ user, disconnectWallet: disconnectWalletMock }));
+    render(<SettingsPage />, { wrapper: TestWrapper });
+
+    const settingsTab = screen.getByRole("button", { name: /settings_sidebar_settings/i });
+    fireEvent.click(settingsTab);
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("settings-sign-out-btn"));
+    });
+    expect(disconnectWalletMock).toHaveBeenCalledTimes(1);
+  });
 });

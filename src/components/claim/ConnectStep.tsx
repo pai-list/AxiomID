@@ -4,7 +4,7 @@ import type { User } from "@/app/context/wallet-context";
 import type { ExternalAppContext } from "@/lib/pi-signin";
 
 interface ConnectStepProps {
-  t: (en: string, ar: string, zh: string) => string;
+  t: (en: string, ar: string, zh: string, hi?: string) => string;
   walletConnected: boolean;
   user: User | null;
   handleConnect: () => void;
@@ -13,6 +13,7 @@ interface ConnectStepProps {
   connectError: string | null;
   onDemoConnect?: () => void;
   onPiSignIn?: () => void;
+  onContinue?: () => void;
   externalApp?: ExternalAppContext | null;
 }
 
@@ -33,11 +34,11 @@ export function ConnectStep({
       {externalApp && (
         <div
           data-testid="external-app-banner"
-          className="mb-5 px-4 py-2.5 rounded-xl bg-cyan-500/10 border border-cyan-400/30 text-left flex items-center justify-between gap-2"
+          className="mb-5 px-4 py-2.5 rounded-xl bg-cyan-500/10 border border-cyan-400/30 text-start flex items-center justify-between gap-2"
         >
           <div className="min-w-0">
             <p className="text-[11px] font-mono font-bold text-cyan-300 uppercase tracking-wider">
-              {t("External App KYA Delegation", "تفويض KYA لتطبيق خارجي", "外部应用 KYA 授权")}
+              {t("External App KYA Delegation", "تفويض KYA لتطبيق خارجي", "外部应用 KYA 授权", "बाहरी ऐप KYA प्रतिनिधिमंडल")}
             </p>
             <p className="text-xs font-mono text-white/70 truncate">
               {externalApp.name} · <span className="text-white/40">{externalApp.origin}</span>
@@ -46,29 +47,35 @@ export function ConnectStep({
           <Globe className="w-4 h-4 text-cyan-300 shrink-0" />
         </div>
       )}
-      <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-electric-blue/10 border border-electric-blue/20 flex items-center justify-center">
-        <Wallet className="w-10 h-10 text-electric-blue" />
+      <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-5 sm:mb-6 rounded-2xl bg-electric-blue/10 border border-electric-blue/20 flex items-center justify-center">
+        <Wallet className="w-8 h-8 sm:w-10 sm:h-10 text-electric-blue" />
       </div>
-      <h2 className="text-2xl font-sans font-bold mb-2">
-        {t("Connect Wallet", "اتصل بالمحفظة", "连接钱包")}
+      <h2 className="text-xl sm:text-2xl font-sans font-bold mb-2">
+        {t("Connect Wallet", "اتصل بالمحفظة", "连接钱包", "वॉलेट जोड़ें")}
       </h2>
-      <p className="text-white/40 font-sans text-sm mb-8 max-w-sm mx-auto">
+      <p className="text-white/50 font-sans text-sm mb-6 sm:mb-8 max-w-sm mx-auto leading-relaxed">
         {t(
           "Link your Pi Network wallet to begin your decentralized identity journey",
           "اربط محفظة شبكة Pi لبدء رحلة هويتك اللامركزية",
-          "连接您的 Pi 网络钱包，开始您的去中心化身份之旅"
+          "连接您的 Pi 网络钱包，开始您的去中心化身份之旅",
+          "अपनी विकेंद्रीकृत पहचान यात्रा शुरू करने के लिए अपना Pi Network वॉलेट जोड़ें"
         )}
       </p>
 
       {walletConnected || user?.walletAddress ? (
-        <div className="bg-neon-green/10 border border-neon-green/20 rounded-xl p-4 mb-6">
-          <div className="flex items-center justify-center gap-3">
-            <CheckCircle2 className="w-5 h-5 text-neon-green" />
-            <span className="font-mono text-sm text-neon-green">
-              {t("Connected", "متصل", "已连接")}
+        <div className="bg-neon-green/10 border border-neon-green/25 rounded-2xl p-4 sm:p-5 mb-4">
+          <div className="flex items-center justify-center gap-2.5">
+            <CheckCircle2 className="w-5 h-5 text-neon-green shrink-0" />
+            <span className="font-mono text-sm font-semibold text-neon-green">
+              {t("Connected", "متصل", "已连接", "कनेक्टेड")}
             </span>
           </div>
-          <p className="text-white/40 font-mono text-xs mt-2 text-center">
+          {user?.piUsername && (
+            <p className="text-white font-mono text-sm font-medium mt-2">
+              @{user.piUsername}
+            </p>
+          )}
+          <p className="text-white/50 font-mono text-xs mt-1 text-center break-all">
             {user?.walletAddress
               ? `${user.walletAddress.slice(0, 12)}...${user.walletAddress.slice(-6)}`
               : "Connected"}
@@ -80,17 +87,17 @@ export function ConnectStep({
           whileTap={{ scale: 0.97, transition: { ease: [0.16, 1, 0.3, 1] as const } }}
           onClick={handleConnect}
           disabled={isConnecting}
-          className="w-full max-w-sm mx-auto bg-gradient-to-r from-electric-blue/80 to-blue-600/80 text-white font-sans font-semibold py-4 px-8 rounded-xl backdrop-blur-md shadow-lg shadow-electric-blue/10 border border-glass-hover flex items-center justify-center gap-3 hover:shadow-lg hover:shadow-electric-blue/20 transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
+          className="min-h-[48px] w-full max-w-sm mx-auto bg-gradient-to-r from-electric-blue/85 to-blue-600/85 text-white font-sans font-semibold py-3.5 px-6 sm:px-8 rounded-xl backdrop-blur-md shadow-lg shadow-electric-blue/10 border border-glass-hover flex items-center justify-center gap-3 hover:shadow-lg hover:shadow-electric-blue/20 transition-shadow disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
         >
           {isConnecting ? (
             <>
               <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              {t("CONNECTING...", "جاري الاتصال...", "连接中...")}
+              {t("CONNECTING...", "جاري الاتصال...", "连接中...", "कनेक्ट हो रहा है...")}
             </>
           ) : (
             <>
               <Wallet className="w-5 h-5" />
-              {t("CONNECT PI WALLET", "اتصل بمحفظة PI", "连接 PI 钱包")}
+              {t("CONNECT PI WALLET", "اتصل بمحفظة PI", "连接 PI 钱包", "PI वॉलेट जोड़ें")}
               <ChevronRight className="w-4 h-4" />
             </>
           )}
@@ -157,13 +164,14 @@ export function ConnectStep({
         </div>
       )}
 
-      <div className="mt-8 flex items-center justify-center gap-2 text-white/30">
-        <Lock className="w-3.5 h-3.5" />
+      <div className="mt-6 sm:mt-8 flex items-center justify-center gap-2 text-white/35">
+        <Lock className="w-3.5 h-3.5 shrink-0" />
         <span className="font-mono text-xs">
           {t(
             "Non-custodial · Your keys, your identity",
-            "غير أصيل · مفاتيحك، هويتك",
-            "非托管 · 您的密钥，您的身份"
+            "غير وصائي · مفاتيحك، هويتك",
+            "非托管 · 您的密钥，您的身份",
+            "गैर-कस्टोडियल · आपकी कुंजियाँ, आपकी पहचान"
           )}
         </span>
       </div>
