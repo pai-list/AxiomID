@@ -34,7 +34,7 @@ const mockPrisma = prisma as jest.Mocked<typeof prisma>;
 const mockCheckRateLimit = checkRateLimit as jest.Mock;
 
 function mockGetRequest() {
-  return new Request('http://localhost/api/status', { method: 'GET' }) as any;
+  return new Request('http://localhost/api/status', { method: 'GET' }) as unknown as import('next/server').NextRequest;
 }
 
 function setupDbMocks({
@@ -104,7 +104,7 @@ describe('GET /api/status', () => {
     expect(res.status).toBe(200);
     expect(data.stats.totalXpEarned).toBe(0);
     expect(data.stats.registeredUsers).toBe(0);
-    expect(data.stats.activeUsers).toBe(1); // defaults to Math.max(1, 0)
+    expect(data.stats.activeUsers).toBe(0); // honest count — no fabricated floor
   });
 
   it('returns 429 when rate limit is exceeded', async () => {

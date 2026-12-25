@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
         activeAgents: activeAgentCount,
         totalPayments: paymentCount,
         totalXpEarned: xpSum?._sum?.xp ?? 0,
-        activeUsers: Math.max(1, activeUsersCount),
+        activeUsers: activeUsersCount,
         averageTrustScore,
         verificationRate,
       },

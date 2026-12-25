@@ -8,6 +8,7 @@
 
 import React, { Suspense } from "react";
 import { render, screen, act } from "@testing-library/react";
+import { usePathname } from "next/navigation";
 import DashboardLayout from "@/app/dashboard/layout";
 import { useWallet } from "@/app/context/wallet-context";
 import { defaultWalletCtx } from "./wallet-test-helpers";
@@ -17,7 +18,7 @@ jest.mock("@/app/context/wallet-context", () => ({
 }));
 
 jest.mock("next/navigation", () => ({
-  usePathname: () => "/dashboard",
+  usePathname: jest.fn(() => "/dashboard"),
 }));
 
 jest.mock("@/components/ThemeToggle", () => ({
@@ -37,10 +38,12 @@ jest.mock("lucide-react", () => ({
 }));
 
 const mockUseWallet = useWallet as jest.MockedFunction<typeof useWallet>;
+const mockUsePathname = usePathname as jest.MockedFunction<typeof usePathname>;
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockUseWallet.mockReturnValue(defaultWalletCtx());
+  mockUsePathname.mockReturnValue("/dashboard");
 });
 
 describe("dashboard/layout.tsx — normal rendering", () => {
@@ -155,7 +158,18 @@ describe("dashboard/layout.tsx — header integration", () => {
     expect(screen.getByTestId("language-toggle")).toBeInTheDocument();
   });
 
-  it("highlights the dashboard link (not settings) in the mobile nav for the current pathname", () => {
+  it("omits the layout mobile bottom nav on /dashboard so it does not duplicate the dashboard tab bar", () => {
+    const { container } = render(
+      <DashboardLayout>
+        <div>Child Content</div>
+      </DashboardLayout>
+    );
+
+    expect(container.querySelector("nav.fixed")).toBeNull();
+  });
+
+  it("highlights the active link in the mobile nav on nested dashboard routes", () => {
+    mockUsePathname.mockReturnValue("/dashboard/settings");
     const { container } = render(
       <DashboardLayout>
         <div>Child Content</div>
@@ -164,11 +178,13 @@ describe("dashboard/layout.tsx — header integration", () => {
 
     // The mobile bottom nav is the only nav with the "fixed" positioning class.
     const mobileNav = container.querySelector("nav.fixed");
+    expect(mobileNav).toBeTruthy();
+
     const dashboardLink = mobileNav?.querySelector('a[href="/dashboard"]');
     const settingsLink = mobileNav?.querySelector('a[href="/dashboard/settings"]');
 
-    expect(dashboardLink).toHaveClass("text-neon-green");
-    expect(settingsLink).not.toHaveClass("text-neon-green");
-    expect(settingsLink).toHaveClass("text-faint");
+    expect(settingsLink).toHaveClass("text-neon-green");
+    expect(dashboardLink).not.toHaveClass("text-neon-green");
+    expect(dashboardLink).toHaveClass("text-faint");
   });
 });

@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { Inter, JetBrains_Mono, Noto_Sans_Arabic, Noto_Sans_JP, Noto_Sans_KR, Noto_Sans_Devanagari } from 'next/font/google';
+import { Inter, JetBrains_Mono, Noto_Sans_Arabic, Noto_Sans_KR, Noto_Sans_Devanagari } from 'next/font/google';
 import '../globals.css';
 
 const inter = Inter({
@@ -124,53 +124,27 @@ export default function RootLayout({
   ].join(' ');
 
   return (
-    <html lang="en" suppressHydrationWarning className={`${fontVariables} dark`}>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://skills.pai.build" />
-        <link rel="dns-prefetch" href="https://api.pai.build" />
-        <link rel="dns-prefetch" href="https://assets.pai.build" />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              '@context': 'https://schema.org',
-              '@type': 'SoftwareApplication',
-              name: 'PAI',
-              applicationCategory: 'DeveloperApplication',
-              operatingSystem: 'Cloud, Pi Network',
-              offers: {
-                '@type': 'Offer',
-                price: '0',
-                priceCurrency: 'USD',
-                availability: 'https://schema.org/InStock',
-              },
-              description: 'The Agent Economy\'s Operating System. Build, deploy, and monetize AI agents on Pi Network.',
-            }),
-          }}
-        />
-      </head>
-      <body className="min-h-screen bg-dark-950 text-white antialiased">
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                try {
-                  var theme = localStorage.getItem('theme');
-                  var systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                  if (theme === 'dark' || (!theme && systemDark)) {
-                    document.documentElement.classList.add('dark');
-                  } else {
-                    document.documentElement.classList.remove('dark');
-                  }
-                } catch (e) {}
-              })();
-            `,
-          }}
-        />
-        {children}
-      </body>
-    </html>
+    <div className={`${fontVariables} min-h-screen bg-dark-950 text-white antialiased`}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'SoftwareApplication',
+            name: 'PAI',
+            applicationCategory: 'DeveloperApplication',
+            operatingSystem: 'Cloud, Pi Network',
+            offers: {
+              '@type': 'Offer',
+              price: '0',
+              priceCurrency: 'USD',
+              availability: 'https://schema.org/InStock',
+            },
+            description: 'The Agent Economy\'s Operating System. Build, deploy, and monetize AI agents on Pi Network.',
+          }),
+        }}
+      />
+      {children}
+    </div>
   );
 }

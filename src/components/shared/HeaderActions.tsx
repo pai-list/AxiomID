@@ -30,7 +30,7 @@ interface HeaderActionsProps {
  * @returns The header actions navigation.
  */
 export function HeaderActions({ showBack, showWallet, minimal, onConnect, isConnecting: externalConnecting }: HeaderActionsProps) {
-  const { user, connectWallet, connectDemo, isConnecting: walletConnecting, isPiBrowser, logout } = useWallet();
+  const { user, connectWallet, isConnecting: walletConnecting, isPiBrowser, logout } = useWallet();
   const { t } = useLanguage();
   const [showPiFallback, setShowPiFallback] = useState(false);
   const connecting = externalConnecting ?? walletConnecting;
@@ -112,9 +112,6 @@ export function HeaderActions({ showBack, showWallet, minimal, onConnect, isConn
         onClose={() => setShowPiFallback(false)}
         onRetryDirectAuth={() => {
           void connectWallet();
-        }}
-        onExploreDemo={() => {
-          void connectDemo();
         }}
       />
     </nav>

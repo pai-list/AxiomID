@@ -757,67 +757,32 @@ describe("ClaimPage — Back button navigation (prevStep)", () => {
   });
 });
 
-// ─── PR change: handleDemoConnect / "Try Demo Mode" button on step 1 ───────
-describe("ClaimPage — handleDemoConnect (PR change: demo mode)", () => {
-  it("renders 'Try Demo Mode' button on step 1 when not connected and not in Pi Browser", () => {
-    render(<ClaimPage />);
-    expect(screen.getAllByText("Try Demo Mode").length).toBeGreaterThan(0);
-  });
-
-  it("does not render 'Try Demo Mode' button when isPiBrowser is true", () => {
-    mockUseWallet.mockReturnValue(defaultWalletCtx({ isPiBrowser: true }));
+// ─── Zero Demo Mode Policy regression guard ─────────────────────────────────
+describe("ClaimPage — zero demo mode in production UI", () => {
+  it("never renders 'Try Demo Mode' on step 1 outside Pi Browser", () => {
     render(<ClaimPage />);
     expect(screen.queryByText("Try Demo Mode")).toBeNull();
   });
 
-  it("does not render 'Try Demo Mode' button once the wallet is already connected", () => {
+  it("never renders 'Try Demo Mode' when isPiBrowser is true or wallet is connected", () => {
+    mockUseWallet.mockReturnValue(defaultWalletCtx({ isPiBrowser: true }));
+    const { unmount } = render(<ClaimPage />);
+    expect(screen.queryByText("Try Demo Mode")).toBeNull();
+    unmount();
+
     mockUseWallet.mockReturnValue(defaultWalletCtx({ user: connectedUser }));
     render(<ClaimPage />);
     expect(screen.queryByText("Try Demo Mode")).toBeNull();
   });
-
-  it("calls connectDemo and shows a Connected badge when Try Demo Mode is clicked", async () => {
-    const connectDemo = jest.fn().mockResolvedValue(undefined);
-    mockUseWallet.mockReturnValue(defaultWalletCtx({ connectDemo }));
-    render(<ClaimPage />);
-
-    await act(async () => {
-      fireEvent.click(screen.getAllByText("Try Demo Mode")[0]);
-    });
-
-    expect(connectDemo).toHaveBeenCalledTimes(1);
-    expect(screen.getAllByText("Connected").length).toBeGreaterThan(0);
-  });
-
-  it("clears any existing connectError when Try Demo Mode is clicked", async () => {
-    const connectWallet = jest.fn().mockResolvedValue(false);
-    const connectDemo = jest.fn().mockResolvedValue(undefined);
-    mockUseWallet.mockReturnValue(defaultWalletCtx({ connectWallet, connectDemo }));
-    render(<ClaimPage />);
-
-    // First produce a connect error via a failed real connect attempt
-    await act(async () => {
-      fireEvent.click(screen.getByText("CONNECT PI WALLET"));
-    });
-    expect(screen.getByText("Connection failed")).toBeInTheDocument();
-
-    await act(async () => {
-      fireEvent.click(screen.getAllByText("Try Demo Mode")[0]);
-    });
-
-    expect(screen.queryByText("Connection failed")).toBeNull();
-  });
 });
 
-// ─── PR change: "Try Demo Mode" button inside the Pi-Browser-required modal ───
-describe("ClaimPage — Try Demo Mode from the browser-required modal (PR change)", () => {
+// ─── Shared PiConnectFallbackModal opens cleanly outside Pi Browser ─────────
+describe("ClaimPage — shared PiConnectFallbackModal", () => {
   afterEach(() => {
     window.location.assign("http://localhost/");
   });
 
-  it("shows a second 'Try Demo Mode' button inside the modal and connects via demo mode when clicked", async () => {
-    // Force a mainnet hostname so determineSandboxMode() is false, and stay
-    // out of the Pi Browser so handleConnect opens the browser-required modal.
+  it("opens PiConnectFallbackModal without any demo mode button and closes cleanly", async () => {
     window.location.assign("https://axiomid.app/");
     const connectDemo = jest.fn().mockResolvedValue(undefined);
     mockUseWallet.mockReturnValue(defaultWalletCtx({ connectDemo }));
@@ -826,44 +791,12 @@ describe("ClaimPage — Try Demo Mode from the browser-required modal (PR change
     await act(async () => {
       fireEvent.click(screen.getByText("CONNECT PI WALLET"));
     });
-    expect(screen.getAllByText("Pi Browser Required")[0]).toBeInTheDocument();
+    expect(screen.getByText("Open in Pi Browser")).toBeInTheDocument();
+    expect(screen.queryByText("Try Demo Mode")).toBeNull();
+    expect(screen.queryByText("EXPLORE DEMO MODE")).toBeNull();
 
-    // Two "Try Demo Mode" buttons are now on screen: one from ConnectStep,
-    // one from the modal itself. Find the modal's button by its distinct styling.
-    const demoButtons = screen
-      .getAllByText("Try Demo Mode")
-      .map((el) => el.closest("button"));
-    const modalDemoButton = demoButtons.find((btn) =>
-      btn?.className.includes("bg-neon-green/10")
-    );
-    expect(modalDemoButton).toBeDefined();
-
-    await act(async () => {
-      fireEvent.click(modalDemoButton as HTMLButtonElement);
-    });
-
-    expect(connectDemo).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText("Pi Browser Required")).toBeNull();
-    expect(screen.getAllByText("Connected").length).toBeGreaterThan(0);
-  });
-
-  it("closes the modal when 'Got it' is clicked without calling connectDemo", async () => {
-    window.location.assign("https://axiomid.app/");
-    const connectDemo = jest.fn().mockResolvedValue(undefined);
-    mockUseWallet.mockReturnValue(defaultWalletCtx({ connectDemo }));
-    render(<ClaimPage />);
-
-    await act(async () => {
-      fireEvent.click(screen.getByText("CONNECT PI WALLET"));
-    });
-    expect(screen.getAllByText("Pi Browser Required")[0]).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("Got it"));
-
-    // After closing the modal, the modal's "Got it" button should be gone.
-    // ConnectStep in the background may still render "Pi Browser Required" text,
-    // so we verify modal closure by checking the "Got it" button is no longer present.
-    expect(screen.queryByText("Got it")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Close modal"));
+    expect(screen.queryByText("Open in Pi Browser")).toBeNull();
     expect(connectDemo).not.toHaveBeenCalled();
   });
 });
@@ -930,13 +863,8 @@ describe("ClaimPage — handleVerify short-circuits when user.kycStatus is alrea
   });
 });
 
-// ─── PR change: handleDeploy bypasses createAgent/activateAgent for demo users ───
-describe("ClaimPage — handleDeploy bypasses agent calls for demo users (PR change)", () => {
-  const demoUser: import("@/app/context/wallet-types").User = {
-    ...connectedUser,
-    id: "demo-user-id",
-  };
-
+// ─── handleDeploy always invokes real createAgent/activateAgent (zero demo bypass) ───
+describe("ClaimPage — handleDeploy always runs real agent activation", () => {
   async function navigateToStep3(overrides: Partial<ReturnType<typeof useWallet>> = {}) {
     mockUseWallet.mockReturnValue(defaultWalletCtx({ ...overrides }));
     render(<ClaimPage />);
@@ -954,19 +882,21 @@ describe("ClaimPage — handleDeploy bypasses agent calls for demo users (PR cha
     fireEvent.click(screen.getByText("Continue"));
   }
 
-  it("does not call createAgent or activateAgent, and still shows AGENT ACTIVATED, when user.id is 'demo-user-id'", async () => {
-    const createAgent = jest.fn();
-    const activateAgent = jest.fn();
-    await navigateToStep3({ user: demoUser, createAgent, activateAgent });
+  it("always calls createAgent and activateAgent even if user.id is 'demo-user-id'", async () => {
+    const createAgent = jest.fn().mockResolvedValue(true);
+    const activateAgent = jest.fn().mockResolvedValue(true);
+    await navigateToStep3({
+      user: { ...connectedUser, id: "demo-user-id" },
+      createAgent,
+      activateAgent,
+    });
 
     await act(async () => {
       fireEvent.click(screen.getByText("ACTIVATE AGENT"));
     });
 
-    expect(createAgent).not.toHaveBeenCalled();
-    expect(activateAgent).not.toHaveBeenCalled();
-    expect(screen.getByText("AGENT ACTIVATED")).toBeInTheDocument();
-    expect(mockToastSuccess).toHaveBeenCalledWith("Agent deployed successfully");
+    expect(createAgent).toHaveBeenCalledTimes(1);
+    expect(activateAgent).toHaveBeenCalledTimes(1);
   });
 
   it("still calls createAgent and activateAgent for a regular (non-demo) user id", async () => {

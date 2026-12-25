@@ -30,11 +30,9 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
-      <body className="antialiased">
-        <PAIHeader />
-        <main className="pt-14">{children}</main>
-      </body>
-    </html>
+    <div className={`${inter.variable} ${jetbrainsMono.variable} antialiased`}>
+      <PAIHeader />
+      <div className="pt-14">{children}</div>
+    </div>
   )
 }

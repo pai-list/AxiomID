@@ -1,10 +1,8 @@
 /**
  * Tests for src/components/claim/ConnectStep.tsx
  *
- * PR change: ConnectStep now accepts an optional `onDemoConnect` prop. When
- * provided (and the user is not in the Pi Browser, not connected, and has no
- * walletAddress), a "Try Demo Mode" button is rendered that lets users
- * bypass the Pi Browser requirement and explore the app in demo mode.
+ * Step 2 zero-demo policy: ConnectStep no longer accepts `onDemoConnect` or
+ * renders any "Try Demo Mode" shortcut in production.
  */
 
 import React from "react";
@@ -100,49 +98,25 @@ describe("ConnectStep — basic rendering", () => {
   });
 });
 
-// ─── PR change: optional onDemoConnect prop renders a "Try Demo Mode" button ───
-describe("ConnectStep — Try Demo Mode button (PR change: onDemoConnect)", () => {
-  it("renders 'Try Demo Mode' when onDemoConnect is provided, not in Pi Browser, and not connected", () => {
-    const onDemoConnect = jest.fn();
-    render(<ConnectStep {...defaultProps({ onDemoConnect })} />);
-    expect(screen.getAllByText("Try Demo Mode").length).toBeGreaterThan(0);
+// ─── Step 2: zero demo mode in production ───
+describe("ConnectStep — zero demo mode in production", () => {
+  it("never renders 'Try Demo Mode' outside Pi Browser when disconnected", () => {
+    render(<ConnectStep {...defaultProps({ isPiBrowser: false })} />);
+    expect(screen.queryByText(/Try Demo Mode/i)).toBeNull();
   });
 
-  it("does not render 'Try Demo Mode' when onDemoConnect is not provided", () => {
-    render(<ConnectStep {...defaultProps({ onDemoConnect: undefined })} />);
-    expect(screen.queryByText("Try Demo Mode")).toBeNull();
+  it("never renders 'Try Demo Mode' inside Pi Browser", () => {
+    render(<ConnectStep {...defaultProps({ isPiBrowser: true })} />);
+    expect(screen.queryByText(/Try Demo Mode/i)).toBeNull();
   });
 
-  it("does not render 'Try Demo Mode' when isPiBrowser is true", () => {
-    const onDemoConnect = jest.fn();
-    render(<ConnectStep {...defaultProps({ onDemoConnect, isPiBrowser: true })} />);
-    expect(screen.queryByText("Try Demo Mode")).toBeNull();
+  it("never renders 'Try Demo Mode' when walletConnected is true", () => {
+    render(<ConnectStep {...defaultProps({ walletConnected: true })} />);
+    expect(screen.queryByText(/Try Demo Mode/i)).toBeNull();
   });
 
-  it("does not render 'Try Demo Mode' when walletConnected is true", () => {
-    const onDemoConnect = jest.fn();
-    render(<ConnectStep {...defaultProps({ onDemoConnect, walletConnected: true })} />);
-    expect(screen.queryByText("Try Demo Mode")).toBeNull();
-  });
-
-  it("does not render 'Try Demo Mode' when user already has a walletAddress", () => {
-    const onDemoConnect = jest.fn();
-    render(<ConnectStep {...defaultProps({ onDemoConnect, user: connectedUser })} />);
-    expect(screen.queryByText("Try Demo Mode")).toBeNull();
-  });
-
-  it("calls onDemoConnect exactly once when 'Try Demo Mode' is clicked", () => {
-    const onDemoConnect = jest.fn();
-    render(<ConnectStep {...defaultProps({ onDemoConnect })} />);
-    fireEvent.click(screen.getAllByText("Try Demo Mode")[0]);
-    expect(onDemoConnect).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not call handleConnect when 'Try Demo Mode' is clicked", () => {
-    const onDemoConnect = jest.fn();
-    const handleConnect = jest.fn();
-    render(<ConnectStep {...defaultProps({ onDemoConnect, handleConnect })} />);
-    fireEvent.click(screen.getAllByText("Try Demo Mode")[0]);
-    expect(handleConnect).not.toHaveBeenCalled();
+  it("never renders 'Try Demo Mode' when user already has a walletAddress", () => {
+    render(<ConnectStep {...defaultProps({ user: connectedUser })} />);
+    expect(screen.queryByText(/Try Demo Mode/i)).toBeNull();
   });
 });

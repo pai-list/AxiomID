@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 }
 
 export default function NewLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body className="antialiased">{children}</body></html>
+  return <div className="antialiased">{children}</div>
 }
