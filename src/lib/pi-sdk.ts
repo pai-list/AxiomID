@@ -461,7 +461,7 @@ export async function connectPi(pushLog?: (msg: string) => void): Promise<PiSdkA
 
         try {
           const headers: Record<string, string> = { "Content-Type": "application/json" };
-          const token = typeof localStorage !== "undefined" ? localStorage.getItem("pi_access_token") : null;
+          const token = typeof window !== "undefined" ? window.localStorage.getItem("pi_access_token") : null;
           if (token) headers["Authorization"] = `Bearer ${token}`;
 
           // Step 1: Approve if not yet approved
@@ -636,7 +636,7 @@ export async function runWalletTest(pushLog?: (msg: string) => void): Promise<vo
 
 function readStoredPiToken(): string | null {
   try {
-    return typeof localStorage !== "undefined" ? localStorage.getItem("pi_access_token") : null;
+    return typeof window !== "undefined" ? window.localStorage.getItem("pi_access_token") : null;
   } catch {
     return null;
   }

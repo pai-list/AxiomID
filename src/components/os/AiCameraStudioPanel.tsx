@@ -606,21 +606,23 @@ export function AiCameraStudioPanel({
   const [aspectRatio, setAspectRatio] = useState<CameraAspectRatio>("16:9");
   const [showGrid, setShowGrid] = useState(false);
   const [comparingOriginal, setComparingOriginal] = useState(false);
-  const [favorites, setFavorites] = useState<NanoBananaPresetId[]>(() => {
-    if (typeof window === "undefined") return ["nano-banana", "cyber-aura"];
+  const [favorites, setFavorites] = useState<NanoBananaPresetId[]>(["nano-banana", "cyber-aura"]);
+
+  useEffect(() => {
     try {
       const saved = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
-      if (!saved) return ["nano-banana", "cyber-aura"];
+      if (!saved) return;
       const parsed = JSON.parse(saved);
-      return Array.isArray(parsed)
-        ? parsed.filter((id): id is NanoBananaPresetId =>
-            CAMERA_FILTER_PRESETS.some((p) => p.id === id),
-          )
-        : ["nano-banana", "cyber-aura"];
+      if (Array.isArray(parsed)) {
+        const next = parsed.filter((id): id is NanoBananaPresetId =>
+          CAMERA_FILTER_PRESETS.some((p) => p.id === id),
+        );
+        queueMicrotask(() => setFavorites(next));
+      }
     } catch {
-      return ["nano-banana", "cyber-aura"];
+      // Ignore storage access errors
     }
-  });
+  }, []);
   const [cameraActive, setCameraActive] = useState(false);
   const [starting, setStarting] = useState(false);
   const [photos, setPhotos] = useState<CapturedPhoto[]>([]);

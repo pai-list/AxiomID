@@ -1,6 +1,8 @@
 import {
   pimaticApprovePayment,
   pimaticCompletePayment,
+  pimaticGetPayment,
+  sanitizePiApiKey,
   PimaticApiError,
 } from "@/lib/pimatic";
 
@@ -91,5 +93,31 @@ describe("Pimatic idempotent payment handshake", () => {
         expectedPiUid: "uid-1",
       }),
     ).rejects.toMatchObject({ status: 400, name: "PimaticApiError" });
+  });
+
+  it("sanitizes whitespace, wrapping quotes, newlines, and duplicate Key prefix", () => {
+    expect(sanitizePiApiKey('  "Key abc123\\r\\n"  '.replace("\\r\\n", "\r\n"))).toBe("abc123");
+    expect(sanitizePiApiKey("key my-secret-token\n")).toBe("my-secret-token");
+    expect(sanitizePiApiKey("  plain-key  ")).toBe("plain-key");
+  });
+
+  it("sends sanitized Authorization header and surfaces error status on non-JSON failure", async () => {
+    const fetchMock = jest.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 502,
+      text: async () => "<html>Bad Gateway</html>",
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await expect(pimaticGetPayment("pay-99", "Key abc123\n")).rejects.toMatchObject({
+      status: 502,
+      name: "PimaticApiError",
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.minepi.com/v2/payments/pay-99",
+      expect.objectContaining({
+        headers: { Authorization: "Key abc123" },
+      }),
+    );
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useLanguage } from "@/app/context/language-context";
 
@@ -39,8 +39,15 @@ export function PassportQR({
   const { t } = useLanguage();
   const [copied, setCopied] = useState<CopyState>("idle");
   const [expanded, setExpanded] = useState(false);
+  const [fallbackUrl, setFallbackUrl] = useState(`https://axiomid.app/passport/${username || did}`);
 
-  const shareUrl = passportUrl || (typeof window !== "undefined" ? window.location.href : `https://axiomid.app/passport/${username || did}`);
+  useEffect(() => {
+    if (!passportUrl && typeof window !== "undefined") {
+      queueMicrotask(() => setFallbackUrl(window.location.href));
+    }
+  }, [passportUrl]);
+
+  const shareUrl = passportUrl || fallbackUrl;
 
   const handleCopy = useCallback(async () => {
     try {

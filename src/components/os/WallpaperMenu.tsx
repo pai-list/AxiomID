@@ -10,8 +10,9 @@ const MARGIN = 8;
 const INTERACTIVE_SELECTOR = "a, button, [role='button']";
 
 function readSelection(): string {
+  if (typeof window === "undefined") return WALLPAPERS[0].id;
   try {
-    return getWallpaper(localStorage.getItem(WALLPAPER_STORAGE_KEY)).id;
+    return getWallpaper(window.localStorage.getItem(WALLPAPER_STORAGE_KEY)).id;
   } catch {
     return WALLPAPERS[0].id;
   }
@@ -20,9 +21,16 @@ function readSelection(): string {
 export function WallpaperMenu() {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ x: 0, y: 0 });
-  const [selected, setSelected] = useState(readSelection);
+  const [selected, setSelected] = useState<string>(WALLPAPERS[0].id);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
+  const [seed, setSeed] = useState(1);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setSelected(readSelection());
+      setSeed(Math.floor(Math.random() * 2 ** 31));
+    });
+  }, []);
 
   const menuH = WALLPAPERS.length * ROW_H;
 

@@ -733,8 +733,8 @@ function DesktopWindowManagerInner({
     { id: "init", kind: "out", text: copy.terminal.welcome },
   ]);
 
-  // Notes state
-  const [notes, setNotes] = useState<AiNote[]>(() => loadNotes());
+  // Notes state (hydrated post-mount to prevent SSR localStorage mismatch)
+  const [notes, setNotes] = useState<AiNote[]>([]);
   const [noteQuery, setNoteQuery] = useState("");
   const [newTitle, setNewTitle] = useState("");
   const [newContent, setNewContent] = useState("");
@@ -743,7 +743,7 @@ function DesktopWindowManagerInner({
   // Subdomains directory filter & inline preview state
   const [subdomainQuery, setSubdomainQuery] = useState("");
   const [subdomainCategory, setSubdomainCategory] = useState<"all" | SubdomainCategory>("all");
-  const [pinnedIds, setPinnedIds] = useState<string[]>(() => loadPinnedSubdomains());
+  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [selectedSubdomain, setSelectedSubdomain] = useState<SubdomainEntry | null>(null);
 
@@ -773,7 +773,7 @@ function DesktopWindowManagerInner({
     envelope: string;
   } | null>(null);
   const [assistantPrompt, setAssistantPrompt] = useState("");
-  const [userAiConfig, setUserAiConfig] = useState<UserAIConfig | null>(() => getUserAIConfig());
+  const [userAiConfig, setUserAiConfig] = useState<UserAIConfig | null>(null);
   const [connectAiOpen, setConnectAiOpen] = useState(false);
   const [eveSending, setEveSending] = useState(false);
   const [eveRateLimited, setEveRateLimited] = useState<string | null>(null);
@@ -783,6 +783,11 @@ function DesktopWindowManagerInner({
 
   useEffect(() => {
     const sync = () => setUserAiConfig(getUserAIConfig());
+    queueMicrotask(() => {
+      setNotes(loadNotes());
+      setPinnedIds(loadPinnedSubdomains());
+      sync();
+    });
     window.addEventListener(AURA_USER_AI_CHANGE_EVENT, sync);
     return () => window.removeEventListener(AURA_USER_AI_CHANGE_EVENT, sync);
   }, []);

@@ -136,17 +136,9 @@ export function LanguageProvider({
   defaultLanguage?: Language;
   enableAgentMode?: boolean;
 }) {
-  const [language, setLanguageState] = useState<Language>(() => {
-    if (typeof window !== "undefined") {
-      const saved =
-        localStorage.getItem("axiomid-language") ||
-        localStorage.getItem("aix_language");
-      if (saved && saved in LANGUAGE_CONFIGS) {
-        return saved as Language;
-      }
-    }
-    return defaultLanguage;
-  });
+  // Always initialize from SSR-provided defaultLanguage to avoid React #418 hydration mismatches.
+  // Legacy localStorage values (before cookie persistence) migrate inside a mount effect below.
+  const [language, setLanguageState] = useState<Language>(defaultLanguage);
   
   const [agentMode, setAgentMode] = useState(enableAgentMode);
 
@@ -175,6 +167,26 @@ export function LanguageProvider({
     setLanguageState(lang);
     applyLanguageDOM(lang);
   }, [applyLanguageDOM]);
+
+  // One-time migration: if no cookie is set yet but a legacy localStorage value exists, apply it post-hydration.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const hasCookie = document.cookie.split(";").some((c) => c.trim().startsWith("axiomid-language="));
+    if (hasCookie) return;
+    try {
+      const saved =
+        localStorage.getItem("axiomid-language") ||
+        localStorage.getItem("aix_language");
+      if (saved && saved in LANGUAGE_CONFIGS && saved !== defaultLanguage) {
+        const nextLang = saved as Language;
+        queueMicrotask(() => {
+          setLanguage(nextLang);
+        });
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [defaultLanguage, setLanguage]);
 
   // Initialize on mount and subscribe to agent-initiated language changes
   useEffect(() => {
@@ -256,7 +268,7 @@ if (typeof window !== "undefined") {
   window.axiomid = window.axiomid ?? {};
   window.axiomid.language = {
     get: () => {
-      const stored = typeof localStorage !== "undefined" ? localStorage.getItem("axiomid-language") : null;
+      const stored = typeof window !== "undefined" ? localStorage.getItem("axiomid-language") : null;
       return stored && stored in LANGUAGE_CONFIGS ? (stored as Language) : "en";
     },
     set: (lang: Language) => {

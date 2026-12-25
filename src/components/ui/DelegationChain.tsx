@@ -3,16 +3,10 @@
 import { useState, useMemo, useEffect } from "react";
 import { LiquidButton } from "./LiquidButton";
 import {
-  ChevronDown as ChevronDownIcon,
-  ChevronRight as ChevronRightIcon,
   Shield,
-  ArrowRight as ArrowRightIcon,
   Users,
   User,
-  Key,
   XCircle as XCircleIcon,
-  RotateCcw as RotateCcwIcon,
-  ExternalLink,
 } from "lucide-react";
 import { liquidClass, liquidTokens, type DelegationNode, type DelegationChain } from "@/lib/liquid-ui";
 
@@ -52,7 +46,7 @@ export function DelegationChain({
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
+    queueMicrotask(() => setMounted(true));
   }, []);
 
   const nodes = useMemo(() => {
@@ -235,7 +229,7 @@ export function DelegationChain({
 
 function VerticalChain({
   nodes,
-  rootNode,
+  rootNode: _rootNode,
   selectedNode,
   onSelectNode,
   onRevoke,
@@ -278,7 +272,7 @@ function VerticalChain({
 
 function HorizontalChain({
   nodes,
-  rootNode,
+  rootNode: _rootNode,
   selectedNode,
   onSelectNode,
   onRevoke,
@@ -533,7 +527,9 @@ function NodeDetailPanel({
           </DetailSection>
 
           <DetailSection title="Lifecycle">
-            <DetailRow label="Created" value={new Date().toLocaleString()} mono />
+            {typeof node.metadata?.createdAt === "string" && (
+              <DetailRow label="Created" value={new Date(node.metadata.createdAt).toLocaleString()} mono />
+            )}
             {node.expiresAt && <DetailRow label="Expires" value={new Date(node.expiresAt).toLocaleString()} mono />}
             {node.revokedAt && <DetailRow label="Revoked" value={new Date(node.revokedAt).toLocaleString()} mono />}
           </DetailSection>
@@ -604,7 +600,7 @@ function DetailRow({ label, value, mono = false, full = false }: { label: string
   );
 }
 
-const XCircle = ({ className, ...props }: any) => (
+const XCircle = ({ className, ...props }: React.SVGProps<SVGSVGElement>) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}>
     <circle cx="12" cy="12" r="10" />
     <line x1="15" y1="9" x2="9" y2="15" />
@@ -612,26 +608,26 @@ const XCircle = ({ className, ...props }: any) => (
   </svg>
 );
 
-const ArrowRight = ({ className, ...props }: any) => (
+const ArrowRight = ({ className, ...props }: React.SVGProps<SVGSVGElement>) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}>
     <line x1="5" y1="12" x2="19" y2="12" />
     <polyline points="12 5 19 12 12 19" />
   </svg>
 );
 
-const ChevronRight = ({ className, ...props }: any) => (
+const ChevronRight = ({ className, ...props }: React.SVGProps<SVGSVGElement>) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}>
     <polyline points="9 18 15 12 9 6" />
   </svg>
 );
 
-const ChevronDown = ({ className, ...props }: any) => (
+const ChevronDown = ({ className, ...props }: React.SVGProps<SVGSVGElement>) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}>
     <polyline points="6 9 12 15 18 9" />
   </svg>
 );
 
-const RotateCcw = ({ className, ...props }: any) => (
+const RotateCcw = ({ className, ...props }: React.SVGProps<SVGSVGElement>) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}>
     <path d="M1 4v6h6" />
     <path d="M23 20v-6h-6" />

@@ -7,12 +7,18 @@ import { getClientIp } from "@/lib/ip";
 import { requireAuth } from "@/lib/auth-middleware";
 import { calculateTier } from "@/lib/tiers";
 import { getActionUseCount, computePristineMultiplier } from "@/lib/rewards/pristine-path";
+import { sanitizePiApiKey } from "@/lib/pimatic";
 import { z } from "zod";
 
 export const maxDuration = 30;
 
+const SAFE_AD_ID_RE = /^[A-Za-z0-9_-]{3,128}$/;
+
 const AdsVerifySchema = z.object({
-  adId: z.string().min(1, "adId is required"),
+  adId: z
+    .string()
+    .trim()
+    .regex(SAFE_AD_ID_RE, "Invalid adId format"),
 });
 
 export async function POST(request: NextRequest) {
@@ -50,13 +56,19 @@ export async function POST(request: NextRequest) {
     return apiError("INTERNAL_ERROR", "Ads system not configured");
   }
 
+  const cleanApiKey = sanitizePiApiKey(PI_API_KEY);
+  if (!cleanApiKey) {
+    logger.error("[PI-ADS] PI_API_KEY is empty after sanitization");
+    return apiError("INTERNAL_ERROR", "Ads system not configured");
+  }
+
   try {
-    // 1. Check for double claiming
-    // 1. Check for double claiming
+    // 1. Check for double claiming using STRPOS (immune to SQL LIKE wildcards like _ and %)
     const duplicateResult = await prisma.$queryRaw`
       SELECT id FROM "XpLedger"
       WHERE reason = 'watch_ad'
-      AND reference LIKE '%"adId":"' || ${adId} || '"%'
+      AND reference IS NOT NULL
+      AND STRPOS(reference, '"adId":"' || ${adId} || '"') > 0
       LIMIT 1
     `;
     const duplicate = Array.isArray(duplicateResult) && duplicateResult.length > 0;
@@ -65,11 +77,15 @@ export async function POST(request: NextRequest) {
       return apiError("CONFLICT", "This ad reward has already been claimed");
     }
 
-    // 2. Fetch ad reward status from Pi Platform API
-    const response = await fetch(`https://api.minepi.com/v2/ads_network/status/${adId}`, {
+    // 2. Fetch ad reward status from Pi Platform API (safe URL construction)
+    const statusUrl = new URL(
+      `/v2/ads_network/status/${encodeURIComponent(adId)}`,
+      "https://api.minepi.com",
+    );
+    const response = await fetch(statusUrl.toString(), {
       method: "GET",
       headers: {
-        Authorization: `Key ${PI_API_KEY}`,
+        Authorization: `Key ${cleanApiKey}`,
       },
       signal: AbortSignal.timeout(10000),
     });
@@ -93,8 +109,19 @@ export async function POST(request: NextRequest) {
     const { multiplier: pristineMul } = computePristineMultiplier(pristineUses, 'watch_ad');
     const xpReward = Math.round(10 * pristineMul);
 
-    // 4. Atomically record XP reward in transaction
+    // 4. Atomically re-check duplicate (TOCTOU guard) and record XP reward in transaction
     const result = await prisma.$transaction(async (tx) => {
+      const txDuplicate = await tx.$queryRaw`
+        SELECT id FROM "XpLedger"
+        WHERE reason = 'watch_ad'
+        AND reference IS NOT NULL
+        AND STRPOS(reference, '"adId":"' || ${adId} || '"') > 0
+        LIMIT 1
+      `;
+      if (Array.isArray(txDuplicate) && txDuplicate.length > 0) {
+        throw new Error("AD_ALREADY_CLAIMED");
+      }
+
       const user = await tx.user.findUnique({ where: { id: auth.user.id } });
       if (!user) {
         throw new Error("USER_NOT_FOUND");
@@ -135,6 +162,9 @@ export async function POST(request: NextRequest) {
       ledgerEntryId: result.ledgerEntry.id,
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "AD_ALREADY_CLAIMED") {
+      return apiError("CONFLICT", "This ad reward has already been claimed");
+    }
     if (error instanceof Error && error.message === "USER_NOT_FOUND") {
       return apiError("NOT_FOUND", "User not found");
     }

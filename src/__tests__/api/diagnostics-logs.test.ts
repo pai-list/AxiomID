@@ -20,6 +20,10 @@ jest.mock('@/lib/auth-middleware', () => ({
   requireAuth: jest.fn().mockResolvedValue({ user: { id: 'test-user' }, error: null }),
 }));
 
+jest.mock('@/lib/admin', () => ({
+  isAdmin: jest.fn().mockReturnValue(true),
+}));
+
 jest.mock('@/lib/rate-limiter', () => ({
   checkRateLimit: jest.fn().mockResolvedValue({ allowed: true }),
   RATE_LIMITS: { authenticated: { limit: 100, windowMs: 60000 } },
@@ -67,6 +71,14 @@ describe('Diagnostics Logs Route', () => {
       const res = await GET(new Request('http://localhost'));
       expect(res.status).toBe(401);
     });
+
+    it('returns 403 when authenticated user is not an admin', async () => {
+      const { isAdmin } = await import('@/lib/admin');
+      (isAdmin as jest.Mock).mockReturnValueOnce(false);
+
+      const res = await GET(mockAuthedRequest());
+      expect(res.status).toBe(403);
+    });
   });
 
   describe('DELETE', () => {
@@ -97,6 +109,14 @@ describe('Diagnostics Logs Route', () => {
 
       const res = await DELETE(new Request('http://localhost'));
       expect(res.status).toBe(401);
+    });
+
+    it('returns 403 when authenticated user is not an admin', async () => {
+      const { isAdmin } = await import('@/lib/admin');
+      (isAdmin as jest.Mock).mockReturnValueOnce(false);
+
+      const res = await DELETE(mockAuthedRequest());
+      expect(res.status).toBe(403);
     });
   });
 });
