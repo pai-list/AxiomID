@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import posthog from "posthog-js";
 import { useWallet } from "../context/wallet-context";
@@ -24,7 +24,6 @@ import { SettingsTab } from "@/components/dashboard/tabs/SettingsTab";
 import RevenueTab from "@/components/dashboard/tabs/RevenueTab";
 
 const InteractivePassportCard = nextDynamic(() => import("@/components/ui/InteractivePassportCard"), { ssr: false });
-const TerminalOverlay = nextDynamic(() => import("@/components/dashboard/TerminalOverlay").then(m => m.TerminalOverlay), { ssr: false });
 
 export const dynamic = 'force-dynamic';
 
@@ -47,14 +46,11 @@ export default function Dashboard() {
   const { t } = useLanguage();
   const {
     user, isLoading, connectWallet, isConnecting, levelProgress,
-    walletLogs, clearWalletLogs, runWalletTest,
     claimAction, createAgent,
-    claimKya, isPiBrowser, connectDemo,
+    claimKya, isPiBrowser,
   } = useWallet();
 
   const [activeTab, setActiveTab] = useState<TabId>("home");
-  const [showTerminal, setShowTerminal] = useState(false);
-  const [logs, setLogs] = useState<string[]>([]);
   const [agentName, setAgentName] = useState("");
   const [showOnboarding, setShowOnboarding] = useState(false);
 
@@ -70,28 +66,6 @@ export default function Dashboard() {
     }
   }, []);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setLogs((prev) => [...prev, "SYSTEM: Wallet connection check completed."]);
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const handleRunTest = async () => {
-    setLogs((prev) => [...prev, "SYSTEM: Starting diagnostic verification...", "SYSTEM: Checking Pi Wallet connection..."]);
-    try { await runWalletTest(); } catch { /* ignored */ }
-    setLogs((prev) => [...prev, "SYSTEM: Triggering edge database synchronization..."]);
-    try {
-      const response = await fetch("/api/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: "all", dryRun: false }) });
-      if (response.ok) {
-        const syncData = await response.json();
-        setLogs((prev) => [...prev, `SYSTEM: Sync status: ${syncData.message}`, `SYSTEM: Harvest Results synced: ${syncData.results?.harvestResults?.synced ?? 0}`, `SYSTEM: Agent Presence synced: ${syncData.results?.agentPresence?.synced ?? 0}`]);
-      }
-    } catch (err) {
-      setLogs((prev) => [...prev, `SYSTEM: Sync error: ${err instanceof Error ? err.message : String(err)}`]);
-    }
-  };
-
   const handleCreateAgent = async (name?: string) => {
     const success = await createAgent(name || agentName || undefined);
     setAgentName("");
@@ -105,7 +79,14 @@ export default function Dashboard() {
 
   const agent = user?.agent;
   const agentStatus = (agent?.status ?? "NONE") as "ACTIVE" | "INACTIVE" | "PAUSED";
-  const daysActive = useMemo(() => user ? Math.max(1, Math.floor((Date.now() - new Date(user.createdAt).getTime()) / 86400000)) : 0, [user]);
+  const [daysActive, setDaysActive] = useState(0);
+
+  useEffect(() => {
+    const nextDays = user
+      ? Math.max(1, Math.floor((Date.now() - new Date(user.createdAt).getTime()) / 86400000))
+      : 0;
+    queueMicrotask(() => setDaysActive(nextDays));
+  }, [user]);
 
   return (
     <ErrorBoundary>
@@ -145,13 +126,8 @@ export default function Dashboard() {
                   </div>
                   <div className="pt-2">
                     {shouldShowPiBrowserPrompt ? (
-                      <div className="space-y-3">
-                        <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-center text-amber-200 text-xs font-mono">
-                          {t("pi_browser_required")}
-                        </div>
-                        <button type="button" onClick={connectDemo} className="btn-primary w-full text-xs py-3 font-semibold uppercase tracking-wider flex items-center justify-center gap-2 bg-gradient-to-r from-axiom-purple to-electric-blue hover:from-axiom-purple/90 hover:to-electric-blue/90 text-white font-mono">
-                          Explore Demo Mode <Zap className="w-4 h-4 text-amber-400" />
-                        </button>
+                      <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-center text-amber-200 text-xs font-mono">
+                        {t("pi_browser_required")}
                       </div>
                     ) : (
                       <button type="button" onClick={connectWallet} disabled={isConnecting} className="btn-primary w-full text-xs py-3 font-semibold uppercase tracking-wider flex items-center justify-center gap-2">
@@ -217,12 +193,12 @@ export default function Dashboard() {
 
           {/* TAB NAVIGATION — mobile bottom bar */}
           <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t backdrop-blur-md" style={{ background: 'color-mix(in srgb, var(--bg-card) 95%, transparent)', borderColor: 'var(--card-border)', paddingBottom: 'env(safe-area-inset-bottom)' }} role="tablist" aria-label="Dashboard sections">
-            <div className="flex items-center justify-around py-1 px-1">
+            <div className="flex items-center justify-start sm:justify-around overflow-x-auto no-scrollbar py-1 px-1 gap-0.5">
               {TABS.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
                   <button key={tab.id} role="tab" aria-selected={isActive} onClick={() => setActiveTab(tab.id)}
-                    className={`flex flex-col items-center gap-0.5 px-2 py-1.5 min-h-[48px] rounded-lg text-[10px] font-mono transition-all flex-1 max-w-[64px] ${isActive ? "text-neon-green" : "text-faint hover:text-subtle"}`}>
+                    className={`flex flex-col items-center gap-0.5 px-2 py-1.5 min-h-[48px] min-w-[52px] shrink-0 rounded-lg text-[10px] font-mono transition-all flex-1 max-w-[72px] ${isActive ? "text-neon-green" : "text-faint hover:text-subtle"}`}>
                     <tab.icon className="w-5 h-5" />
                     <span className="truncate w-full text-center leading-tight">{tab.label}</span>
                   </button>
@@ -233,23 +209,13 @@ export default function Dashboard() {
         </>
       )}
 
-      {/* TERMINAL OVERLAY — removed in PR 2 */}
-      <AnimatePresence>
-        {showTerminal && (
-          <TerminalOverlay logs={logs} walletLogs={walletLogs}
-            onClear={() => { clearWalletLogs(); setLogs([]); }}
-            onRunTest={handleRunTest}
-            onClose={() => { setShowTerminal(false); setActiveTab("home"); }} />
-        )}
-      </AnimatePresence>
-
       {/* ONBOARDING MODAL */}
       <AnimatePresence>
         {showOnboarding && (
           <OnboardingModal step={onboardingStep} agentName={agentName} setAgentName={setAgentName}
             agentLoading={false} shouldShowPiBrowserPrompt={shouldShowPiBrowserPrompt}
             isConnecting={isConnecting} user={user} onConnect={connectWallet}
-            onConnectDemo={connectDemo} onCreateAgent={handleCreateAgent}
+            onCreateAgent={handleCreateAgent}
             onSkip={() => { try { localStorage.setItem("axiom_onboarding_completed", "true"); } catch {} setShowOnboarding(false); }}
             onComplete={() => {
               try { localStorage.setItem("axiom_onboarding_completed", "true"); } catch {}

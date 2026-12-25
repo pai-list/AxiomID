@@ -1,631 +1,396 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import { useLanguage } from "@/app/context/language-context";
-import { Wallet, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, ExternalLink, Copy, CheckCircle2, Loader2, BarChart3, DollarSign, Pi, Shield, Zap, AlertTriangle } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useState } from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Wallet,
+  CheckCircle2,
+  Clock,
+  ShieldCheck,
+  ExternalLink,
+  Copy,
+  Check,
+  RefreshCw,
+  ArrowUpRight,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useLanguage, type Language } from "@/app/context/language-context";
+import { useWallet, type User } from "@/app/context/wallet-context";
 
-interface RevenueData {
-  testnet: {
-    totalRevenue: number;
-    totalTransactions: number;
-    avgRevenuePerTx: number;
-    apps: Array<{
-      id: string;
-      name: string;
-      revenue: number;
-      transactions: number;
-      status: "active" | "inactive" | "pending";
-    }>;
-  };
-  mainnet: {
-    totalRevenue: number;
-    developerShare: number;
-    platformFee: number;
-    totalTransactions: number;
-    apps: Array<{
-      id: string;
-      name: string;
-      revenue: number;
-      developerEarnings: number;
-      platformFee: number;
-      transactions: number;
-      status: "active" | "inactive" | "pending";
-    }>;
-  };
-  walletAddress: string;
-  lastUpdated: string;
-}
-
-type AppRevenue = RevenueData["testnet"]["apps"][0] | RevenueData["mainnet"]["apps"][0];
-
-interface Transaction {
+interface RevenueTransaction {
   id: string;
-  timestamp: string;
-  type: "sale" | "purchase" | "fee" | "refund";
+  paymentId: string;
+  txid: string | null;
   amount: number;
-  currency: "PI" | "USD";
-  status: "completed" | "pending" | "failed";
-  appName: string;
-  txHash: string;
+  memo: string | null;
+  status: "PENDING" | "ESCROWED" | "RELEASED" | "REFUNDED";
+  network: string;
+  createdAt: string;
 }
 
-const WALLET_ADDRESS = "GCLXRHXZT44XQEQWIIWLAZOR2NYFWPYSKMUPFXVXPP4UENH2SMWJ2X36";
-const BLOCK_EXPLORER_URL = "https://blockexplorer.minepi.com";
-
-function formatPI(amount: number): string {
-  return new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(amount);
+interface RevenueResponse {
+  walletAddress: string;
+  totalReleasedPi: number;
+  totalEscrowedPi: number;
+  totalPendingPi: number;
+  totalTransactions: number;
+  transactions: RevenueTransaction[];
 }
 
-function formatUSD(amount: number): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(amount);
-}
+const COPY: Record<
+  Language,
+  {
+    title: string;
+    subtitle: string;
+    released: string;
+    escrowed: string;
+    pending: string;
+    txCount: string;
+    walletLabel: string;
+    copyWallet: string;
+    copied: string;
+    copyUnavailable: string;
+    refresh: string;
+    historyTitle: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    emptyCta: string;
+    errorTitle: string;
+    retry: string;
+    loading: string;
+    explorer: string;
+    defaultMemo: string;
+    statuses: Record<RevenueTransaction["status"], string>;
+  }
+> = {
+  en: {
+    title: "Pi Payment Ledger",
+    subtitle: "Live on-chain and escrow payment records directly from your AxiomID account.",
+    released: "Released",
+    escrowed: "Escrowed",
+    pending: "Pending",
+    txCount: "Transactions",
+    walletLabel: "Connected Wallet",
+    copyWallet: "Copy address",
+    copied: "Copied",
+    copyUnavailable: "Clipboard unavailable",
+    refresh: "Refresh",
+    historyTitle: "Payment History",
+    emptyTitle: "No transactions recorded yet",
+    emptyDesc: "Completed Pi payments for agent activation or skill purchases will appear here automatically.",
+    emptyCta: "Claim or activate agent",
+    errorTitle: "Could not load payment records",
+    retry: "Try again",
+    loading: "Loading payment records...",
+    explorer: "Explorer",
+    defaultMemo: "Pi Network payment",
+    statuses: {
+      RELEASED: "Released",
+      ESCROWED: "Escrowed",
+      PENDING: "Pending",
+      REFUNDED: "Refunded",
+    },
+  },
+  ar: {
+    title: "سجل مدفوعات Pi",
+    subtitle: "بيانات حية للمدفوعات والضمان مباشرةً من حساب AxiomID الخاص بك.",
+    released: "مكتملة",
+    escrowed: "قيد الضمان",
+    pending: "معلّقة",
+    txCount: "المعاملات",
+    walletLabel: "المحفظة المرتبطة",
+    copyWallet: "نسخ العنوان",
+    copied: "تم النسخ",
+    copyUnavailable: "الحافظة غير متاحة",
+    refresh: "تحديث",
+    historyTitle: "سجل المعاملات",
+    emptyTitle: "لا توجد معاملات مسجّلة بعد",
+    emptyDesc: "ستظهر هنا تلقائياً مدفوعات Pi المكتملة لتفعيل الوكلاء أو شراء المهارات.",
+    emptyCta: "إصدار أو تفعيل الوكيل",
+    errorTitle: "تعذّر تحميل سجل المدفوعات",
+    retry: "إعادة المحاولة",
+    loading: "جارٍ تحميل سجل المدفوعات...",
+    explorer: "المستكشف",
+    defaultMemo: "دفعة شبكة Pi",
+    statuses: {
+      RELEASED: "مكتملة",
+      ESCROWED: "قيد الضمان",
+      PENDING: "معلّقة",
+      REFUNDED: "مُستردّة",
+    },
+  },
+  zh: {
+    title: "Pi 支付账本",
+    subtitle: "直接来自您 AxiomID 账户的实时链上与托管支付记录。",
+    released: "已结算",
+    escrowed: "托管中",
+    pending: "待处理",
+    txCount: "交易笔数",
+    walletLabel: "已连接钱包",
+    copyWallet: "复制地址",
+    copied: "已复制",
+    copyUnavailable: "剪贴板不可用",
+    refresh: "刷新",
+    historyTitle: "支付记录",
+    emptyTitle: "暂无交易记录",
+    emptyDesc: "用于激活代理或购买技能的 Pi 支付将自动显示在此处。",
+    emptyCta: "认领或激活代理",
+    errorTitle: "无法加载支付记录",
+    retry: "重试",
+    loading: "正在加载支付记录...",
+    explorer: "浏览器",
+    defaultMemo: "Pi Network 支付",
+    statuses: {
+      RELEASED: "已结算",
+      ESCROWED: "托管中",
+      PENDING: "待处理",
+      REFUNDED: "已退款",
+    },
+  },
+  hi: {
+    title: "Pi भुगतान लेज़र",
+    subtitle: "सीधे आपके AxiomID खाते से लाइव ऑन-चेन और एस्क्रो भुगतान रिकॉर्ड।",
+    released: "जारी",
+    escrowed: "एस्क्रो",
+    pending: "लंबित",
+    txCount: "लेन-देन",
+    walletLabel: "कनेक्टेड वॉलेट",
+    copyWallet: "पता कॉपी करें",
+    copied: "कॉपी हो गया",
+    copyUnavailable: "क्लिपबोर्ड उपलब्ध नहीं",
+    refresh: "रिफ्रेश",
+    historyTitle: "भुगतान इतिहास",
+    emptyTitle: "अभी कोई लेन-देन दर्ज नहीं है",
+    emptyDesc: "एजेंट सक्रियण या कौशल खरीद के लिए पूरे किए गए Pi भुगतान यहाँ स्वतः दिखाई देंगे।",
+    emptyCta: "एजेंट क्लेम या सक्रिय करें",
+    errorTitle: "भुगतान रिकॉर्ड लोड नहीं हो सके",
+    retry: "पुनः प्रयास करें",
+    loading: "भुगतान रिकॉर्ड लोड हो रहे हैं...",
+    explorer: "एक्सप्लोरर",
+    defaultMemo: "Pi Network भुगतान",
+    statuses: {
+      RELEASED: "जारी",
+      ESCROWED: "एस्क्रो",
+      PENDING: "लंबित",
+      REFUNDED: "वापस किया गया",
+    },
+  },
+};
 
-function formatNumber(num: number): string {
-  return new Intl.NumberFormat("en-US").format(num);
-}
+const STATUS_BADGE: Record<RevenueTransaction["status"], string> = {
+  RELEASED: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
+  ESCROWED: "border-cyan-500/30 bg-cyan-500/10 text-cyan-300",
+  PENDING: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+  REFUNDED: "border-rose-500/30 bg-rose-500/10 text-rose-300",
+};
 
-function copyToClipboard(text: string, setCopied: (val: boolean) => void) {
-  navigator.clipboard.writeText(text);
-  setCopied(true);
-  setTimeout(() => setCopied(false), 2000);
-}
+export default function RevenueTab({ user }: { user: User }) {
+  const { language } = useLanguage();
+  const { piAccessToken } = useWallet();
+  const lang: Language = language in COPY ? language : "en";
+  const copy = COPY[lang];
+  const dir = lang === "ar" ? "rtl" : "ltr";
+  const [copied, setCopied] = useState(false);
 
-const SkeletonCard = () => (
-  <div className="bento-card p-6 animate-pulse space-y-4">
-    <div className="h-6 bg-glass rounded w-1/4" />
-    <div className="h-12 bg-glass rounded w-1/2" />
-    <div className="grid grid-cols-3 gap-4">
-      {[1, 2, 3].map(i => <div key={i} className="h-10 bg-glass rounded" />)}
-    </div>
-  </div>
-);
+  const { data, isLoading, isError, refetch, isFetching } = useQuery<RevenueResponse>({
+    queryKey: ["wallet-revenue", user.id],
+    queryFn: async () => {
+      const headers: Record<string, string> = {};
+      if (piAccessToken) {
+        headers["Authorization"] = `Bearer ${piAccessToken}`;
+      }
+      const res = await fetch("/api/wallet/revenue", { headers, cache: "no-store" });
+      if (!res.ok) {
+        throw new Error(`Revenue request failed (${res.status})`);
+      }
+      const payload = await res.json();
+      return (payload.data ?? payload) as RevenueResponse;
+    },
+    staleTime: 15_000,
+  });
 
-const StatCard = ({ icon: Icon, label, value, trend, trendLabel, accent = "emerald" }: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: string | number;
-  trend?: { value: number; label: string };
-  trendLabel?: string;
-  accent?: "emerald" | "blue" | "purple" | "amber";
-}) => {
-  const accentColors = {
-    emerald: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
-    blue: "text-electric-blue bg-electric-blue/10 border-electric-blue/20",
-    purple: "text-axiom-purple bg-axiom-purple/10 border-axiom-purple/20",
-    amber: "text-amber-400 bg-amber-500/10 border-amber-500/20",
+  const handleCopyWallet = async () => {
+    const addr = data?.walletAddress || user.walletAddress;
+    if (!addr || typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+      toast.error(copy.copyUnavailable);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(addr);
+      setCopied(true);
+      toast.success(copy.copied);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error(copy.copyUnavailable);
+    }
   };
 
-  const colors = accentColors[accent];
+  const formatPi = (value: number) => `${value.toFixed(2)} PI`;
+
+  const totalReleased = data?.totalReleasedPi ?? 0;
+  const totalEscrowed = data?.totalEscrowedPi ?? 0;
+  const totalPending = data?.totalPendingPi ?? 0;
+  const transactions = data?.transactions ?? [];
+  const walletAddress = data?.walletAddress || user.walletAddress;
 
   return (
-    <motion.div
-      className="bento-card p-6 relative overflow-hidden group"
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-    >
-      <div className="absolute inset-0 bg-gradient-to-br from-transparent via-white/[0.02] to-transparent pointer-events-none" />
-      <div className="relative flex items-start justify-between">
-        <div className="flex items-center gap-3">
-          <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${colors}`}>
-            <Icon className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[10px] font-mono text-faint uppercase tracking-wider">{label}</p>
-            <p className="text-2xl sm:text-3xl font-bold font-mono text-white mt-1">{value}</p>
-          </div>
-        </div>
-        {trend && (
-          <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold ${trend.value >= 0 ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : "bg-red-500/10 text-red-400 border border-red-500/20"}`}>
-            {trend.value >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-            <span>{trendLabel || `${Math.abs(trend.value)}%`}</span>
-          </div>
-        )}
-      </div>
-    </motion.div>
-  );
-};
-
-const AppRevenueCard = ({ app, environment, onViewDetails }: {
-  app: AppRevenue;
-  environment: "testnet" | "mainnet";
-  onViewDetails: (app: AppRevenue) => void;
-}) => {
-  const { t } = useLanguage();
-  const isMainnet = environment === "mainnet";
-  const revenue = isMainnet ? (app as RevenueData["mainnet"]["apps"][0]).developerEarnings : (app as RevenueData["testnet"]["apps"][0]).revenue;
-  const platformFee = isMainnet ? (app as RevenueData["mainnet"]["apps"][0]).platformFee : 0;
-
-  return (
-    <motion.div
-      className="bento-card p-5 relative group"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-    >
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-electric-blue/10 border border-electric-blue/20 flex items-center justify-center text-electric-blue">
-            <Zap className="w-5 h-5" />
-          </div>
-          <div>
-            <h4 className="font-bold text-white text-sm">{app.name}</h4>
-            <p className="text-[10px] font-mono text-faint">{app.id}</p>
-          </div>
-        </div>
-        <span className={`px-2 py-1 rounded-full text-[9px] font-mono uppercase tracking-wider font-semibold ${app.status === "active" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : app.status === "pending" ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" : "bg-zinc-500/10 text-zinc-400 border border-zinc-500/20"}`}>
-          {t(`status_${app.status}`)}
-        </span>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <div className="bg-white/[0.02] border border-white/[0.04] rounded-lg p-3">
-          <p className="text-[9px] font-mono text-faint uppercase tracking-wider">{t("your_earnings")}</p>
-          <p className="text-emerald-400 font-bold font-mono text-lg">{formatPI(revenue)} <span className="text-[10px] font-normal text-zinc-400">PI</span></p>
-        </div>
-        {isMainnet && platformFee > 0 && (
-          <div className="bg-white/[0.02] border border-white/[0.04] rounded-lg p-3">
-            <p className="text-[9px] font-mono text-faint uppercase tracking-wider">{t("platform_fee")}</p>
-            <p className="text-axiom-purple font-bold font-mono text-lg">{formatPI(platformFee)} <span className="text-[10px] font-normal text-zinc-400">PI</span></p>
-          </div>
-        )}
-        <div className="bg-white/[0.02] border border-white/[0.04] rounded-lg p-3">
-          <p className="text-[9px] font-mono text-faint uppercase tracking-wider">{t("transactions")}</p>
-          <p className="text-electric-blue font-bold font-mono text-lg">{formatNumber(app.transactions)}</p>
-        </div>
-        <div className="bg-white/[0.02] border border-white/[0.04] rounded-lg p-3">
-          <p className="text-[9px] font-mono text-faint uppercase tracking-wider">{t("avg_per_tx")}</p>
-          <p className="text-axiom-purple font-bold font-mono text-sm">{isMainnet ? formatPI((app as RevenueData["mainnet"]["apps"][0]).developerEarnings / Math.max(1, app.transactions)) : formatPI(app.revenue / Math.max(1, app.transactions))} PI</p>
-        </div>
-      </div>
-
-      <button
-        onClick={() => onViewDetails(app)}
-        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-mono text-xs tracking-wider transition-all focus-visible:ring-2 focus-visible:ring-electric-blue focus-visible:outline-none bg-glass border border-glass-hover text-subtle hover:bg-white/5 hover:text-white"
-      >
-        {t("view_details")}
-        <ArrowUpRight className="w-3.5 h-3.5" />
-      </button>
-    </motion.div>
-  );
-};
-
-const TransactionRow = ({ tx }: { tx: Transaction }) => {
-  const { t } = useLanguage();
-  const isPositive = tx.type === "sale";
-
-  return (
-    <motion.tr className="border-b border-white/[0.04] hover:bg-white/[0.02] transition-colors">
-      <td className="py-3 px-4 text-[10px] font-mono text-faint">{new Date(tx.timestamp).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
-      <td className="py-3 px-4">
-        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-mono uppercase tracking-wider ${tx.type === "sale" ? "bg-emerald-500/10 text-emerald-400" : tx.type === "fee" ? "bg-axiom-purple/10 text-axiom-purple" : tx.type === "refund" ? "bg-blue-500/10 text-blue-400" : "bg-red-500/10 text-red-400"}`}>
-          {tx.type}
-        </span>
-      </td>
-      <td className="py-3 px-4 text-sm font-mono text-white">{tx.appName}</td>
-      <td className="py-3 px-4 font-mono text-sm">{isPositive ? "+" : "-"}{formatPI(tx.amount)} <span className="text-[10px] text-zinc-400">{tx.currency}</span></td>
-      <td className="py-3 px-4">
-        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-mono uppercase tracking-wider ${tx.status === "completed" ? "bg-emerald-500/10 text-emerald-400" : tx.status === "pending" ? "bg-amber-500/10 text-amber-400" : "bg-red-500/10 text-red-400"}`}>
-          {tx.status}
-        </span>
-      </td>
-      <td className="py-3 px-4 text-[10px] font-mono text-faint truncate max-w-[120px]">{tx.txHash}</td>
-    </motion.tr>
-  );
-};
-
-export default function RevenueTab({ user }: { user: any }) {
-  const { t, language } = useLanguage();
-  const [environment, setEnvironment] = useState<"testnet" | "mainnet">("testnet");
-  const [loading, setLoading] = useState(true);
-  const [revenueData, setRevenueData] = useState<RevenueData | null>(null);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [selectedApp, setSelectedApp] = useState<RevenueData["testnet"]["apps"][0] | RevenueData["mainnet"]["apps"][0] | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [showTransactions, setShowTransactions] = useState(false);
-
-  // Mock data - in production this would come from API
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      await new Promise(r => setTimeout(r, 800));
-      
-      const mockData: RevenueData = {
-        walletAddress: WALLET_ADDRESS,
-        lastUpdated: new Date().toISOString(),
-        testnet: {
-          totalRevenue: 12450.75,
-          totalTransactions: 1247,
-          avgRevenuePerTx: 9.98,
-          apps: [
-            { id: "app_001", name: "Agent Marketplace", revenue: 8420.50, transactions: 842, status: "active" },
-            { id: "app_002", name: "Skill Registry", revenue: 3100.25, transactions: 310, status: "active" },
-            { id: "app_003", name: "Trust Score API", revenue: 930.00, transactions: 95, status: "active" },
-          ],
-        },
-        mainnet: {
-          totalRevenue: 48500.00,
-          developerShare: 33950.00,
-          platformFee: 14550.00,
-          totalTransactions: 3892,
-          apps: [
-            { id: "app_001", name: "Agent Marketplace", revenue: 48500.00, developerEarnings: 33950.00, platformFee: 14550.00, transactions: 3892, status: "active" },
-            { id: "app_002", name: "Skill Registry", revenue: 0, developerEarnings: 0, platformFee: 0, transactions: 0, status: "pending" },
-            { id: "app_003", name: "Trust Score API", revenue: 0, developerEarnings: 0, platformFee: 0, transactions: 0, status: "inactive" },
-          ],
-        },
-      };
-      setRevenueData(mockData);
-
-      const mockTransactions: Transaction[] = [
-        { id: "tx_001", timestamp: new Date(Date.now() - 3600000).toISOString(), type: "sale", amount: 12.50, currency: "PI", status: "completed", appName: "Agent Marketplace", txHash: "0x7a3f...9b2c" },
-        { id: "tx_002", timestamp: new Date(Date.now() - 7200000).toISOString(), type: "sale", amount: 8.75, currency: "PI", status: "completed", appName: "Skill Registry", txHash: "0x4f1e...2a8d" },
-        { id: "tx_003", timestamp: new Date(Date.now() - 10800000).toISOString(), type: "fee", amount: 3.75, currency: "PI", status: "completed", appName: "Agent Marketplace", txHash: "0x9c2b...5f1a" },
-        { id: "tx_004", timestamp: new Date(Date.now() - 86400000).toISOString(), type: "sale", amount: 25.00, currency: "PI", status: "completed", appName: "Agent Marketplace", txHash: "0x1e8a...7c4f" },
-        { id: "tx_005", timestamp: new Date(Date.now() - 172800000).toISOString(), type: "refund", amount: 5.00, currency: "PI", status: "completed", appName: "Trust Score API", txHash: "0x3d7f...1b9e" },
-      ];
-      setTransactions(mockTransactions);
-      setLoading(false);
-    };
-
-    fetchData();
-  }, []);
-
-  const data = environment === "testnet" ? revenueData?.testnet : revenueData?.mainnet;
-  const isMainnet = environment === "mainnet";
-  const apps = data?.apps || [];
-
-  const totalRevenue = data?.totalRevenue || 0;
-  const totalTransactions = data?.totalTransactions || 0;
-  const avgRevenue = totalTransactions > 0 ? totalRevenue / totalTransactions : 0;
-  const developerShare = isMainnet ? (revenueData?.mainnet.developerShare || 0) : totalRevenue;
-  const platformFee = isMainnet ? (revenueData?.mainnet.platformFee || 0) : 0;
-
-  return (
-    <div className="space-y-8">
-      {/* Header */}
-      <motion.div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-2" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+    <section dir={dir} className="space-y-6 text-start">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-electric-blue/10 text-electric-blue text-[10px] font-mono tracking-widest uppercase font-semibold mb-3">
-            <BarChart3 className="w-3.5 h-3.5" />
-            {t("revenue_dashboard")}
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">{t("app_revenue_title")}</h1>
-          <p className="text-sm text-zinc-400 mt-1 max-w-2xl">{t("app_revenue_desc")}</p>
+          <h2 className="text-lg sm:text-xl font-bold text-surface">{copy.title}</h2>
+          <p className="text-xs text-subtle mt-1">{copy.subtitle}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowTransactions(!showTransactions)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-mono text-xs tracking-wider bg-glass border border-glass-hover text-subtle hover:bg-white/5 hover:text-white transition-all focus-visible:ring-2 focus-visible:ring-electric-blue focus-visible:outline-none"
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            {showTransactions ? t("hide_transactions") : t("view_transactions")}
-          </button>
-          <a
-            href={`${BLOCK_EXPLORER_URL}/address/${WALLET_ADDRESS}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-mono text-xs tracking-wider border border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10 hover:border-white/20 transition-all focus-visible:ring-2 focus-visible:ring-electric-blue focus-visible:outline-none"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            {t("block_explorer")}
-          </a>
-        </div>
-      </motion.div>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          disabled={isFetching}
+          className="btn-ghost text-xs font-mono px-3 py-2 min-h-[40px] inline-flex items-center gap-2 self-start sm:self-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} />
+          {copy.refresh}
+        </button>
+      </div>
 
-      {/* Wallet Address Card */}
-      <motion.div className="bento-card p-5 relative overflow-hidden" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 }}>
-        <div className="absolute inset-0 bg-gradient-to-r from-electric-blue/5 via-transparent to-axiom-purple/5 pointer-events-none" />
-        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-              <Wallet className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-[10px] font-mono text-faint uppercase tracking-wider">{t("wallet_address")}</p>
-              <div className="flex items-center gap-2 mt-1">
-                <code className="font-mono text-sm text-white bg-white/[0.03] px-3 py-1.5 rounded-lg border border-white/[0.05] select-all">{WALLET_ADDRESS}</code>
-                <button
-                  onClick={() => copyToClipboard(WALLET_ADDRESS, setCopied)}
-                  className={`p-2 rounded-lg transition-all ${copied ? "bg-emerald-500/20 text-emerald-400" : "bg-white/[0.03] text-zinc-400 hover:bg-white/5 hover:text-white"}`}
-                  aria-label={copied ? t("copied") : t("copy_address")}
-                >
-                  {copied ? <CheckCircle2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
+      {/* Summary metrics (100% real Prisma data — 0.00 PI when empty) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bento-card p-4">
+          <div className="flex items-center gap-2 text-emerald-400 text-xs font-mono">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{copy.released}</span>
           </div>
-          <div className="flex items-center gap-3 pt-2 sm:pt-0">
-            <div className="bg-white/[0.03] border border-white/[0.05] rounded-xl p-4 text-center min-w-[160px]">
-              <p className="text-[9px] font-mono text-faint uppercase tracking-wider">{t("last_updated")}</p>
-              <p className="text-sm font-mono text-white mt-1">{revenueData ? new Date(revenueData.lastUpdated).toLocaleString() : "—"}</p>
-            </div>
-          </div>
+          <p className="text-xl sm:text-2xl font-bold font-mono text-surface mt-2">
+            {formatPi(totalReleased)}
+          </p>
         </div>
-      </motion.div>
 
-      {/* Environment Toggle */}
-      <motion.div className="bento-card p-4" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.15 }}>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[10px] font-mono text-faint uppercase tracking-wider mb-2">{t("environment")}</p>
-            <p className="text-sm text-zinc-400">{isMainnet ? t("mainnet_desc") : t("testnet_desc")}</p>
+        <div className="bento-card p-4">
+          <div className="flex items-center gap-2 text-cyan-300 text-xs font-mono">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>{copy.escrowed}</span>
           </div>
-          <div className="relative inline-flex items-center p-1 bg-white/[0.03] rounded-xl">
+          <p className="text-xl sm:text-2xl font-bold font-mono text-surface mt-2">
+            {formatPi(totalEscrowed)}
+          </p>
+        </div>
+
+        <div className="bento-card p-4">
+          <div className="flex items-center gap-2 text-amber-300 text-xs font-mono">
+            <Clock className="w-4 h-4 shrink-0" />
+            <span>{copy.pending}</span>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-mono text-surface mt-2">
+            {formatPi(totalPending)}
+          </p>
+        </div>
+
+        <div className="bento-card p-4">
+          <div className="flex items-center gap-2 text-subtle text-xs font-mono">
+            <Wallet className="w-4 h-4 shrink-0" />
+            <span>{copy.txCount}</span>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold font-mono text-surface mt-2">
+            {data?.totalTransactions ?? 0}
+          </p>
+        </div>
+      </div>
+
+      {/* Connected Wallet card */}
+      <div className="bento-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-mono uppercase tracking-wider text-faint">
+            {copy.walletLabel}
+          </p>
+          <p className="text-xs sm:text-sm font-mono text-surface break-all mt-1">
+            {walletAddress || "—"}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleCopyWallet()}
+          className="btn-ghost text-xs font-mono px-3 py-2 min-h-[40px] inline-flex items-center gap-2 shrink-0 self-start sm:self-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
+        >
+          {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+          {copied ? copy.copied : copy.copyWallet}
+        </button>
+      </div>
+
+      {/* Transaction History */}
+      <div className="bento-card p-4 sm:p-5 space-y-4">
+        <h3 className="text-sm font-bold font-mono text-surface">{copy.historyTitle}</h3>
+
+        {isLoading ? (
+          <p className="text-xs font-mono text-subtle py-8 text-center">{copy.loading}</p>
+        ) : isError ? (
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-6 text-center space-y-3">
+            <p className="text-sm text-rose-200">{copy.errorTitle}</p>
             <button
-              onClick={() => setEnvironment("testnet")}
-              className={`px-4 py-2 rounded-lg text-xs font-mono font-semibold transition-all ${environment === "testnet" ? "bg-emerald-500 text-black shadow-[0_0_15px_rgba(34,197,94,0.3)]" : "text-zinc-400 hover:text-white"}`}
+              type="button"
+              onClick={() => void refetch()}
+              className="btn-ghost text-xs font-mono px-4 py-2 min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
             >
-              <Zap className="w-3.5 h-3.5 inline mr-1" />
-              {t("testnet")}
-            </button>
-            <button
-              onClick={() => setEnvironment("mainnet")}
-              className={`px-4 py-2 rounded-lg text-xs font-mono font-semibold transition-all ${environment === "mainnet" ? "bg-axiom-purple text-white shadow-[0_0_15px_rgba(99,102,241,0.3)]" : "text-zinc-400 hover:text-white"}`}
-            >
-              <Pi className="w-3.5 h-3.5 inline mr-1" />
-              {t("mainnet")}
+              {copy.retry}
             </button>
           </div>
-        </div>
-      </motion.div>
-
-      {/* Revenue Split Info (Mainnet only) */}
-      {isMainnet && revenueData && (
-        <motion.div className="bento-card p-5 relative overflow-hidden" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.2 }}>
-          <div className="absolute inset-0 bg-gradient-to-r from-axiom-purple/5 via-transparent to-emerald-500/5 pointer-events-none" />
-          <div className="relative">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-r from-emerald-500 to-axiom-purple flex items-center justify-center">
-                <DollarSign className="w-5 h-5 text-black" />
-              </div>
-              <div>
-                <h3 className="font-bold text-white">{t("revenue_split")}</h3>
-                <p className="text-xs text-faint">{t("revenue_split_desc")}</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-4">
-                <p className="text-[9px] font-mono text-faint uppercase tracking-wider">{t("your_share")}</p>
-                <p className="text-2xl font-bold font-mono text-emerald-400 mt-1">{formatPI(developerShare)} <span className="text-[10px] font-normal">PI</span></p>
-                <p className="text-xs text-emerald-400/70 mt-1">{t("seventy_percent")}</p>
-              </div>
-              <div className="bg-axiom-purple/10 border border-axiom-purple/20 rounded-xl p-4">
-                <p className="text-[9px] font-mono text-faint uppercase tracking-wider">{t("platform_fee")}</p>
-                <p className="text-2xl font-bold font-mono text-axiom-purple mt-1">{formatPI(platformFee)} <span className="text-[10px] font-normal">PI</span></p>
-                <p className="text-xs text-axiom-purple/70 mt-1">{t("thirty_percent")}</p>
-              </div>
-            </div>
-            <div className="mt-4 h-2 bg-white/[0.03] rounded-full overflow-hidden">
-              <div className="h-full bg-gradient-to-r from-emerald-500 to-axiom-purple" style={{ width: "70%" }} />
-            </div>
+        ) : transactions.length === 0 ? (
+          <div className="rounded-xl border border-glass bg-white/[0.01] p-8 text-center space-y-3">
+            <Wallet className="w-8 h-8 text-faint mx-auto" />
+            <p className="text-sm font-semibold text-surface">{copy.emptyTitle}</p>
+            <p className="text-xs text-subtle max-w-md mx-auto">{copy.emptyDesc}</p>
+            <Link
+              href="/claim"
+              className="btn-primary text-xs font-mono px-4 py-2.5 min-h-[42px] inline-flex items-center gap-1.5 mt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
+            >
+              {copy.emptyCta}
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
-        </motion.div>
-      )}
-
-      {/* Testnet Notice */}
-      {!isMainnet && (
-        <motion.div className="bento-card p-4 border border-emerald-500/20 bg-emerald-500/5" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.2 }}>
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 flex-shrink-0 mt-0.5">
-              <Shield className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="font-bold text-emerald-400">{t("testnet_notice_title")}</p>
-              <p className="text-sm text-zinc-300 mt-1">{t("testnet_notice_desc")}</p>
-            </div>
-          </div>
-        </motion.div>
-      )}
-
-      {/* Key Stats */}
-      <motion.div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.25 }}>
-        <StatCard
-          icon={DollarSign}
-          label={t("total_revenue")}
-          value={`${formatPI(totalRevenue)} PI`}
-          trend={{ value: 23.5, label: t("vs_last_month") }}
-          accent="emerald"
-        />
-        <StatCard
-          icon={TrendingUp}
-          label={t("developer_earnings")}
-          value={`${formatPI(developerShare)} PI`}
-          trend={{ value: isMainnet ? 18.2 : 31.7, label: t("vs_last_month") }}
-          accent="blue"
-        />
-        <StatCard
-          icon={BarChart3}
-          label={t("transactions")}
-          value={formatNumber(totalTransactions)}
-          trend={{ value: 12.8, label: t("vs_last_month") }}
-          accent="purple"
-        />
-        <StatCard
-          icon={Zap}
-          label={t("avg_per_transaction")}
-          value={`${formatPI(avgRevenue)} PI`}
-          trend={{ value: -2.1, label: t("vs_last_month") }}
-          accent="amber"
-        />
-      </motion.div>
-
-      {/* Apps Revenue Table */}
-      <motion.div className="bento-card overflow-hidden" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.3 }}>
-        <div className="p-5 border-b border-white/[0.05]">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <h3 className="font-bold text-white">{t("apps_revenue")}</h3>
-              <p className="text-xs text-faint mt-0.5">{t("apps_revenue_desc")}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono text-faint">{apps.length} {t("apps")}</span>
-            </div>
-          </div>
-        </div>
-        <div className="p-5">
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[1, 2, 3].map(i => <SkeletonCard key={i} />)}
-            </div>
-          ) : apps.length === 0 ? (
-            <div className="text-center py-12">
-              <Zap className="w-12 h-12 text-zinc-600 mx-auto mb-4" />
-              <p className="text-zinc-400">{t("no_apps_yet")}</p>
-              <a href="/dashboard/marketplace" className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl font-mono text-xs tracking-wider bg-gradient-to-r from-electric-blue to-axiom-purple text-white hover:from-electric-blue/90 hover:to-axiom-purple/90 transition-all">
-                {t("create_first_app")}
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {apps.map((app, index) => (
-                <AppRevenueCard
-                  key={app.id}
-                  app={app}
-                  environment={environment}
-                  onViewDetails={setSelectedApp}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </motion.div>
-
-      {/* Transactions Table */}
-      <AnimatePresence>
-        {showTransactions && (
-          <motion.div className="bento-card overflow-hidden" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.3 }}>
-            <div className="p-5 border-b border-white/[0.05] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <h3 className="font-bold text-white">{t("transaction_history")}</h3>
-                <p className="text-xs text-faint mt-0.5">{t("transaction_history_desc")}</p>
-              </div>
-              <a
-                href={`${BLOCK_EXPLORER_URL}/address/${WALLET_ADDRESS}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-mono tracking-wider border border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10 hover:border-white/20 transition-all"
+        ) : (
+          <div className="divide-y divide-white/5">
+            {transactions.map((tx) => (
+              <div
+                key={tx.id}
+                className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
               >
-                <ExternalLink className="w-3.5 h-3.5" />
-                {t("view_on_explorer")}
-              </a>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b border-white/[0.05]">
-                    <th className="py-3 px-4 text-[9px] font-mono text-faint uppercase tracking-wider">{t("date")}</th>
-                    <th className="py-3 px-4 text-[9px] font-mono text-faint uppercase tracking-wider">{t("type")}</th>
-                    <th className="py-3 px-4 text-[9px] font-mono text-faint uppercase tracking-wider">{t("app")}</th>
-                    <th className="py-3 px-4 text-[9px] font-mono text-faint uppercase tracking-wider">{t("amount")}</th>
-                    <th className="py-3 px-4 text-[9px] font-mono text-faint uppercase tracking-wider">{t("status")}</th>
-                    <th className="py-3 px-4 text-[9px] font-mono text-faint uppercase tracking-wider">{t("tx_hash")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
-                    [...Array(5)].map((_, i) => (
-                      <tr key={i} className="animate-pulse border-b border-white/[0.04]">
-                        <td className="py-3 px-4"><div className="h-4 bg-glass rounded w-24" /></td>
-                        <td className="py-3 px-4"><div className="h-4 bg-glass rounded w-20" /></td>
-                        <td className="py-3 px-4"><div className="h-4 bg-glass rounded w-28" /></td>
-                        <td className="py-3 px-4"><div className="h-4 bg-glass rounded w-20" /></td>
-                        <td className="py-3 px-4"><div className="h-4 bg-glass rounded w-16" /></td>
-                        <td className="py-3 px-4"><div className="h-4 bg-glass rounded w-32" /></td>
-                      </tr>
-                    ))
-                  ) : transactions.length === 0 ? (
-                    <tr>
-                      <td className="py-8 px-4 text-center text-zinc-500" colSpan={6}>{t("no_transactions")}</td>
-                    </tr>
-                  ) : (
-                    transactions.map((tx, index) => (
-                      <TransactionRow key={tx.id} tx={tx} />
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* App Detail Modal */}
-      <AnimatePresence>
-        {selectedApp && (
-          <motion.div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setSelectedApp(null)}
-          >
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedApp(null)} />
-            <motion.div
-              className="relative bento-card w-full max-w-2xl max-h-[90vh] overflow-y-auto"
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ duration: 0.2 }}
-              onClick={e => e.stopPropagation()}
-            >
-              <div className="p-5 border-b border-white/[0.05] flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-electric-blue/10 border border-electric-blue/20 flex items-center justify-center text-electric-blue">
-                    <Zap className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-white">{selectedApp.name}</h3>
-                    <p className="text-[10px] font-mono text-faint">{selectedApp.id}</p>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-surface truncate">
+                    {tx.memo || copy.defaultMemo}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-mono text-faint">
+                    <span>{new Date(tx.createdAt).toISOString().slice(0, 10)}</span>
+                    <span>•</span>
+                    <span className="truncate max-w-[180px]">{tx.paymentId}</span>
+                    {tx.txid && (
+                      <>
+                        <span>•</span>
+                        <a
+                          href={`https://blockexplorer.minepi.com/tx/${encodeURIComponent(tx.txid)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-electric-blue hover:underline"
+                        >
+                          {copy.explorer}
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </>
+                    )}
                   </div>
                 </div>
-                <button
-                  onClick={() => setSelectedApp(null)}
-                  className="p-2 rounded-lg bg-white/[0.03] text-zinc-400 hover:bg-white/5 hover:text-white transition-colors"
-                  aria-label={t("close")}
-                >
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                </button>
-              </div>
-              <div className="p-5 space-y-5">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-white/[0.02] border border-white/[0.04] rounded-lg p-4">
-                    <p className="text-[9px] font-mono text-faint uppercase tracking-wider">{t("your_earnings")}</p>
-                    <p className="text-2xl font-bold font-mono text-emerald-400 mt-1">{formatPI(isMainnet ? (selectedApp as RevenueData["mainnet"]["apps"][0]).developerEarnings : (selectedApp as RevenueData["testnet"]["apps"][0]).revenue)} <span className="text-[10px] font-normal text-zinc-400">PI</span></p>
-                  </div>
-                  {isMainnet && (selectedApp as RevenueData["mainnet"]["apps"][0]).platformFee > 0 && (
-                    <div className="bg-white/[0.02] border border-white/[0.04] rounded-lg p-4">
-                      <p className="text-[9px] font-mono text-faint uppercase tracking-wider">{t("platform_fee")}</p>
-                      <p className="text-2xl font-bold font-mono text-axiom-purple mt-1">{formatPI((selectedApp as RevenueData["mainnet"]["apps"][0]).platformFee)} <span className="text-[10px] font-normal text-zinc-400">PI</span></p>
-                    </div>
-                  )}
-                  <div className="bg-white/[0.02] border border-white/[0.04] rounded-lg p-4">
-                    <p className="text-[9px] font-mono text-faint uppercase tracking-wider">{t("transactions")}</p>
-                    <p className="text-2xl font-bold font-mono text-electric-blue mt-1">{formatNumber(selectedApp.transactions)}</p>
-                  </div>
-                  <div className="bg-white/[0.02] border border-white/[0.04] rounded-lg p-4">
-                    <p className="text-[9px] font-mono text-faint uppercase tracking-wider">{t("status")}</p>
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-mono uppercase tracking-wider font-semibold mt-1 ${selectedApp.status === "active" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : selectedApp.status === "pending" ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" : "bg-zinc-500/10 text-zinc-400 border border-zinc-500/20"}`}>
-                      {t(`status_${selectedApp.status}`)}
-                    </span>
-                  </div>
-                </div>
-                <div className="pt-4 border-t border-white/[0.05]">
-                  <button
-                    onClick={() => setSelectedApp(null)}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-mono text-xs tracking-wider transition-all focus-visible:ring-2 focus-visible:ring-electric-blue focus-visible:outline-none bg-glass border border-glass-hover text-subtle hover:bg-white/5 hover:text-white"
+                <div className="flex items-center gap-3 shrink-0">
+                  <span
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded border ${STATUS_BADGE[tx.status]}`}
                   >
-                    {t("close")}
-                  </button>
+                    {copy.statuses[tx.status]}
+                  </span>
+                  <span className="text-sm font-bold font-mono text-surface">
+                    {formatPi(tx.amount)}
+                  </span>
                 </div>
               </div>
-            </motion.div>
-          </motion.div>
+            ))}
+          </div>
         )}
-      </AnimatePresence>
-    </div>
+      </div>
+    </section>
   );
 }

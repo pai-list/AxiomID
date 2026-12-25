@@ -238,6 +238,10 @@ export function useWalletAuth({
   }, [logout]);
 
   const connectDemo = useCallback(async () => {
+    if (process.env.NODE_ENV === "production") {
+      setError("Live Pi Browser authentication is required.");
+      return;
+    }
     if (connectingRef.current) return;
     connectingRef.current = true;
     setIsConnecting(true);

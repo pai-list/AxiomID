@@ -2,8 +2,6 @@
 
 import React, { useState, useMemo } from "react";
 import { useLanguage } from "../context/language-context";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import { BookOpen, Key, Cpu, HelpCircle, Search } from "lucide-react";
 import CodeBlock from "@/components/ui/CodeBlock";
 
@@ -101,38 +99,26 @@ console.log("Public Key:", did.verificationMethod[0].publicKeyMultibase);`;
   ];
 
   return (
-    <main className="min-h-screen bg-grid relative pb-20">
-      <div className="scanline" />
-
-      <Header showBack />
-
-      {/* Content Container */}
-      <div className="max-w-6xl mx-auto px-4 mt-8 relative z-10 grid grid-cols-1 md:grid-cols-12 gap-8">
-        
-        {/* Sidebar Nav */}
-        <div className="md:col-span-3 space-y-2">
-          <div className="p-3 text-[10px] font-mono text-faint uppercase tracking-widest">
-            {t("docs_sidebar_label")}
-          </div>
-
-          {/* Search Bar */}
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-faint absolute start-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder={t("docs_search_placeholder")}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-glass border border-glass-hover rounded-xl py-2.5 ps-9 pe-3 text-[11px] text-white font-mono placeholder-zinc-500 focus:outline-none focus:border-electric-blue/30 transition-colors"
-            />
-          </div>
-
+    <div className="space-y-6">
+      {/* Inline quick section tabs (outer sidebar/header/footer come from DocsPageShell in docs/layout.tsx) */}
+      <div className="bento-card p-4 space-y-3">
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-faint absolute start-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder={t("docs_search_placeholder")}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full bg-glass border border-glass-hover rounded-xl py-2.5 ps-9 pe-3 text-[11px] text-white font-mono placeholder-zinc-500 focus:outline-none focus:border-electric-blue/30 transition-colors"
+          />
+        </div>
+        <div className="flex flex-wrap gap-2">
           {filteredSections.map((sec) => (
             <button
               key={sec.id}
               type="button"
               onClick={() => { setActiveSection(sec.id); setSearchQuery(""); }}
-              className={`w-full flex items-center gap-2.5 px-4 py-3 rounded-xl text-left text-xs font-mono transition-all ${
+              className={`flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl text-start text-xs font-mono transition-all ${
                 activeSection === sec.id
                   ? "bg-electric-blue/15 text-electric-blue border border-electric-blue/20"
                   : "text-faint hover:text-white hover:bg-glass border border-transparent"
@@ -143,9 +129,10 @@ console.log("Public Key:", did.verificationMethod[0].publicKeyMultibase);`;
             </button>
           ))}
         </div>
+      </div>
 
-        {/* Main Content Area */}
-        <div className="md:col-span-9 bento-card p-6 md:p-8 min-h-[500px]">
+      {/* Main Content Area */}
+      <div className="bento-card p-6 md:p-8 min-h-[500px]">
           {activeSection === "intro" && (
             <div className="space-y-6">
               <span className="stitch-badge">{t("docs_badge_core")}</span>
@@ -356,10 +343,7 @@ const rootKey = deriveUserRootKey(piUid, process.env.SOVEREIGN_KEY_SALT);`} lang
               </div>
             </div>
           )}
-        </div>
-
       </div>
-      <Footer />
-    </main>
+    </div>
   );
 }

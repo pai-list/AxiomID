@@ -14,7 +14,6 @@ interface OnboardingModalProps {
   isConnecting: boolean;
   user: User | null;
   onConnect: () => void;
-  onConnectDemo?: () => void;
   onCreateAgent: (name?: string) => Promise<void>;
   onSkip: () => void;
   onComplete: () => void;
@@ -35,7 +34,6 @@ export function OnboardingModal({
   isConnecting,
   user,
   onConnect,
-  onConnectDemo,
   onCreateAgent,
   onSkip,
   onComplete,
@@ -132,18 +130,8 @@ export function OnboardingModal({
                 {t("onboarding_modal_connect_desc")}
               </p>
               {shouldShowPiBrowserPrompt && (
-                <div className="space-y-3">
-                  <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-center text-amber-200 text-xs">
-                    {t("onboarding_modal_pi_browser")}
-                  </div>
-                  {onConnectDemo && (
-                    <button
-                      onClick={onConnectDemo}
-                      className="btn-primary w-full py-3 text-xs tracking-wider bg-gradient-to-r from-axiom-purple to-electric-blue text-white hover:opacity-90 transition-opacity"
-                    >
-                      {t("onboarding_modal_demo")}
-                    </button>
-                  )}
+                <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-center text-amber-200 text-xs">
+                  {t("onboarding_modal_pi_browser")}
                 </div>
               )}
               <div className="pt-4">

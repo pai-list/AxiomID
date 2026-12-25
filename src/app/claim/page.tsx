@@ -23,8 +23,8 @@ import {
   ChevronRight,
   ChevronLeft,
   CheckCircle2,
-      Globe,
 } from "lucide-react";
+import { PiConnectFallbackModal } from "@/components/PiConnectFallbackModal";
 import { ConnectStep } from "@/components/claim/ConnectStep";
 import { VerifyStep } from "@/components/claim/VerifyStep";
 import { DeployStep, type DelegatedPassportInfo } from "@/components/claim/DeployStep";
@@ -94,14 +94,12 @@ export default function ClaimPage() {
   const [kycProvider, setKycProvider] = useState<string | null>(null);
   const [delegatedPassport, setDelegatedPassport] = useState<DelegatedPassportInfo | null>(null);
   const [externalApp, setExternalApp] = useState<ExternalAppContext | null>(null);
-  const [clientOriginUrl, setClientOriginUrl] = useState<string>("https://axiomid.app/claim");
   const [browserDetected, setBrowserDetected] = useState<boolean>(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     queueMicrotask(() => {
       setExternalApp(parseExternalAppContext(window.location.search));
-      setClientOriginUrl(window.location.href);
       setBrowserDetected(checkPiBrowser());
     });
   }, []);
@@ -113,10 +111,9 @@ export default function ClaimPage() {
 
   const [connectError, setConnectError] = useState<string | null>(null);
   const [showBrowserModal, setShowBrowserModal] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const closeBrowserModal = () => { setCopied(false); setShowBrowserModal(false); };
+  const closeBrowserModal = () => setShowBrowserModal(false);
 
-  const { user, connectWallet, isConnecting, isPiBrowser, createAgent, activateAgent, piAccessToken, connectDemo } = useWallet();
+  const { user, connectWallet, isConnecting, isPiBrowser, createAgent, activateAgent, piAccessToken } = useWallet();
   const { language } = useLanguage();
 
   const t = (en: string, ar: string, zh: string, hi?: string) =>
@@ -150,12 +147,6 @@ export default function ClaimPage() {
     } else {
       setConnectError(t("Connection failed", "فشل الاتصال", "连接失败"));
     }
-  };
-
-  const handleDemoConnect = async () => {
-    setConnectError(null);
-    await connectDemo();
-    setWalletConnected(true);
   };
 
   const handlePiSignIn = () => {
@@ -270,13 +261,11 @@ export default function ClaimPage() {
   const handleDeploy = async (name: string) => {
     setIsDeploying(true);
     try {
-      const isDemo = user?.id === "demo-user-id";
-
       // Real activation requires a Pi payment (proves KYC + powers the
       // Developer Portal's final verification step), EXCEPT when an external
       // Web2/Web3 user already proved Pi KYC via Pi Sign-In + PiVerify outside
       // Pi Browser (where window.Pi.createPayment does not exist).
-      if (!isDemo && !activationPaid && !skipPaymentForPiVerify) {
+      if (!activationPaid && !skipPaymentForPiVerify) {
         setDeployStage("payment");
         if (!(await payActivation(name))) {
           toast.error(t("Payment failed — agent not activated", "فشل الدفع — لم يتم تفعيل الوكيل", "支付失败 — 代理未激活", "भुगतान विफल — एजेंट सक्रिय नहीं हुआ"));
@@ -286,43 +275,41 @@ export default function ClaimPage() {
       }
 
       setDeployStage("creating");
-      const created = isDemo || await createAgent(name);
+      const created = await createAgent(name);
       if (!created) {
         toast.error(t("Agent creation failed", "فشل إنشاء الوكيل", "代理创建失败", "एजेंट निर्माण विफल रहा"));
         return;
       }
       setDeployStage("activating");
-      const activated = isDemo || await activateAgent();
+      const activated = await activateAgent();
       if (activated) {
-        if (!isDemo) {
-          try {
-            const delegateRes = await fetch("/api/pi/piverify/delegate", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                ...(piAccessToken ? { Authorization: `Bearer ${piAccessToken}` } : {}),
-              },
-              body: JSON.stringify({
-                agentName: name || "My Agent",
-                authChannel: actuallyInPiBrowserNow ? "pi_browser" : "pi_signin",
-                ...(externalApp ? { externalApp } : {}),
-                ...(piAccessToken ? { accessToken: piAccessToken } : {}),
-              }),
-            });
-            if (delegateRes?.ok) {
-              const delegateData = await delegateRes.json();
-              if (delegateData?.humanDid && delegateData?.agentDid) {
-                setDelegatedPassport({
-                  humanDid: delegateData.humanDid,
-                  agentDid: delegateData.agentDid,
-                  verifyUrl: delegateData.verifyUrl || "https://piverify.axiomid.app",
-                  source: delegateData.source || "piverify.axiomid.app",
-                });
-              }
+        try {
+          const delegateRes = await fetch("/api/pi/piverify/delegate", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(piAccessToken ? { Authorization: `Bearer ${piAccessToken}` } : {}),
+            },
+            body: JSON.stringify({
+              agentName: name || "My Agent",
+              authChannel: actuallyInPiBrowserNow ? "pi_browser" : "pi_signin",
+              ...(externalApp ? { externalApp } : {}),
+              ...(piAccessToken ? { accessToken: piAccessToken } : {}),
+            }),
+          });
+          if (delegateRes?.ok) {
+            const delegateData = await delegateRes.json();
+            if (delegateData?.humanDid && delegateData?.agentDid) {
+              setDelegatedPassport({
+                humanDid: delegateData.humanDid,
+                agentDid: delegateData.agentDid,
+                verifyUrl: delegateData.verifyUrl || "https://piverify.axiomid.app",
+                source: delegateData.source || "piverify.axiomid.app",
+              });
             }
-          } catch {
-            // Best-effort bridge to piverify.axiomid.app — core activation already succeeded
           }
+        } catch {
+          // Best-effort bridge to piverify.axiomid.app — core activation already succeeded
         }
         setDeployed(true);
         toast.success(t("Agent deployed successfully", "تم نشر وتفعيل الوكيل بنجاح", "代理部署成功", "एजेंट सफलतापूर्वक सक्रिय हो गया"));
@@ -509,7 +496,6 @@ export default function ClaimPage() {
                       isConnecting={isConnecting}
                       isPiBrowser={isPiBrowser}
                       connectError={connectError}
-                      onDemoConnect={handleDemoConnect}
                       onPiSignIn={handlePiSignIn}
                       externalApp={externalApp}
                       onContinue={nextStep}
@@ -607,107 +593,14 @@ export default function ClaimPage() {
         </div>
       </main>
 
-      <AnimatePresence>
-        {showBrowserModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={closeBrowserModal}
-              className="absolute inset-0 bg-black/60 backdrop-blur-md"
-            />
-            {/* Content Container */}
-            <motion.div
-              role="dialog"
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              transition={{ ease: [0.16, 1, 0.3, 1], duration: 0.4 }}
-              className="relative w-full max-w-md overflow-hidden rounded-2xl border border-glass-hover bg-zinc-900/90 p-6 shadow-2xl backdrop-blur-xl"
-            >
-              <div className="flex flex-col items-center text-center gap-4">
-                <div className="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
-                  <Globe className="w-6 h-6 animate-pulse" />
-                </div>
-                <div className="space-y-2">
-                  <h3 className="text-lg font-bold text-white font-sans">
-                    {t("Pi Browser Required", "يتطلب متصفح Pi", "需要 Pi 浏览器")}
-                  </h3>
-                  <p className="text-sm text-faint font-sans">
-                    {t(
-                      "To authenticate with the sovereign key protocol, you must access this page from inside the official Pi Browser application.",
-                      "للتوثيق بمستندات الهوية السيادية، يجب عليك زيارة هذه الصفحة من داخل تطبيق متصفح Pi الرسمي.",
-                      "要通过主权密钥协议进行身份验证，您必须从 Pi 官方浏览器应用内访问此页面。"
-                    )}
-                  </p>
-                </div>
-
-                <div className="w-full space-y-3 pt-2">
-                  <div className="flex items-center gap-2 p-3 rounded-xl bg-black/40 border border-glass font-mono text-xs text-subtle">
-                    <span className="truncate flex-1 select-all">
-                      {clientOriginUrl}
-                    </span>
-                    <button
-                      onClick={async () => {
-                        const url = clientOriginUrl;
-                        try {
-                          if (navigator.clipboard) {
-                            await navigator.clipboard.writeText(url);
-                            setCopied(true);
-                            setTimeout(() => setCopied(false), 2000);
-                          }
-                        } catch (err) {
-                          logger.error("Failed to copy link: ", err);
-                        }
-                      }}
-                      className="p-1.5 hover:bg-glass rounded-lg text-faint hover:text-white transition-colors"
-                      title={t("Copy link", "نسخ الرابط", "复制链接")}
-                    >
-                      {copied ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                      ) : (
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeBrowserModal();
-                      handlePiSignIn();
-                    }}
-                    className="w-full py-3 px-4 rounded-xl bg-purple-600/25 hover:bg-purple-600/35 text-purple-200 font-semibold text-sm border border-purple-400/35 transition-colors"
-                  >
-                    {t("Sign In with Pi (Pi Sign-In)", "تسجيل الدخول عبر Pi (Pi Sign-In)", "使用 Pi Sign-In 登录")}
-                  </button>
-
-                  <button
-                    onClick={closeBrowserModal}
-                    className="w-full py-3 px-4 rounded-xl bg-glass hover:bg-glass-hover text-white font-semibold text-sm border border-glass-hover transition-colors"
-                  >
-                    {t("Got it", "فهمت", "知道了")}
-                  </button>
-
-                  <button
-                    onClick={async () => {
-                      closeBrowserModal();
-                      await handleDemoConnect();
-                    }}
-                    className="w-full py-3 px-4 rounded-xl bg-neon-green/10 hover:bg-neon-green/20 text-neon-green font-semibold text-sm border border-neon-green/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-green focus-visible:ring-offset-2 focus-visible:ring-offset-black"
-                  >
-                    {t("Try Demo Mode", "تجربة وضع العرض التوضيحي", "尝试演示模式")}
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <PiConnectFallbackModal
+        isOpen={showBrowserModal}
+        onClose={closeBrowserModal}
+        onRetryDirectAuth={() => {
+          void handleConnect();
+        }}
+        targetPath="/claim"
+      />
 
       <Footer />
     </div>
