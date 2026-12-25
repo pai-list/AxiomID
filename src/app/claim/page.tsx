@@ -164,13 +164,16 @@ export default function ClaimPage() {
         setKycState("verified");
         setVerified(true);
       } else {
+        const token =
+          piAccessToken ||
+          (typeof window !== "undefined" ? localStorage.getItem("pi_access_token") : null);
         const kyaRes = await fetch("/api/pi/kya/verify", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            ...(piAccessToken ? { Authorization: `Bearer ${piAccessToken}` } : {}),
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
-          body: JSON.stringify({ accessToken: piAccessToken }),
+          body: JSON.stringify({ accessToken: token }),
         });
 
         if (kyaRes.ok) {
@@ -198,6 +201,15 @@ export default function ClaimPage() {
             setKycState("failed");
           }
         } else {
+          if (kyaRes.status === 401) {
+            toast.error(
+              t(
+                "Session expired — please reconnect your Pi Wallet.",
+                "انتهت الجلسة — يرجى إعادة ربط محفظة Pi.",
+                "会话已过期 — 请重新连接您的 Pi 钱包。"
+              )
+            );
+          }
           setKycState("failed");
         }
       }

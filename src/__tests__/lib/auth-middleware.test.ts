@@ -474,44 +474,97 @@ describe('requireAuth — revocation check (PR change: uses revocation-store)', 
 });
 
 // ---------------------------------------------------------------------------
-// requireAuth — Pi Browser user-agent enforcement (PR change)
-// When JWKS verification fails, the fallback now checks the User-Agent header
-// for Pi Browser identity before calling the Pi API. Non-Pi-Browser requests
-// are rejected unless SANDBOX_AUTH_BYPASS is set and hostname is loopback.
+// requireAuth — authoritative Pi /v2/me verification across all client UAs
+// Real Pi Browser mobile WebViews (`PiBrowser/1.x`, iOS WKWebView), PiNet,
+// Pi Sign-In OAuth, and Desktop Sandbox send diverse User-Agents. Security
+// comes from verifying the Bearer token against https://api.minepi.com/v2/me,
+// never from trusting or blocking on the spoofable User-Agent header.
 // ---------------------------------------------------------------------------
-describe('requireAuth — Pi Browser user-agent enforcement (PR change)', () => {
+describe('requireAuth — authoritative Pi /v2/me verification across all UAs', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockFetch.mockReset();
     clearAuthCache();
   });
 
-  it('rejects non-Pi-Browser user-agent when JWKS fails (no sandbox bypass)', async () => {
-    // Chrome UA, no SANDBOX_AUTH_BYPASS — must be rejected before the Pi API is called
+  it('verifies valid token from Chrome / Desktop Sandbox UA via Pi /v2/me', async () => {
+    const mockUser = {
+      id: 'user-sandbox-chrome',
+      walletAddress: 'pi:pi-sandbox-1',
+      piUid: 'pi-sandbox-1',
+      piUsername: 'sandboxpioneer',
+      did: null,
+      xp: 0,
+      tier: 'Visitor',
+    };
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ uid: 'pi-sandbox-1', username: 'sandboxpioneer' }),
+    });
+    mockPrisma.user.findUnique.mockResolvedValue(mockUser as unknown as AuthenticatedUser);
+
     const req = mockRequestWithHeader({
-      authorization: 'Bearer chrome-only-token',
+      authorization: 'Bearer chrome-sandbox-valid-token',
       'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/537.36 Chrome/120.0',
     });
 
     const result = await requireAuth(req);
 
-    expect(result.user).toBeNull();
-    expect(result.error).toBeDefined();
-    // Pi API must NOT be called — the middleware short-circuits before fetch
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(result.error).toBeNull();
+    expect(result.user).toEqual(mockUser);
+    expect(mockFetch).toHaveBeenCalledWith(
+      'https://api.minepi.com/v2/me',
+      expect.objectContaining({ headers: { Authorization: 'Bearer chrome-sandbox-valid-token' } })
+    );
   });
 
-  it('rejects empty user-agent when JWKS fails (no sandbox bypass)', async () => {
-    const req = mockRequestWithHeader({
-      authorization: 'Bearer empty-ua-token',
+  it('verifies valid token from mobile PiBrowser/1.x (no space) and empty UA via Pi /v2/me', async () => {
+    const mockUser = {
+      id: 'user-mobile-pibrowser',
+      walletAddress: 'pi:pi-mobile-1',
+      piUid: 'pi-mobile-1',
+      piUsername: 'mobilepioneer',
+      did: null,
+      xp: 0,
+      tier: 'Visitor',
+    };
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ uid: 'pi-mobile-1', username: 'mobilepioneer' }),
+    });
+    mockPrisma.user.findUnique.mockResolvedValue(mockUser as unknown as AuthenticatedUser);
+
+    const reqMobile = mockRequestWithHeader({
+      authorization: 'Bearer mobile-pibrowser-token',
+      'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) PiBrowser/1.9.0',
+    });
+    const resMobile = await requireAuth(reqMobile);
+    expect(resMobile.error).toBeNull();
+    expect(resMobile.user).toEqual(mockUser);
+
+    const reqEmptyUa = mockRequestWithHeader({
+      authorization: 'Bearer empty-ua-valid-token',
       'user-agent': '',
+    });
+    const resEmptyUa = await requireAuth(reqEmptyUa);
+    expect(resEmptyUa.error).toBeNull();
+    expect(resEmptyUa.user).toEqual(mockUser);
+  });
+
+  it('rejects invalid token from non-Pi-Browser UA when Pi /v2/me returns 401', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 401 });
+
+    const req = mockRequestWithHeader({
+      authorization: 'Bearer forged-chrome-token',
+      'user-agent': 'Mozilla/5.0 Chrome/120.0',
     });
 
     const result = await requireAuth(req);
 
     expect(result.user).toBeNull();
     expect(result.error).toBeDefined();
-    expect(mockFetch).not.toHaveBeenCalled();
+    const body = await result.error!.json();
+    expect(body.message).toBe('Invalid Pi access token');
   });
 
   it('accepts Pi Browser user-agent when JWKS fails (falls through to Pi API)', async () => {
@@ -542,128 +595,6 @@ describe('requireAuth — Pi Browser user-agent enforcement (PR change)', () => 
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
-  it('accepts minepi user-agent variant (case-insensitive match)', async () => {
-    const mockUser = {
-      id: 'user-minepi',
-      walletAddress: '0xbbb',
-      piUid: 'pi-ua-test-2',
-      piUsername: 'minepiuser',
-      did: null,
-      xp: 0,
-      tier: 'Visitor',
-    };
-    mockFetch.mockResolvedValue({
-      ok: true,
-      json: async () => ({ uid: 'pi-ua-test-2', username: 'minepiuser' }),
-    });
-    mockPrisma.user.findUnique.mockResolvedValue(mockUser as unknown as AuthenticatedUser);
-
-    const req = mockRequestWithHeader({
-      authorization: 'Bearer minepi-ua-token',
-      'user-agent': 'minepi/2.0 Mobile Safari',
-    });
-
-    const result = await requireAuth(req);
-
-    expect(result.error).toBeNull();
-    expect(result.user).toEqual(mockUser);
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('accepts PiApp user-agent variant (case-insensitive match)', async () => {
-    const mockUser = {
-      id: 'user-piapp',
-      walletAddress: '0xccc',
-      piUid: 'pi-ua-test-3',
-      piUsername: 'piappuser',
-      did: null,
-      xp: 0,
-      tier: 'Visitor',
-    };
-    mockFetch.mockResolvedValue({
-      ok: true,
-      json: async () => ({ uid: 'pi-ua-test-3', username: 'piappuser' }),
-    });
-    mockPrisma.user.findUnique.mockResolvedValue(mockUser as unknown as AuthenticatedUser);
-
-    const req = mockRequestWithHeader({
-      authorization: 'Bearer piapp-ua-token',
-      'user-agent': 'PiApp/3.1 iOS',
-    });
-
-    const result = await requireAuth(req);
-
-    expect(result.error).toBeNull();
-    expect(result.user).toEqual(mockUser);
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('allows non-Pi-Browser UA when SANDBOX_AUTH_BYPASS=true and hostname is localhost', async () => {
-    const originalBypass = process.env.SANDBOX_AUTH_BYPASS;
-    process.env.SANDBOX_AUTH_BYPASS = 'true';
-
-    try {
-      const mockUser = {
-        id: 'user-sandbox-bypass',
-        walletAddress: '0xddd',
-        piUid: 'pi-sandbox-bypass',
-        piUsername: 'sandboxbypassuser',
-        did: null,
-        xp: 0,
-        tier: 'Visitor',
-      };
-      const token = makeTestToken('sandbox-chrome');
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: async () => ({ uid: 'pi-sandbox-bypass', username: 'sandboxbypassuser' }),
-      });
-      mockPrisma.user.findUnique.mockResolvedValue(mockUser as unknown as AuthenticatedUser);
-
-      // Chrome UA but SANDBOX_AUTH_BYPASS=true + localhost → isSandboxOrDev=true → Pi Browser check bypassed
-      const req = mockRequestWithHeader({
-        authorization: `Bearer ${token}`,
-        'user-agent': 'Mozilla/5.0 Chrome/120.0',
-      });
-
-      const result = await requireAuth(req);
-
-      expect(result.error).toBeNull();
-      expect(result.user).toEqual(mockUser);
-      // fetch WAS called because the Pi Browser check was bypassed
-      expect(mockFetch).toHaveBeenCalledTimes(1);
-    } finally {
-      if (originalBypass === undefined) {
-        delete process.env.SANDBOX_AUTH_BYPASS;
-      } else {
-        process.env.SANDBOX_AUTH_BYPASS = originalBypass;
-      }
-    }
-  });
-
-  it('does NOT allow SANDBOX_AUTH_BYPASS=false non-Pi-Browser requests', async () => {
-    const originalBypass = process.env.SANDBOX_AUTH_BYPASS;
-    process.env.SANDBOX_AUTH_BYPASS = 'false';
-
-    try {
-      const req = mockRequestWithHeader({
-        authorization: 'Bearer bypass-false-token',
-        'user-agent': 'Mozilla/5.0 Chrome/120.0',
-      });
-
-      const result = await requireAuth(req);
-
-      expect(result.user).toBeNull();
-      expect(result.error).toBeDefined();
-      expect(mockFetch).not.toHaveBeenCalled();
-    } finally {
-      if (originalBypass === undefined) {
-        delete process.env.SANDBOX_AUTH_BYPASS;
-      } else {
-        process.env.SANDBOX_AUTH_BYPASS = originalBypass;
-      }
-    }
-  });
-
   it('does not crash when nextUrl is null — falls back to "localhost" hostname', async () => {
     // Tests the null-safety fix: request.nextUrl?.hostname || "localhost"
     const mockUser = {
@@ -681,7 +612,6 @@ describe('requireAuth — Pi Browser user-agent enforcement (PR change)', () => 
     });
     mockPrisma.user.findUnique.mockResolvedValue(mockUser as unknown as AuthenticatedUser);
 
-    // Manually build a request with null nextUrl and a Pi Browser UA
     const req = {
       headers: {
         get: (name: string) => {
@@ -693,12 +623,10 @@ describe('requireAuth — Pi Browser user-agent enforcement (PR change)', () => 
         },
       },
       nextUrl: null,
-    } as unknown as NextRequest; // ponytail: test mock — NextRequest-like object with null nextUrl
+    } as unknown as NextRequest;
 
-    // Should not throw even when nextUrl is null
     const result = await requireAuth(req);
 
-    // With Pi Browser UA it should proceed normally and succeed
     expect(result.error).toBeNull();
     expect(result.user).toEqual(mockUser);
   });

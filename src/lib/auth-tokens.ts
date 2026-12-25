@@ -157,6 +157,12 @@ async function fetchPiJwks() {
 export async function verifyPiTokenWithJwks(
   token: string
 ): Promise<JWTPayload & { sub: string; username?: string; pi_username?: string }> {
+  // Pi SDK v2 access tokens are opaque strings (not 3-segment JWS tokens).
+  // Short-circuit immediately to avoid a wasted JWKS network round-trip.
+  if (token.split(".").length !== 3) {
+    throw new Error("Pi token is not a compact JWT");
+  }
+
   const keys = await fetchPiJwks();
 
   let lastError: unknown;

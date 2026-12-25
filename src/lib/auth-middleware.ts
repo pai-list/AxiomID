@@ -183,24 +183,13 @@ export async function requireAuth(request: NextRequest): Promise<
         username: usernameVal || piUsernameVal || null,
       };
     } catch {
-      // Fallback: Verify Pi token via online API
-      const userAgent = request.headers.get("user-agent") || "";
-      const isPiBrowserReq = /Pi Browser|minepi|PiApp/i.test(userAgent);
-
-      const isSandboxOrDev = !isProduction &&
-        process.env.SANDBOX_AUTH_BYPASS === "true" &&
-        (request.nextUrl?.hostname === "localhost" ||
-         request.nextUrl?.hostname === "127.0.0.1" ||
-         request.nextUrl?.hostname === "::1");
-
-      if (!isPiBrowserReq && !isSandboxOrDev) {
-        invalidateCachedToken(tokenHash);
-        return { error: apiError('UNAUTHORIZED', 'Invalid Pi access token (Pi Browser required)'), user: null };
-      }
-
+      // Fallback: Verify Pi access token directly against the authoritative Pi Platform API.
+      // Never gate this on User-Agent: mobile PiBrowser (no space), iOS WKWebView,
+      // PiNet, Pi Sign-In OAuth, and Desktop Sandbox send non-"Pi Browser" UAs, while
+      // /v2/me is the actual cryptographic authority validating the Bearer token.
       const piResponse = await fetch('https://api.minepi.com/v2/me', {
         headers: { Authorization: `Bearer ${accessToken}` },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(10000),
       });
 
       if (!piResponse.ok) {
