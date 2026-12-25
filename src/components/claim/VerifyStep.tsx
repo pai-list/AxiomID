@@ -1,9 +1,9 @@
 import { motion } from "framer-motion";
-import { Shield, Wallet, Globe, CheckCircle2, AlertTriangle, RefreshCw } from "lucide-react";
+import { Shield, Wallet, Globe, CheckCircle2, AlertTriangle, RefreshCw, ArrowRight } from "lucide-react";
 import type { User } from "@/app/context/wallet-context";
 
 interface VerifyStepProps {
-  t: (en: string, ar: string, zh: string) => string;
+  t: (en: string, ar: string, zh: string, hi?: string) => string;
   verified: boolean;
   verificationItems: {
     kyc: boolean;
@@ -16,6 +16,7 @@ interface VerifyStepProps {
   user: User | null;
   humanDid?: string | null;
   kycProvider?: string | null;
+  onContinue?: () => void;
 }
 
 export function VerifyStep({
@@ -29,20 +30,22 @@ export function VerifyStep({
   kycState,
   humanDid,
   kycProvider,
+  onContinue,
 }: VerifyStepProps) {
   return (
     <div className="text-center">
-      <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-electric-blue/10 border border-electric-blue/20 flex items-center justify-center">
-        <Shield className="w-10 h-10 text-electric-blue" />
+      <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-5 sm:mb-6 rounded-2xl bg-electric-blue/10 border border-electric-blue/20 flex items-center justify-center">
+        <Shield className="w-8 h-8 sm:w-10 sm:h-10 text-electric-blue" />
       </div>
-      <h2 className="text-2xl font-sans font-bold mb-2">
-        {t("Know Your Agent", "اعرف وكيلك", "认识您的代理")}
+      <h2 className="text-xl sm:text-2xl font-sans font-bold mb-2">
+        {t("Know Your Agent", "اعرف وكيلك", "认识您的代理", "अपने एजेंट को जानें")}
       </h2>
-      <p className="text-white/40 font-sans text-sm mb-8 max-w-sm mx-auto">
+      <p className="text-white/50 font-sans text-sm mb-6 sm:mb-8 max-w-sm mx-auto leading-relaxed">
         {t(
           "Build your trust score through decentralized verification",
           "ابنِ نقاط ثقتك من خلال التحقق اللامركزي",
-          "通过去中心化验证积累您的信任分数"
+          "通过去中心化验证积累您的信任分数",
+          "विकेंद्रीकृत सत्यापन के माध्यम से अपना ट्रस्ट स्कोर बनाएं"
         )}
       </p>
 
@@ -54,13 +57,25 @@ export function VerifyStep({
               {
                 key: "kyc" as const,
                 icon: Shield,
-                label: t("Pi KYC", "التحقق من هوية Pi", "Pi 身份验证"),
+                label: t("Pi KYC", "التحقق من هوية Pi", "Pi 身份验证", "Pi KYC"),
+                helper: t(
+                  "Verified against Pi Network API",
+                  "يتم التحقق عبر واجهة Pi Network",
+                  "通过 Pi Network API 验证",
+                  "Pi Network API से सत्यापित"
+                ),
                 status: verificationItems.kyc,
               },
               {
                 key: "payment" as const,
                 icon: Wallet,
-                label: t("Payment Proof", "إثبات الدفع", "支付证明"),
+                label: t("Payment Proof", "إثبات الدفع", "支付证明", "भुगतान प्रमाण"),
+                helper: t(
+                  "1 π activation settlement on Step 3",
+                  "تسوية تفعيل بقيمة 1 π في الخطوة 3",
+                  "第 3 步完成 1 π 激活结算",
+                  "चरण 3 पर 1 π सक्रियण भुगतान"
+                ),
                 status: verificationItems.payment,
               },
             ].map((item) => {
@@ -68,43 +83,53 @@ export function VerifyStep({
               return (
                  <div
                    key={item.key}
-                   className={`flex items-center justify-between bg-white/[0.03] border transition-all duration-500 rounded-lg px-4 py-3 ${
+                   className={`flex items-center justify-between gap-3 bg-white/[0.03] border transition-all duration-500 rounded-xl px-4 py-3 ${
                      item.status
                        ? "border-neon-green/30 bg-neon-green/[0.05]"
-                       : "border-white/[0.06]"
+                       : "border-white/[0.08]"
                    }`}
                  >
-                   <div className="flex items-center gap-3">
+                   <div className="flex items-center gap-3 min-w-0 text-start">
                      {item.status ? (
                        <motion.div
                          initial={{ scale: 0 }}
                          animate={{ scale: 1 }}
                          transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                         className="shrink-0"
                        >
                          <CheckCircle2 className="w-4 h-4 text-neon-green" />
                        </motion.div>
                      ) : (
-                       <div className="w-4 h-4 rounded-full border border-white/20" />
+                       <div className="w-4 h-4 shrink-0 rounded-full border border-white/25" />
                      )}
-                     <ItemIcon className={`w-4 h-4 transition-colors duration-500 ${item.status ? "text-neon-green" : "text-white/40"}`} />
-                     <span className={`font-mono text-sm transition-colors duration-500 ${item.status ? "text-white" : "text-white/70"}`}>
-                       {item.label}
-                     </span>
+                     <ItemIcon className={`w-4 h-4 shrink-0 transition-colors duration-500 ${item.status ? "text-neon-green" : "text-white/45"}`} />
+                     <div className="min-w-0">
+                       <span className={`font-mono text-sm block transition-colors duration-500 ${item.status ? "text-white" : "text-white/80"}`}>
+                         {item.label}
+                       </span>
+                       <span className="font-sans text-[11px] text-white/40 block truncate">
+                         {item.helper}
+                       </span>
+                     </div>
                    </div>
                     <span
-                      className={`font-mono text-xs transition-colors duration-500 ${
+                      className={`font-mono text-[10px] sm:text-xs shrink-0 whitespace-nowrap transition-colors duration-500 ${
                         item.status
                           ? "text-neon-green font-bold"
-                          : "text-white/30"
+                          : item.key === "kyc" && kycState === "failed"
+                            ? "text-amber-300"
+                            : kycState === "pending_payment"
+                              ? "text-electric-blue"
+                              : "text-white/35"
                       }`}
                     >
                       {item.status
-                        ? t("VERIFIED", "موثق", "已验证")
+                        ? t("VERIFIED", "موثق", "已验证", "सत्यापित")
                         : item.key === "kyc" && kycState === "failed"
-                          ? t("NOT VERIFIED", "غير موثق", "未验证")
+                          ? t("NOT VERIFIED", "غير موثق", "未验证", "असत्यापित")
                           : kycState === "pending_payment"
-                            ? t("STEP 3 PROOF", "إثبات بالخطوة 3", "第 3 步证明")
-                            : t("PENDING", "قيد الانتظار", "等待中")}
+                            ? t("STEP 3 PROOF", "إثبات بالخطوة 3", "第 3 步证明", "चरण 3 प्रमाण")
+                            : t("PENDING", "قيد الانتظار", "等待中", "लंबित")}
                     </span>
                  </div>
               );
@@ -116,7 +141,7 @@ export function VerifyStep({
             whileTap={{ scale: 0.97, transition: { ease: [0.16, 1, 0.3, 1] as const } }}
             onClick={handleVerify}
             disabled={isVerifying}
-            className="w-full max-w-sm mx-auto bg-gradient-to-r from-electric-blue to-blue-600 text-white font-sans font-semibold py-4 px-8 rounded-xl backdrop-blur-md shadow-lg shadow-electric-blue/10 border border-glass-hover flex items-center justify-center gap-3 hover:shadow-lg hover:shadow-electric-blue/20 transition-shadow disabled:opacity-50"
+            className="min-h-[48px] w-full max-w-sm mx-auto bg-gradient-to-r from-electric-blue to-blue-600 text-white font-sans font-semibold py-3.5 px-6 sm:px-8 rounded-xl backdrop-blur-md shadow-lg shadow-electric-blue/10 border border-glass-hover flex items-center justify-center gap-3 hover:shadow-lg hover:shadow-electric-blue/20 transition-shadow disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
           >
             {isVerifying ? (
               <>
@@ -152,7 +177,7 @@ export function VerifyStep({
             <motion.div
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              className="w-full max-w-sm mx-auto px-4 py-3 rounded-xl bg-electric-blue/10 border border-electric-blue/30 text-left"
+              className="w-full max-w-sm mx-auto px-4 py-3.5 rounded-xl bg-electric-blue/10 border border-electric-blue/30 text-start"
             >
               <div className="flex items-center gap-2 mb-1">
                 <Shield className="w-4 h-4 text-electric-blue shrink-0" />
@@ -160,25 +185,48 @@ export function VerifyStep({
                   {t(
                     "Pi Account Verified — Complete 1 π Activation",
                     "تم التحقق من حساب Pi — أكمل التفعيل بـ 1 π",
-                    "Pi 账号已验证 — 完成 1 π 激活"
+                    "Pi 账号已验证 — 完成 1 π 激活",
+                    "Pi खाता सत्यापित — 1 π सक्रियण पूरा करें"
                   )}
                 </p>
               </div>
-              <p className="text-white/60 font-mono text-[10px]">
+              <p className="text-white/65 font-sans text-xs leading-relaxed">
                 {t(
                   "Your Pi session is verified, and KYC status is still pending. Continue to Step 3 to complete the 1 π Mainnet activation payment, which proves Pi KYC on-chain.",
                   "تم التحقق من جلسة Pi وما زالت حالة KYC قيد الانتظار. انتقل إلى الخطوة 3 لإتمام دفعة التفعيل 1 π على الشبكة الرئيسية لإثبات KYC على السلسلة.",
-                  "您的 Pi 会话已验证，KYC 状态仍在等待中。请继续前往第 3 步完成 1 π 主网激活支付，以在链上证明 Pi KYC。"
+                  "您的 Pi 会话已验证，KYC 状态仍在等待中。请继续前往第 3 步完成 1 π 主网激活支付，以在链上证明 Pi KYC。",
+                  "आपका Pi सत्र सत्यापित है और KYC अभी लंबित है। चरण 3 पर 1 π सक्रियण भुगतान पूरा करें।"
                 )}
               </p>
-              <button
-                onClick={handleVerify}
-                disabled={isVerifying}
-                className="mt-2 inline-flex items-center gap-1.5 font-mono text-xs text-electric-blue hover:text-blue-300 transition-colors disabled:opacity-50"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                {t("Re-check now", "إعادة التحقق الآن", "立即重新检查")}
-              </button>
+              <div className="mt-3 flex flex-col gap-2">
+                {onContinue && (
+                  <button
+                    type="button"
+                    data-testid="verify-continue-activation-btn"
+                    onClick={onContinue}
+                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-electric-blue px-3.5 py-2 font-sans text-xs font-semibold text-white hover:bg-blue-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+                  >
+                    <span>
+                      {t(
+                        "Continue to 1 π Activation",
+                        "المتابعة لتفعيل 1 π",
+                        "继续前往 1 π 激活",
+                        "1 π सक्रियण पर आगे बढ़ें"
+                      )}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleVerify}
+                  disabled={isVerifying}
+                  className="inline-flex min-h-[36px] items-center justify-center gap-1.5 font-mono text-xs text-electric-blue hover:text-blue-300 transition-colors disabled:opacity-50"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  {t("Re-check now", "إعادة التحقق الآن", "立即重新检查", "अभी पुनः जांचें")}
+                </button>
+              </div>
             </motion.div>
           )}
 
@@ -186,28 +234,30 @@ export function VerifyStep({
             <motion.div
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              className="w-full max-w-sm mx-auto px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-left"
+              className="w-full max-w-sm mx-auto px-4 py-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-start"
             >
               <div className="flex items-center gap-2 mb-1">
                 <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
                 <p className="text-amber-400 font-mono text-xs font-bold">
-                  {t("Identity not yet verified", "الهوية غير موثقة بعد", "身份尚未验证")}
+                  {t("Identity not yet verified", "الهوية غير موثقة بعد", "身份尚未验证", "पहचान अभी सत्यापित नहीं हुई")}
                 </p>
               </div>
-              <p className="text-white/50 font-mono text-[10px]">
+              <p className="text-white/60 font-sans text-xs leading-relaxed">
                 {t(
                   "Complete KYC inside the Pi app to verify your identity, then retry. This is not a green state — KYC is still required.",
                   "أكمل التحقق من الهوية (KYC) داخل تطبيق Pi للتوثيق، ثم أعد المحاولة. لن يتم احتسابك موثقًا قبل اكتمال KYC.",
-                  "请在 Pi 应用中完成 KYC 身份验证后重试。这并非通过状态——仍需完成 KYC。"
+                  "请在 Pi 应用中完成 KYC 身份验证后重试。这并非通过状态——仍需完成 KYC。",
+                  "अपनी पहचान सत्यापित करने के लिए Pi ऐप में KYC पूरा करें, फिर पुनः प्रयास करें।"
                 )}
               </p>
               <button
+                type="button"
                 onClick={handleVerify}
                 disabled={isVerifying}
-                className="mt-2 inline-flex items-center gap-1.5 font-mono text-xs text-amber-300 hover:text-amber-200 transition-colors disabled:opacity-50"
+                className="mt-2.5 inline-flex min-h-[38px] items-center gap-1.5 font-mono text-xs text-amber-300 hover:text-amber-200 transition-colors disabled:opacity-50"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                {t("Re-check now", "إعادة التحقق الآن", "立即重新检查")}
+                {t("Re-check now", "إعادة التحقق الآن", "立即重新检查", "अभी पुनः जांचें")}
               </button>
             </motion.div>
           )}

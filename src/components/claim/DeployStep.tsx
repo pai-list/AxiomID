@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { Rocket, CheckCircle2, ChevronRight, Sparkles, Globe } from "lucide-react";
+import { Rocket, CheckCircle2, ChevronRight, Sparkles, Globe, Loader2, Copy, Check } from "lucide-react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { determineSandboxMode } from "@/lib/pi-sdk";
 import type { User } from "@/app/context/wallet-context";
 import type { ExternalAppContext } from "@/lib/pi-signin";
@@ -12,11 +14,14 @@ export interface DelegatedPassportInfo {
   source: string;
 }
 
+const PRESET_AGENT_NAMES = ["Sentinel", "Navigator", "Oracle"] as const;
+
 interface DeployStepProps {
-  t: (en: string, ar: string, zh: string) => string;
+  t: (en: string, ar: string, zh: string, hi?: string) => string;
   deployed: boolean;
   handleDeploy: (name: string) => void;
   isDeploying: boolean;
+  deployStage?: "idle" | "payment" | "creating" | "activating";
   verifiedTrustScore: number | null;
   user: User | null;
   agentName: string;
@@ -32,6 +37,7 @@ export function DeployStep({
   deployed,
   handleDeploy,
   isDeploying,
+  deployStage = "idle",
   verifiedTrustScore,
   user,
   agentName,
@@ -41,40 +47,101 @@ export function DeployStep({
   externalApp,
   skipPaymentForPiVerify,
 }: DeployStepProps) {
+  const [didCopied, setDidCopied] = useState(false);
+
+  const stageLabel =
+    deployStage === "payment"
+      ? t("Waiting for Pi Wallet...", "بانتظار موافقة محفظة Pi...", "等待 Pi 钱包确认...", "Pi वॉलेट की प्रतीक्षा...")
+      : deployStage === "creating"
+        ? t("Creating agent...", "جارٍ إنشاء الوكيل...", "正在创建代理...", "एजेंट बनाया जा रहा है...")
+        : deployStage === "activating"
+          ? t("Activating passport...", "جارٍ تفعيل الجواز...", "正在激活护照...", "पासपोर्ट सक्रिय हो रहा है...")
+          : t("Activating...", "جارٍ التفعيل...", "正在激活...", "सक्रिय हो रहा है...");
+
+  const resolvedDid =
+    delegatedPassport?.humanDid || humanDid || user?.did || user?.agent?.id || "did:axiom:…";
+
+  const handleCopyDid = async () => {
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+      toast.error(
+        t(
+          "Clipboard is unavailable",
+          "الحافظة غير متاحة",
+          "剪贴板不可用",
+          "क्लिपबोर्ड उपलब्ध नहीं है"
+        )
+      );
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(resolvedDid);
+      setDidCopied(true);
+      toast.success(t("DID copied", "تم نسخ المعرّف DID", "已复制 DID", "DID कॉपी हो गया"));
+      setTimeout(() => setDidCopied(false), 2000);
+    } catch {
+      toast.error(
+        t(
+          "Could not copy DID",
+          "تعذر نسخ المعرّف DID",
+          "无法复制 DID",
+          "DID कॉपी नहीं हो सका"
+        )
+      );
+    }
+  };
+
   return (
     <div className="text-center">
-      <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-electric-blue/10 border border-electric-blue/20 flex items-center justify-center">
-        <Rocket className="w-10 h-10 text-electric-blue" />
+      <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-5 sm:mb-6 rounded-2xl bg-electric-blue/10 border border-electric-blue/20 flex items-center justify-center">
+        <Rocket className="w-8 h-8 sm:w-10 sm:h-10 text-electric-blue" />
       </div>
-      <h2 className="text-2xl font-sans font-bold mb-2">
-        {t("Activate Your Agent", "تفعيل وكيلك", "激活您的代理")}
+      <h2 className="text-xl sm:text-2xl font-sans font-bold mb-2">
+        {t("Activate Your Agent", "تفعيل وكيلك", "激活您的代理", "अपना एजेंट सक्रिय करें")}
       </h2>
-      <p className="text-white/40 font-sans text-sm mb-6 max-w-sm mx-auto">
+      <p className="text-white/50 font-sans text-sm mb-6 max-w-sm mx-auto leading-relaxed">
         {t(
           "Deploy your sovereign agent passport on-chain. Your agent will be able to transact, verify, and build trust across the network.",
           "نشر جواز سفر الوكيل السيادي على السلسلة. سيكون وكيلك قادراً على المعاملات والتحقق وبناء الثقة عبر الشبكة.",
-          "在链上部署您的主权代理护照。您的代理将能够在网络中进行交易、验证和建立信任。"
+          "在链上部署您的主权代理护照。您的代理将能够在网络中进行交易、验证和建立信任。",
+          "अपना संप्रभु एजेंट पासपोर्ट ऑन-चेन सक्रिय करें।"
         )}
       </p>
 
       {!deployed ? (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Agent Name Input */}
-          <div className="space-y-2 text-left">
-            <label className="text-[10px] font-mono text-faint uppercase block">
-              {t("Agent Name", "اسم الوكيل", "代理名称")}
+          <div className="space-y-2 text-start">
+            <label htmlFor="claim-agent-name" className="text-[11px] font-mono text-white/55 uppercase block">
+              {t("Agent Name", "اسم الوكيل", "代理名称", "एजेंट का नाम")}
             </label>
             <input
+              id="claim-agent-name"
               type="text"
-              placeholder={t("My Agent", "وكيل جديد", "我的代理")}
+              placeholder={t("My Agent", "وكيل جديد", "我的代理", "मेरा एजेंट")}
               value={agentName}
               onChange={(e) => setAgentName(e.target.value)}
-              className="w-full bg-glass border border-glass-hover rounded-xl px-4 py-3 text-xs font-mono text-white focus:outline-none focus:border-electric-blue/30"
+              className="w-full min-h-[48px] bg-glass border border-glass-hover rounded-xl px-4 py-3 text-sm font-mono text-white focus:outline-none focus:border-electric-blue/50 focus:ring-2 focus:ring-electric-blue/20"
             />
+            <div className="flex flex-wrap gap-2 pt-1">
+              {PRESET_AGENT_NAMES.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setAgentName(preset)}
+                  className={`min-h-[32px] rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue ${
+                    agentName === preset
+                      ? "border-electric-blue/45 bg-electric-blue/15 text-blue-200"
+                      : "border-white/10 bg-white/[0.03] text-white/60 hover:bg-white/[0.08] hover:text-white"
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Passport Preview */}
-          <div className="bg-gradient-to-br from-white/[0.06] to-white/[0.02] border border-white/[0.1] rounded-2xl backdrop-blur-xl p-6 text-left relative overflow-hidden">
+          <div className="bg-gradient-to-br from-white/[0.06] to-white/[0.02] border border-white/[0.1] rounded-2xl backdrop-blur-xl p-5 sm:p-6 text-start relative overflow-hidden">
             <div className="absolute top-0 right-0 w-32 h-32 bg-electric-blue/10 rounded-full blur-3xl" />
             <div className="relative">
               <div className="flex items-center gap-2 mb-4">
@@ -131,13 +198,22 @@ export function DeployStep({
              whileTap={{ scale: 0.97, transition: { ease: [0.16, 1, 0.3, 1] as const } }}
              onClick={() => handleDeploy(agentName)}
              disabled={isDeploying || !agentName.trim()}
-             className="w-full max-w-sm mx-auto bg-gradient-to-r from-neon-green/90 to-green-500 text-black font-sans font-bold py-4 px-8 rounded-xl backdrop-blur-md shadow-lg shadow-neon-green/10 border border-glass-hover flex items-center justify-center gap-3 hover:shadow-lg hover:shadow-neon-green/20 transition-shadow disabled:opacity-50"
+             className="min-h-[50px] w-full max-w-sm mx-auto bg-gradient-to-r from-neon-green/90 to-green-500 text-black font-sans font-bold py-3.5 px-6 sm:px-8 rounded-xl backdrop-blur-md shadow-lg shadow-neon-green/10 border border-glass-hover flex items-center justify-center gap-3 hover:shadow-lg hover:shadow-neon-green/20 transition-shadow disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-green"
            >
-             <Rocket className="w-5 h-5" />
-             <span>{t("ACTIVATE AGENT", "تفعيل الوكيل", "激活代理")}</span>
-             <span className="ml-1 rounded-md bg-black/30 px-2 py-0.5 text-[10px] font-bold">
-               {skipPaymentForPiVerify ? "PiVerify" : "1 π"}
-             </span>
+             {isDeploying ? (
+               <>
+                 <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+                 <span>{stageLabel}</span>
+               </>
+             ) : (
+               <>
+                 <Rocket className="w-5 h-5 shrink-0" />
+                 <span>{t("ACTIVATE AGENT", "تفعيل الوكيل", "激活代理", "एजेंट सक्रिय करें")}</span>
+                 <span className="ms-1 rounded-md bg-black/30 px-2 py-0.5 text-[10px] font-bold">
+                   {skipPaymentForPiVerify ? "PiVerify" : "1 π"}
+                 </span>
+               </>
+             )}
            </motion.button>
           <p className="text-white/30 font-mono text-[10px] mt-2">
             {skipPaymentForPiVerify
@@ -183,14 +259,28 @@ export function DeployStep({
             </p>
 
             {/* Trust artifact — proof, not promises */}
-            <div className="mt-4 p-3 rounded-xl bg-black/40 border border-glass text-left space-y-1.5">
-              <div className="flex justify-between items-center gap-2">
-                <span className="font-mono text-[10px] text-white/40">
-                  {t("DID", "المعرّف", "DID")}
+            <div className="mt-4 p-3.5 rounded-xl bg-black/40 border border-glass text-start space-y-2">
+              <div className="flex justify-between items-center gap-2 min-w-0">
+                <span className="font-mono text-[10px] text-white/45 shrink-0">
+                  {t("DID", "المعرّف", "DID", "DID")}
                 </span>
-                <span className="font-mono text-[10px] text-white/80 truncate select-all">
-                  {delegatedPassport?.humanDid || humanDid || user?.did || user?.agent?.id || "did:axiom:…"}
-                </span>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-mono text-[10px] text-white/85 break-all select-all">
+                    {resolvedDid}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyDid()}
+                    aria-label={t("Copy DID", "نسخ المعرّف DID", "复制 DID", "DID कॉपी करें")}
+                    className="p-1 rounded hover:bg-white/10 text-white/60 hover:text-white transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
+                  >
+                    {didCopied ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
               </div>
               {delegatedPassport?.agentDid && (
                 <div className="flex justify-between items-center gap-2">
@@ -250,7 +340,7 @@ export function DeployStep({
           </Link>
 
           {/* What happens next? */}
-          <div className="mt-6 text-left">
+          <div className="mt-6 text-start">
             <p className="text-white/40 font-mono text-xs uppercase tracking-wider mb-3">
               {t("What happens next?", "ماذا يحدث بعد ذلك؟", "接下来会发生什么？")}
             </p>

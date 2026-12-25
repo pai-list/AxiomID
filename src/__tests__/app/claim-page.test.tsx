@@ -1035,4 +1035,32 @@ describe("ClaimPage — handleDeploy bypasses agent calls for demo users (PR cha
     expect(screen.getByText("AGENT ACTIVATED")).toBeInTheDocument();
     expect(screen.getByText("did:axiom:agent:ext007")).toBeInTheDocument();
   });
+
+  it("renders 'Continue to 1 π Activation' CTA when kycStatus is PENDING and advances directly to Step 3", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          kycStatus: "PENDING",
+          did: "did:axiom:pi:pending-user-1",
+          uid: "pending-user-1",
+          computedTrustScore: 40,
+        }),
+    });
+
+    mockUseWallet.mockReturnValue(defaultWalletCtx({ user: connectedUser, isPiBrowser: true }));
+    render(<ClaimPage />);
+
+    fireEvent.click(screen.getByText("Continue"));
+    await act(async () => {
+      fireEvent.click(screen.getByText("START VERIFICATION"));
+    });
+
+    const continueBtn = await waitFor(() =>
+      screen.getByTestId("verify-continue-activation-btn"),
+    );
+    fireEvent.click(continueBtn);
+
+    expect(screen.getByText("ACTIVATE AGENT")).toBeInTheDocument();
+  });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Check, Copy, ExternalLink, RefreshCw, ShieldCheck, Smartphone, Sparkles, X } from "lucide-react";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import { buildPiBrowserUrls } from "@/lib/pi-sdk";
@@ -9,7 +9,7 @@ import { getPiOAuthClientId } from "@/lib/pi-signin";
 interface PiConnectFallbackModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onExploreDemo: () => void;
+  onExploreDemo?: () => void;
   onRetryDirectAuth?: () => void;
   piNetUrl?: string;
   targetPath?: string;
@@ -106,6 +106,15 @@ export function PiConnectFallbackModal({
   const { language } = useLanguage();
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const lang: Language = language in MODAL_COPY ? language : "en";
@@ -134,13 +143,16 @@ export function PiConnectFallbackModal({
       aria-modal="true"
       aria-labelledby="pi-connect-fallback-title"
       data-testid="pi-connect-fallback-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="relative w-full max-w-md rounded-2xl border border-white/15 bg-[#0f1320]/95 p-6 text-zinc-100 shadow-2xl ring-1 ring-inset ring-white/[0.08]">
+      <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-white/15 bg-[#0f1320]/95 p-5 sm:p-6 text-zinc-100 shadow-2xl ring-1 ring-inset ring-white/[0.08]">
         <button
           type="button"
           onClick={onClose}
           aria-label={copy.close}
-          className="absolute end-4 top-4 rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white transition-colors"
+          className="absolute end-3 top-3 flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
         >
           <X className="h-4 w-4" />
         </button>
@@ -175,7 +187,7 @@ export function PiConnectFallbackModal({
             target="_top"
             rel="noopener noreferrer"
             data-testid="open-pi-browser-deeplink"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 font-sans text-sm font-semibold text-zinc-950 hover:bg-amber-400 transition-colors"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 font-sans text-sm font-semibold text-zinc-950 hover:bg-amber-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
           >
             <Smartphone className="h-4 w-4" />
             <span>{copy.openPiApp}</span>
@@ -188,7 +200,7 @@ export function PiConnectFallbackModal({
             target="_blank"
             rel="noopener noreferrer"
             data-testid="open-pinet-link"
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 px-4 py-2.5 font-sans text-sm font-medium text-amber-200 hover:bg-amber-500/20 transition-colors"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 px-4 py-2.5 font-sans text-sm font-medium text-amber-200 hover:bg-amber-500/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
           >
             <span>{copy.openPiNet}</span>
             <ExternalLink className="h-3.5 w-3.5" />
@@ -203,7 +215,7 @@ export function PiConnectFallbackModal({
                 onClose();
                 onRetryDirectAuth();
               }}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-4 py-2.5 font-sans text-sm font-medium text-emerald-200 hover:bg-emerald-500/25 transition-colors"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-4 py-2.5 font-sans text-sm font-medium text-emerald-200 hover:bg-emerald-500/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>{hasOAuthClient ? copy.oauthSignIn : copy.retryDirect}</span>
@@ -215,23 +227,25 @@ export function PiConnectFallbackModal({
             type="button"
             data-testid="copy-pi-browser-url-btn"
             onClick={() => void handleCopyUrl()}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-4 py-2 font-sans text-xs font-medium text-zinc-300 hover:bg-white/[0.1] hover:text-white transition-colors"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-4 py-2 font-sans text-xs font-medium text-zinc-300 hover:bg-white/[0.1] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-            <span>{copied ? copy.copied : `${copy.copyLink} (${urls.directHttpsUrl.replace("https://", "")})`}</span>
+            <span className="truncate">{copied ? copy.copied : `${copy.copyLink} (${urls.directHttpsUrl.replace("https://", "")})`}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              onExploreDemo();
-              onClose();
-            }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2.5 font-sans text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25 transition-colors"
-          >
-            <Sparkles className="h-4 w-4" />
-            <span>{copy.exploreDemo}</span>
-          </button>
+          {onExploreDemo && (
+            <button
+              type="button"
+              onClick={() => {
+                onExploreDemo();
+                onClose();
+              }}
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2.5 font-sans text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>{copy.exploreDemo}</span>
+            </button>
+          )}
         </div>
       </div>
     </div>
