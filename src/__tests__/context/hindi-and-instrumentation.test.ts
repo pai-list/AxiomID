@@ -40,7 +40,7 @@ describe('Quad-lingual Hindi (hi) i18n and Sentry router cleanup', () => {
 
   it('exports onRouterTransitionStart from instrumentation-client.ts', () => {
     const source = fs.readFileSync(
-      path.join(__dirname, '../../../instrumentation-client.ts'),
+      path.join(__dirname, '../../instrumentation-client.ts'),
       'utf-8',
     );
     expect(source).toContain('export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;');

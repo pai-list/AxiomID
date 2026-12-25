@@ -122,6 +122,16 @@ export async function fetchPiApiWithRetry(
   throw lastError instanceof Error ? lastError : new Error("Pi API request failed");
 }
 
+async function readTruncatedErrorBody(res: Response): Promise<string> {
+  try {
+    if (typeof res.text === "function") return (await res.text()).slice(0, 300);
+    if (typeof res.json === "function") return JSON.stringify(await res.json()).slice(0, 300);
+  } catch {
+    // ignore unreadable error body
+  }
+  return "";
+}
+
 export async function pimaticGetPayment(
   paymentId: string,
   apiKey: string,
@@ -138,7 +148,7 @@ export async function pimaticGetPayment(
   );
 
   if (!res.ok) {
-    const errText = (await res.text().catch(() => "")).slice(0, 300);
+    const errText = await readTruncatedErrorBody(res);
     logger.error("[Pimatic] Pi API get payment failed:", res.status, errText);
     throw new PimaticApiError(res.status, `Failed to retrieve payment: ${res.status}`);
   }
@@ -182,7 +192,7 @@ export async function pimaticApprovePayment(params: {
   );
 
   if (!approveRes.ok) {
-    const errText = (await approveRes.text().catch(() => "")).slice(0, 300);
+    const errText = await readTruncatedErrorBody(approveRes);
     logger.error("[Pimatic] Pi API approve failed:", approveRes.status, errText);
     throw new PimaticApiError(approveRes.status, `Pi API error: ${approveRes.status}`);
   }
@@ -229,7 +239,7 @@ export async function pimaticCompletePayment(params: {
     }
   }
 
-  const errText = (await completeRes.text().catch(() => "")).slice(0, 300);
+  const errText = await readTruncatedErrorBody(completeRes);
   logger.error("[Pimatic] Pi API complete failed:", completeRes.status, errText);
   throw new PimaticApiError(completeRes.status, `Pi API error: ${completeRes.status}`);
 }

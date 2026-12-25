@@ -35,6 +35,7 @@ function Consumer() {
 
 beforeEach(() => {
   localStorage.clear();
+  document.cookie = "axiomid-language=; max-age=0; path=/";
   document.documentElement.dir = "";
   document.documentElement.lang = "";
 });
