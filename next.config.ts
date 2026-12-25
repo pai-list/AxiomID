@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import { nosticsStrip } from "@nostics/unplugin/strip-transform";
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   transpilePackages: ["jose"],

@@ -148,15 +148,11 @@ export function ConnectUserAIModal({
   const copy = COPY[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
 
-  const [savedConfig, setSavedConfig] = useState<UserAIConfig | null>(() => getUserAIConfig());
-  const [provider, setProvider] = useState<UserAIProvider>(
-    () => getUserAIConfig()?.provider ?? "openrouter",
-  );
-  const [apiKeyInput, setApiKeyInput] = useState<string>(
-    () => getUserAIConfig()?.apiKey ?? "",
-  );
+  const [savedConfig, setSavedConfig] = useState<UserAIConfig | null>(null);
+  const [provider, setProvider] = useState<UserAIProvider>("openrouter");
+  const [apiKeyInput, setApiKeyInput] = useState<string>("");
   const [modelInput, setModelInput] = useState<string>(
-    () => getUserAIConfig()?.model ?? USER_AI_PROVIDERS.openrouter.defaultModel,
+    USER_AI_PROVIDERS.openrouter.defaultModel,
   );
   const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -172,6 +168,7 @@ export function ConnectUserAIModal({
         setModelInput(next.model);
       }
     };
+    queueMicrotask(sync);
     window.addEventListener(AURA_USER_AI_CHANGE_EVENT, sync);
     return () => window.removeEventListener(AURA_USER_AI_CHANGE_EVENT, sync);
   }, []);

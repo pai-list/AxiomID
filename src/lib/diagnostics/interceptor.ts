@@ -157,16 +157,40 @@ function interceptPiSdk() {
   }, 10000);
 }
 
+function shouldIgnoreDiagnosticUrl(url: string): boolean {
+  if (!url) return true;
+  if (
+    url.includes("/api/diagnostics/") ||
+    url.includes("/vitals") ||
+    url.includes("/_vercel/") ||
+    url.includes("/ingest/")
+  ) {
+    return true;
+  }
+  if (typeof window !== "undefined" && (url.startsWith("http://") || url.startsWith("https://"))) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.origin !== window.location.origin && !url.includes("/api/")) {
+        return true;
+      }
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+
 function interceptFetch() {
   origFetch = window.fetch.bind(window);
   window.fetch = (async (...args: Parameters<typeof globalThis.fetch>) => {
     const url = typeof args[0] === "string" ? args[0] : args[0] instanceof URL ? args[0].toString() : (args[0] as Request)?.url || "unknown";
     const method = args[1]?.method || "GET";
+    const ignore = shouldIgnoreDiagnosticUrl(url);
 
     try {
       const response = await origFetch!(...args);
 
-      if (url.includes("/api/") && !response.ok) {
+      if (!ignore && url.includes("/api/") && !response.ok) {
         const body = await response.clone().text().catch(() => "unreadable");
         sendDiagnostic("error", "api", `API ${method} ${url} → ${response.status}`, {
           status: response.status,
@@ -178,10 +202,13 @@ function interceptFetch() {
 
       return response;
     } catch (err: unknown) {
-      sendDiagnostic("error", "network", `Fetch failed: ${method} ${url}`, {
-        error: (err as Error)?.message || String(err),
-        type: (err as Error)?.name,
-      });
+      const isAbort = err instanceof Error && err.name === "AbortError";
+      if (!ignore && !isAbort) {
+        sendDiagnostic("error", "network", `Fetch failed: ${method} ${url}`, {
+          error: (err as Error)?.message || String(err),
+          type: (err as Error)?.name,
+        });
+      }
       throw err;
     }
   }) as unknown as typeof fetch;

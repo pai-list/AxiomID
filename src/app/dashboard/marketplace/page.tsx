@@ -207,7 +207,7 @@ export default function MarketplacePage() {
       setSelectedSkill(null);
     }
     try {
-      const token = typeof localStorage !== "undefined" ? localStorage.getItem("pi_access_token") : null;
+      const token = typeof window !== "undefined" ? window.localStorage.getItem("pi_access_token") : null;
       const headers: Record<string, string> = {};
       if (token) headers["Authorization"] = `Bearer ${token}`;
 
@@ -297,7 +297,7 @@ export default function MarketplacePage() {
         );
       }
 
-      const token = typeof localStorage !== "undefined" ? localStorage.getItem("pi_access_token") : null;
+      const token = typeof window !== "undefined" ? window.localStorage.getItem("pi_access_token") : null;
       const res = await fetch(`/api/skills/${skill.slug}/install`, {
         method: "POST",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -325,7 +325,7 @@ export default function MarketplacePage() {
     if (!user) return;
     setInstalling(true);
     try {
-      const token = typeof localStorage !== "undefined" ? localStorage.getItem("pi_access_token") : null;
+      const token = typeof window !== "undefined" ? window.localStorage.getItem("pi_access_token") : null;
       const res = await fetch(`/api/skills/${skill.slug}/install`, {
         method: "DELETE",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -354,7 +354,7 @@ export default function MarketplacePage() {
     setSubmittingReview(true);
     setError(null);
     try {
-      const token = typeof localStorage !== "undefined" ? localStorage.getItem("pi_access_token") : null;
+      const token = typeof window !== "undefined" ? window.localStorage.getItem("pi_access_token") : null;
       if (!token) throw new Error(t("marketplace_login_required") || "Authentication required");
       
       const res = await fetch(`/api/skills/${selectedSkill.slug}/review`, {

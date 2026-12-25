@@ -43,19 +43,14 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const userRef = useRef<User | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
-  const [isLoading, setIsLoading] = useState(() => {
-    if (typeof window === "undefined") return true;
-    if (localStorage.getItem("axiomid_logged_out") === "true") return false;
-    return !!(getStoredWallet() || getLocalStorageItem("pi_access_token"));
-  });
+  // Deterministic SSR & initial client state to prevent React #418 hydration mismatches.
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // ponytail: isPiBrowser must be reactive — in Pi Browser, window.Pi loads
   // asynchronously after React mounts. Initialize to false to prevent SSR
   // hydration mismatches, then verify on client side.
   const [isPiBrowser, setIsPiBrowser] = useState(false);
-  const [piAccessToken, setPiAccessToken] = useState<string | null>(() => {
-    return getLocalStorageItem("pi_access_token");
-  });
+  const [piAccessToken, setPiAccessToken] = useState<string | null>(null);
 
   const levelProgress = useMemo(() => user ? getLevelProgress(user.xp, user.tier) : 0, [user]);
   const nextXP = useMemo(() => user ? getNextLevelXP(user.tier) : null, [user]);
@@ -150,8 +145,15 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    // Enable diagnostics for error capture (Step 10 debugging)
-    enableDiagnostics();
+    // Enable diagnostics strictly on explicit opt-in (?diag=1) or on /diagnostics page
+    if (typeof window !== "undefined") {
+      const diagRequested =
+        new URLSearchParams(window.location.search).get("diag") === "1" ||
+        window.location.pathname === "/diagnostics";
+      if (diagRequested) {
+        enableDiagnostics();
+      }
+    }
 
     return () => window.removeEventListener("unhandledrejection", handleUnhandledRejection);
   }, []);
@@ -184,7 +186,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     if (initRef.current) return;
     initRef.current = true;
 
+    const initialToken = getLocalStorageItem("pi_access_token");
+    if (initialToken) {
+      queueMicrotask(() => setPiAccessToken(initialToken));
+    }
+
     if (getLocalStorageItem("axiomid_logged_out") === "true") {
+      queueMicrotask(() => setIsLoading(false));
       return;
     }
 

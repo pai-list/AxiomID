@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useWallet } from "@/app/context/wallet-context";
 import { useLanguage } from "@/app/context/language-context";
 import Header from "@/components/Header";
@@ -93,9 +93,18 @@ export default function ClaimPage() {
   const [humanDid, setHumanDid] = useState<string | null>(null);
   const [kycProvider, setKycProvider] = useState<string | null>(null);
   const [delegatedPassport, setDelegatedPassport] = useState<DelegatedPassportInfo | null>(null);
-  const [externalApp] = useState<ExternalAppContext | null>(() =>
-    typeof window !== "undefined" ? parseExternalAppContext(window.location.search) : null,
-  );
+  const [externalApp, setExternalApp] = useState<ExternalAppContext | null>(null);
+  const [clientOriginUrl, setClientOriginUrl] = useState<string>("https://axiomid.app/claim");
+  const [browserDetected, setBrowserDetected] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    queueMicrotask(() => {
+      setExternalApp(parseExternalAppContext(window.location.search));
+      setClientOriginUrl(window.location.href);
+      setBrowserDetected(checkPiBrowser());
+    });
+  }, []);
   const [deployed, setDeployed] = useState(false);
   const [isDeploying, setIsDeploying] = useState(false);
   const [deployStage, setDeployStage] = useState<"idle" | "payment" | "creating" | "activating">("idle");
@@ -255,7 +264,7 @@ export default function ClaimPage() {
     }
   };
 
-  const actuallyInPiBrowserNow = isPiBrowser || (typeof window !== "undefined" && checkPiBrowser());
+  const actuallyInPiBrowserNow = isPiBrowser || browserDetected;
   const skipPaymentForPiVerify = !actuallyInPiBrowserNow && kycProvider === "pi_verify" && verified;
 
   const handleDeploy = async (name: string) => {
@@ -638,11 +647,11 @@ export default function ClaimPage() {
                 <div className="w-full space-y-3 pt-2">
                   <div className="flex items-center gap-2 p-3 rounded-xl bg-black/40 border border-glass font-mono text-xs text-subtle">
                     <span className="truncate flex-1 select-all">
-                      {typeof window !== "undefined" ? window.location.href : "https://axiomid.app/claim"}
+                      {clientOriginUrl}
                     </span>
                     <button
                       onClick={async () => {
-                        const url = typeof window !== "undefined" ? window.location.href : "https://axiomid.app/claim";
+                        const url = clientOriginUrl;
                         try {
                           if (navigator.clipboard) {
                             await navigator.clipboard.writeText(url);

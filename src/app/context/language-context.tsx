@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { getTranslation } from "@/i18n";
 
 export type Language = "en" | "ar" | "zh" | "hi";
@@ -136,19 +136,12 @@ export function LanguageProvider({
   defaultLanguage?: Language;
   enableAgentMode?: boolean;
 }) {
-  const [language, setLanguageState] = useState<Language>(() => {
-    if (typeof window !== "undefined") {
-      const saved =
-        localStorage.getItem("axiomid-language") ||
-        localStorage.getItem("aix_language");
-      if (saved && saved in LANGUAGE_CONFIGS) {
-        return saved as Language;
-      }
-    }
-    return defaultLanguage;
-  });
+  // Always initialize from SSR-provided defaultLanguage to avoid React #418 hydration mismatches.
+  // Legacy localStorage values (before cookie persistence) migrate inside a mount effect below.
+  const [language, setLanguageState] = useState<Language>(defaultLanguage);
   
   const [agentMode, setAgentMode] = useState(enableAgentMode);
+  const didCheckLegacyRef = useRef(false);
 
   const applyLanguageDOM = useCallback((lang: Language) => {
     localStorage.setItem("axiomid-language", lang);
@@ -178,8 +171,6 @@ export function LanguageProvider({
 
   // Initialize on mount and subscribe to agent-initiated language changes
   useEffect(() => {
-    applyLanguageDOM(language);
-
     const handleAgentLanguageChange = (event: CustomEvent<{ source?: string; language?: Language }>) => {
       if (event.detail?.source === "agent" && event.detail?.language) {
         setLanguage(event.detail.language);
@@ -187,6 +178,33 @@ export function LanguageProvider({
     };
 
     window.addEventListener("axiomid:agent-set-language", handleAgentLanguageChange as EventListener);
+
+    if (!didCheckLegacyRef.current) {
+      didCheckLegacyRef.current = true;
+      const hasCookie = document.cookie
+        .split(";")
+        .some((c) => c.trim().startsWith("axiomid-language="));
+      if (!hasCookie) {
+        try {
+          const saved =
+            localStorage.getItem("axiomid-language") ||
+            localStorage.getItem("aix_language");
+          if (saved && saved in LANGUAGE_CONFIGS && saved !== language) {
+            // Migrate legacy localStorage preference BEFORE applyLanguageDOM overwrites it
+            window.dispatchEvent(
+              new CustomEvent("axiomid:agent-set-language", {
+                detail: { language: saved as Language, source: "agent", timestamp: Date.now() },
+              }),
+            );
+            return () => window.removeEventListener("axiomid:agent-set-language", handleAgentLanguageChange as EventListener);
+          }
+        } catch {
+          // Ignore storage access errors
+        }
+      }
+    }
+
+    applyLanguageDOM(language);
     return () => window.removeEventListener("axiomid:agent-set-language", handleAgentLanguageChange as EventListener);
   }, [language, applyLanguageDOM, setLanguage]);
 
@@ -256,7 +274,7 @@ if (typeof window !== "undefined") {
   window.axiomid = window.axiomid ?? {};
   window.axiomid.language = {
     get: () => {
-      const stored = typeof localStorage !== "undefined" ? localStorage.getItem("axiomid-language") : null;
+      const stored = typeof window !== "undefined" ? localStorage.getItem("axiomid-language") : null;
       return stored && stored in LANGUAGE_CONFIGS ? (stored as Language) : "en";
     },
     set: (lang: Language) => {

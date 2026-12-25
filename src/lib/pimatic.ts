@@ -3,6 +3,20 @@ import { logger } from "@/lib/logger";
 const PI_API_ORIGIN = "https://api.minepi.com";
 const SAFE_PI_PAYMENT_ID_RE = /^[A-Za-z0-9_-]{3,128}$/;
 
+/**
+ * Sanitizes a Pi Platform API key loaded from environment variables:
+ * trims whitespace/newlines, strips wrapping quotes, and removes any accidental
+ * leading "Key " prefix so headers never send "Authorization: Key Key ...".
+ */
+export function sanitizePiApiKey(raw: string): string {
+  return raw
+    .replace(/[\r\n]+/g, "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/^Key\s+/i, "")
+    .trim();
+}
+
 function assertSafePaymentId(paymentId: string): string {
   const trimmed = paymentId.trim();
   if (!SAFE_PI_PAYMENT_ID_RE.test(trimmed)) {
@@ -90,6 +104,7 @@ export async function fetchPiApiWithRetry(
       logger.warn(
         `[Pimatic] Transient Pi API ${response.status} on ${url} (attempt ${attempt + 1}/${maxRetries + 1})`,
       );
+      await response.body?.cancel().catch(() => {});
     } catch (err) {
       lastError = err;
       if (attempt === maxRetries) {
@@ -107,21 +122,34 @@ export async function fetchPiApiWithRetry(
   throw lastError instanceof Error ? lastError : new Error("Pi API request failed");
 }
 
+async function readTruncatedErrorBody(res: Response): Promise<string> {
+  try {
+    if (typeof res.text === "function") return (await res.text()).slice(0, 300);
+    if (typeof res.json === "function") return JSON.stringify(await res.json()).slice(0, 300);
+  } catch {
+    // ignore unreadable error body
+  }
+  return "";
+}
+
 export async function pimaticGetPayment(
   paymentId: string,
   apiKey: string,
   maxRetries?: number,
 ): Promise<PiPlatformPayment> {
+  const cleanKey = sanitizePiApiKey(apiKey);
   const res = await fetchPiApiWithRetry(
     buildPiPaymentUrl(paymentId),
     {
       method: "GET",
-      headers: { Authorization: `Key ${apiKey}` },
+      headers: { Authorization: `Key ${cleanKey}` },
     },
     maxRetries,
   );
 
   if (!res.ok) {
+    const errText = await readTruncatedErrorBody(res);
+    logger.error("[Pimatic] Pi API get payment failed:", res.status, errText);
     throw new PimaticApiError(res.status, `Failed to retrieve payment: ${res.status}`);
   }
 
@@ -150,12 +178,13 @@ export async function pimaticApprovePayment(params: {
     return { paymentData, alreadyApproved: true };
   }
 
+  const cleanKey = sanitizePiApiKey(params.apiKey);
   const approveRes = await fetchPiApiWithRetry(
     buildPiPaymentUrl(params.paymentId, "approve"),
     {
       method: "POST",
       headers: {
-        Authorization: `Key ${params.apiKey}`,
+        Authorization: `Key ${cleanKey}`,
         "Content-Type": "application/json",
       },
     },
@@ -163,8 +192,8 @@ export async function pimaticApprovePayment(params: {
   );
 
   if (!approveRes.ok) {
-    const errorData = await approveRes.json().catch(() => ({}));
-    logger.error("[Pimatic] Pi API approve failed:", approveRes.status, errorData);
+    const errText = await readTruncatedErrorBody(approveRes);
+    logger.error("[Pimatic] Pi API approve failed:", approveRes.status, errText);
     throw new PimaticApiError(approveRes.status, `Pi API error: ${approveRes.status}`);
   }
 
@@ -183,12 +212,13 @@ export async function pimaticCompletePayment(params: {
   apiKey: string;
   maxRetries?: number;
 }): Promise<{ alreadyCompleted: boolean; data: { network?: unknown } & Record<string, unknown> }> {
+  const cleanKey = sanitizePiApiKey(params.apiKey);
   const completeRes = await fetchPiApiWithRetry(
     buildPiPaymentUrl(params.paymentId, "complete"),
     {
       method: "POST",
       headers: {
-        Authorization: `Key ${params.apiKey}`,
+        Authorization: `Key ${cleanKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ txid: params.txid }),
@@ -203,13 +233,13 @@ export async function pimaticCompletePayment(params: {
 
   // Check if Pi already completed it (e.g. from a racing client retry)
   if (completeRes.status === 400 || completeRes.status === 409) {
-    const latest = await pimaticGetPayment(params.paymentId, params.apiKey, params.maxRetries).catch(() => null);
+    const latest = await pimaticGetPayment(params.paymentId, cleanKey, params.maxRetries).catch(() => null);
     if (latest?.status?.developer_completed) {
       return { alreadyCompleted: true, data: latest as unknown as Record<string, unknown> };
     }
   }
 
-  const errorData = await completeRes.json().catch(() => ({}));
-  logger.error("[Pimatic] Pi API complete failed:", completeRes.status, errorData);
+  const errText = await readTruncatedErrorBody(completeRes);
+  logger.error("[Pimatic] Pi API complete failed:", completeRes.status, errText);
   throw new PimaticApiError(completeRes.status, `Pi API error: ${completeRes.status}`);
 }

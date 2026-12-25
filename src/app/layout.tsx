@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -11,6 +11,23 @@ import SovereignSplash from "@/components/pwa/SovereignSplash";
 import { FontLoader } from "@/components/FontLoader";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Providers } from "./providers";
+import type { Language } from "./context/language-context";
+
+const SUPPORTED_LANGUAGES: readonly Language[] = ["en", "ar", "zh", "hi"];
+
+function detectInitialLanguage(cookieValue: string | undefined, acceptLang: string): Language {
+  if (cookieValue && (SUPPORTED_LANGUAGES as readonly string[]).includes(cookieValue)) {
+    return cookieValue as Language;
+  }
+  const normalized = acceptLang.toLowerCase();
+  const primaryTags = normalized.split(",").map((part) => part.trim().split(";")[0].split("-")[0]);
+  for (const tag of primaryTags) {
+    if ((SUPPORTED_LANGUAGES as readonly string[]).includes(tag)) {
+      return tag as Language;
+    }
+  }
+  return "en";
+}
 
 /** Escape HTML special characters in JSON-LD structured data. */
 function escapeJsonLd(json: string): string {
@@ -151,16 +168,16 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Detect language from Accept-Language header to prevent FOUC on RTL
-  const headerList = await headers();
-  const acceptLang = headerList.get("accept-language") || "";
-  const isArabic = acceptLang.toLowerCase().startsWith("ar") || 
-    acceptLang.toLowerCase().includes("ar,");
-  const lang = isArabic ? "ar" : "en";
-  const dir = isArabic ? "rtl" : "ltr";
+  // Detect language from persisted cookie first, then Accept-Language header to prevent SSR hydration mismatch & RTL FOUC
+  const [cookieStore, headerList] = await Promise.all([cookies(), headers()]);
+  const lang = detectInitialLanguage(
+    cookieStore.get("axiomid-language")?.value,
+    headerList.get("accept-language") || "",
+  );
+  const dir = lang === "ar" ? "rtl" : "ltr";
 
   return (
-    <html lang={lang} dir={dir} className="scroll-smooth">
+    <html lang={lang} dir={dir} className="scroll-smooth" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen overflow-x-hidden`}
       >
@@ -181,7 +198,7 @@ export default async function RootLayout({
         </a>
         {/* Pi SDK loaded dynamically by loadPiSdk() in pi-sdk.ts — avoids overriding native Pi in Pi Browser */}
         <Script src="/register-sw.js" strategy="afterInteractive" />
-        <Providers>
+        <Providers initialLanguage={lang}>
           <SovereignSplash />
           <FontLoader />
           <ErrorBoundary>{children}</ErrorBoundary>

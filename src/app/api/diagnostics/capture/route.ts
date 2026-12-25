@@ -6,11 +6,28 @@ import { getClientIp } from "@/lib/ip";
 import { logger } from "@/lib/logger";
 import { z } from "zod";
 
+const MAX_CAPTURE_BYTES = 8192;
+const MAX_DETAILS_BYTES = 4096;
+const MAX_DETAILS_KEYS = 20;
+
 const CaptureSchema = z.object({
   level: z.enum(["error", "warn", "info"]).default("error"),
   source: z.enum(["pi-sdk", "api", "auth", "payment", "client", "network"]),
-  message: z.string().min(1, "message is required").max(5000),
-  details: z.record(z.string(), z.unknown()).optional(),
+  message: z.string().min(1, "message is required").max(2000),
+  details: z
+    .record(z.string(), z.unknown())
+    .refine((obj) => Object.keys(obj).length <= MAX_DETAILS_KEYS, "Too many detail keys")
+    .refine(
+      (obj) => {
+        try {
+          return JSON.stringify(obj).length <= MAX_DETAILS_BYTES;
+        } catch {
+          return false;
+        }
+      },
+      "details payload too large",
+    )
+    .optional(),
   url: z.string().max(2000).optional(),
 });
 
@@ -24,7 +41,11 @@ export async function POST(req: NextRequest) {
 
   let body: unknown;
   try {
-    body = await req.json();
+    const raw = await req.text();
+    if (raw.length > MAX_CAPTURE_BYTES) {
+      return apiError("VALIDATION_ERROR", "Diagnostic payload exceeds size limit");
+    }
+    body = JSON.parse(raw);
   } catch (err) {
     logger.error("[DIAG-CAPTURE] Invalid JSON body", err);
     return apiError("VALIDATION_ERROR", "Invalid JSON body");

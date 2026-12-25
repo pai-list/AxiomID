@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { buildDidDocument } from "@/lib/did-document";
+import { buildDidDocument, pemToMultibase } from "@/lib/did-document";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limiter";
 import { apiError, apiSuccess } from "@/lib/errors";
 import { getClientIp } from "@/lib/ip";
@@ -40,7 +40,10 @@ export async function GET(request: NextRequest) {
 
   try {
     const did = "did:web:axiomid.app";
-    const doc = buildDidDocument(did, publicKeyPem);
+    const publicKeyMultibase = publicKeyPem.includes("BEGIN")
+      ? pemToMultibase(publicKeyPem)
+      : publicKeyPem.trim();
+    const doc = buildDidDocument(did, publicKeyMultibase);
 
     const enrichedDoc = {
       ...doc,

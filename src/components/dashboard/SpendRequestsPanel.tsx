@@ -40,10 +40,11 @@ export function SpendRequestsPanel({ onApprove }: SpendRequestsPanelProps) {
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [payingId, setPayingId] = useState<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(0);
 
-  // Update now every minute for countdown timers
+  // Initialize and update now every minute for countdown timers (avoid SSR Date.now mismatch)
   useEffect(() => {
+    queueMicrotask(() => setNow(Date.now()));
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);

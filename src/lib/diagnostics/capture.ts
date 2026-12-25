@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger";
+
 export interface DiagnosticEntry {
   id: string;
   timestamp: string;
@@ -20,7 +22,11 @@ export function captureDiagnostic(entry: Omit<DiagnosticEntry, "id" | "timestamp
   };
   entries.unshift(full);
   if (entries.length > MAX_ENTRIES) entries.pop();
-  console.error("[DIAG] %s [%s] %s", entry.level.toUpperCase(), entry.source, entry.message, entry.details);
+  if (entry.level === "error") {
+    logger.error(`[DIAG] ERROR [${entry.source}] ${entry.message}`, entry.details);
+  } else if (entry.level === "warn") {
+    logger.warn(`[DIAG] WARN [${entry.source}] ${entry.message}`, entry.details);
+  }
   return full;
 }
 

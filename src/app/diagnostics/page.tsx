@@ -18,20 +18,37 @@ interface DiagnosticEntry {
 export default function DiagnosticsPage() {
   const queryClient = useQueryClient();
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [authError, setAuthError] = useState(false);
 
   const { data: entries = [], isLoading, refetch } = useQuery<DiagnosticEntry[]>({
     queryKey: ["diagnostics-logs"],
     queryFn: async () => {
       const res = await fetch("/api/diagnostics/logs");
+      if (res.status === 401 || res.status === 403) {
+        setAuthError(true);
+        setAutoRefresh(false);
+        return [];
+      }
+      if (!res.ok) {
+        throw new Error(`Failed to fetch diagnostics (${res.status})`);
+      }
+      setAuthError(false);
       const data = await res.json();
       return data.entries || [];
     },
-    refetchInterval: autoRefresh ? 3000 : false,
+    refetchInterval: autoRefresh && !authError ? 3000 : false,
   });
 
   const clearLogs = async () => {
-    await fetch("/api/diagnostics/logs", { method: "DELETE" });
-    queryClient.setQueryData(["diagnostics-logs"], []);
+    const res = await fetch("/api/diagnostics/logs", { method: "DELETE" });
+    if (res.status === 401 || res.status === 403) {
+      setAuthError(true);
+      setAutoRefresh(false);
+      return;
+    }
+    if (res.ok) {
+      queryClient.setQueryData(["diagnostics-logs"], []);
+    }
   };
 
   const levelColor = (level: string) => {
@@ -59,7 +76,7 @@ export default function DiagnosticsPage() {
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl font-bold">Diagnostics</h1>
-            <p className="text-gray-400 text-sm mt-1">Real-time error capture for Step 10 testing</p>
+            <p className="text-gray-400 text-sm mt-1">Admin-only runtime diagnostic event viewer (opt-in via <code>?diag=1</code>)</p>
           </div>
           <div className="flex gap-2">
             <button
@@ -85,13 +102,17 @@ export default function DiagnosticsPage() {
           </div>
         </div>
 
-        {isLoading ? (
+        {authError ? (
+          <div className="text-center py-16 border border-amber-500/30 bg-amber-500/10 rounded-xl text-amber-200">
+            <p className="text-lg font-semibold mb-1">Admin authorization required</p>
+            <p className="text-sm opacity-80">Sign in with an administrator account to inspect runtime diagnostics.</p>
+          </div>
+        ) : isLoading ? (
           <DiagnosticsSkeleton />
         ) : entries.length === 0 ? (
           <div className="text-center py-20 text-gray-500">
-            <p className="text-lg mb-2">No errors captured yet</p>
-            <p className="text-sm">Open Pi Browser → go to your app → try Step 10</p>
-            <p className="text-sm mt-1">Errors will appear here in real-time</p>
+            <p className="text-lg mb-2">No diagnostic events captured</p>
+            <p className="text-sm">Append <code>?diag=1</code> to any route to enable opt-in client capture.</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -134,11 +155,10 @@ export default function DiagnosticsPage() {
         <div className="mt-8 p-4 bg-gray-900 rounded-lg border border-gray-800">
           <h2 className="text-sm font-bold mb-2">How to use</h2>
           <ol className="text-xs text-gray-400 space-y-1 list-decimal list-inside">
-            <li>Open this page in your browser: <code className="text-emerald-400">/diagnostics</code></li>
-            <li>Keep this tab open (auto-refreshes every 3s)</li>
-            <li>In Pi Browser, go to your app and try Step 10</li>
-            <li>Errors appear here in real-time</li>
-            <li>Copy the error details and send them to me</li>
+            <li>Append <code className="text-emerald-400">?diag=1</code> to the page URL you want to trace.</li>
+            <li>Keep <code className="text-emerald-400">/diagnostics</code> open as an authenticated administrator.</li>
+            <li>Captured client, API, auth, and Pi SDK events appear in real time.</li>
+            <li>Click Clear once investigation is complete.</li>
           </ol>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Rocket, CheckCircle2, ChevronRight, Sparkles, Globe, Loader2, Copy, Check } from "lucide-react";
 import Link from "next/link";
@@ -48,6 +48,21 @@ export function DeployStep({
   skipPaymentForPiVerify,
 }: DeployStepProps) {
   const [didCopied, setDidCopied] = useState(false);
+  const [networkLabel, setNetworkLabel] = useState(
+    process.env.NEXT_PUBLIC_PI_NETWORK?.toLowerCase() === "mainnet" ? "Pi Mainnet" : "Pi Testnet",
+  );
+  const [runtimeUrl, setRuntimeUrl] = useState("/.well-known/runtime");
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      const isTestnet =
+        process.env.NEXT_PUBLIC_PI_NETWORK?.toLowerCase() === "testnet" || determineSandboxMode();
+      setNetworkLabel(isTestnet ? "Pi Testnet" : "Pi Mainnet");
+      if (typeof window !== "undefined") {
+        setRuntimeUrl(`${window.location.origin}/.well-known/runtime`);
+      }
+    });
+  }, []);
 
   const stageLabel =
     deployStage === "payment"
@@ -182,11 +197,7 @@ export function DeployStep({
                     {t("Network", "الشبكة", "网络")}
                   </span>
                   <span className="font-mono text-xs text-white/60">
-                    {process.env.NEXT_PUBLIC_PI_NETWORK?.toLowerCase() === "testnet" ||
-                    determineSandboxMode() ||
-                    typeof window === "undefined"
-                      ? "Pi Testnet"
-                      : "Pi Mainnet"}
+                    {networkLabel}
                   </span>
                 </div>
               </div>
@@ -320,9 +331,7 @@ export function DeployStep({
                   {t("Director · Runtime", "المصدر · التشغيل", "目录 · 运行时")}
                 </span>
                 <span className="font-mono text-[10px] text-electric-blue truncate">
-                  {typeof window !== "undefined"
-                    ? `${window.location.origin}/.well-known/runtime`
-                    : "/.well-known/runtime"}
+                  {runtimeUrl}
                 </span>
               </div>
             </div>

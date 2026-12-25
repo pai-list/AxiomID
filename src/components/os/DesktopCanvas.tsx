@@ -1,30 +1,45 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { WALLPAPERS, WALLPAPER_STORAGE_KEY, getWallpaper, Wallpaper } from "@/lib/wallpapers";
 
 const PARTICLE_COUNT = 70;
 
+function subscribeWallpaper(callback: () => void) {
+  window.addEventListener("aura:wallpaper", callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener("aura:wallpaper", callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+function getWallpaperIdSnapshot(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(WALLPAPER_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function getServerWallpaperIdSnapshot(): string | null {
+  return null;
+}
+
 export function DesktopCanvas() {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [activeWallpaper, setActiveWallpaper] = useState<Wallpaper>(() => {
-    try {
-      return getWallpaper(localStorage.getItem(WALLPAPER_STORAGE_KEY));
-    } catch {
-      return WALLPAPERS[0];
-    }
-  });
+  const savedWallpaperId = useSyncExternalStore(
+    subscribeWallpaper,
+    getWallpaperIdSnapshot,
+    getServerWallpaperIdSnapshot,
+  );
+  const activeWallpaper: Wallpaper = getWallpaper(savedWallpaperId);
   const wallpaperRef = useRef<Wallpaper>(activeWallpaper);
 
   useEffect(() => {
-    const onPick = (e: Event) => {
-      const next = getWallpaper((e as CustomEvent<string>).detail);
-      wallpaperRef.current = next;
-      setActiveWallpaper(next);
-    };
-    window.addEventListener("aura:wallpaper", onPick);
-    return () => window.removeEventListener("aura:wallpaper", onPick);
-  }, []);
+    wallpaperRef.current = activeWallpaper;
+  }, [activeWallpaper]);
 
   useEffect(() => {
     const canvas = ref.current;

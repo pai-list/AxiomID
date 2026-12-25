@@ -21,7 +21,7 @@
 let mockCapturedConfig: Record<string, unknown> | undefined;
 let mockCapturedOptions: Record<string, unknown> | undefined;
 
-jest.mock("@sentry/nextjs", () => ({
+jest.mock("@sentry/nextjs/config", () => ({
   withSentryConfig: (config: Record<string, unknown>, options: Record<string, unknown>) => {
     mockCapturedConfig = config;
     mockCapturedOptions = options;
