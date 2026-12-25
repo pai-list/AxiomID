@@ -572,7 +572,7 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
       {
         code: "VERCEL-APEX",
         provider: "vercel",
-        metric: "www.axiomid.app",
+        metric: "axiomid.app",
         title: { en: "Vercel Production Apex & Gspace", ar: "نطاق القمة على Vercel", zh: "Vercel 生产主站与 Gspace", hi: "Vercel प्रोडक्शन एपेक्स और Gspace" },
         detail: {
           en: "Hosts AuraOS desktop shell and PAI Gspace Next.js 16 edge portals.",

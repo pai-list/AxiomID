@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLanguage } from "@/app/context/language-context";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Loader2, Wallet, Shield, Rocket } from "lucide-react";
+import { pickLocale } from "@/i18n";
 
 interface LogEntry {
   text: string;
@@ -90,7 +91,7 @@ async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 
 export default function InteractiveCommandDemo() {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   const [activeStep, setActiveStep] = useState(0);
   const [logs, setLogs] = useState<LogEntry[]>(() => [

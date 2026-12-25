@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 export function RouteNotFoundPage() {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   return (
     <div className="min-h-screen bg-grid flex items-center justify-center p-4">

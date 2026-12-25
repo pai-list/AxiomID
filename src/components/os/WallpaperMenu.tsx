@@ -155,7 +155,7 @@ export function WallpaperMenu() {
           aria-label={w.name}
           onMouseEnter={() => setActiveIndex(i)}
           onClick={() => apply(w.id)}
-          className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors ${
+          className={`flex w-full items-center gap-3 px-3 py-2 text-start text-sm transition-colors ${
             i === activeIndex ? "bg-cyan-500/15 text-cyan-200" : "text-slate-300 hover:bg-white/5"
           }`}
           style={{ height: ROW_H }}
@@ -175,7 +175,7 @@ export function WallpaperMenu() {
             style={{ backgroundColor: w.palette.accent }}
           />
           <span className="truncate">{w.name}</span>
-          {w.id === selected && <span className="ml-auto text-cyan-400" aria-hidden="true">●</span>}
+          {w.id === selected && <span className="ms-auto text-cyan-400" aria-hidden="true">●</span>}
         </button>
       ))}
     </div>

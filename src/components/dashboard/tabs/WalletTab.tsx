@@ -5,6 +5,8 @@ import { DonateWithPiCard } from "@/components/dashboard/DonateWithPiCard";
 import { PiPaymentTestCard } from "@/components/dashboard/PiPaymentTestCard";
 import { SpendRequestsPanel } from "@/components/dashboard/SpendRequestsPanel";
 import { useWallet } from "@/app/context/wallet-context";
+import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 interface WalletTransaction {
   id: string;
@@ -23,6 +25,7 @@ interface WalletTransaction {
  */
 export function WalletTab() {
   const { user } = useWallet();
+  const { language } = useLanguage();
 
   const { data, isLoading } = useQuery<{ transactions: WalletTransaction[] }>({
     queryKey: ["wallet-transactions", user?.id],
@@ -46,16 +49,16 @@ export function WalletTab() {
     <div className="space-y-5">
       <div className="bento-card p-5">
         <h3 className="text-xs uppercase tracking-wider font-semibold text-faint mb-3">
-          Wallet
+          {pickLocale(language, { en: "Wallet", ar: "المحفظة", zh: "钱包", hi: "वॉलेट" })}
         </h3>
         <div className="flex items-center gap-3">
-          <span className="text-[9px] font-mono text-faint uppercase tracking-wider">
-            Connected:
+          <span className="text-[10px] font-mono text-faint uppercase tracking-wider">
+            {pickLocale(language, { en: "Connected:", ar: "متصل:", zh: "已连接：", hi: "कनेक्टेड:" })}
           </span>
-          <span className="text-[9px] font-mono text-emerald-400">
+          <span className="text-[10px] font-mono text-emerald-400">
             {user?.walletAddress
               ? `${user.walletAddress.slice(0, 6)}...${user.walletAddress.slice(-4)}`
-              : "Not connected"}
+              : pickLocale(language, { en: "Not connected", ar: "غير متصل", zh: "未连接", hi: "कनेक्ट नहीं" })}
           </span>
         </div>
       </div>
@@ -68,13 +71,30 @@ export function WalletTab() {
 
       <div className="bento-card p-5">
         <h3 className="text-xs uppercase tracking-wider font-semibold text-faint mb-3">
-          Transaction History
+          {pickLocale(language, {
+            en: "Transaction History",
+            ar: "سجل المعاملات",
+            zh: "交易记录",
+            hi: "लेन-देन इतिहास",
+          })}
         </h3>
         {isLoading ? (
-          <p className="text-xs font-mono text-faint">Loading live transactions...</p>
+          <p className="text-xs font-mono text-faint">
+            {pickLocale(language, {
+              en: "Loading live transactions...",
+              ar: "جارٍ تحميل المعاملات الحية...",
+              zh: "正在加载实时交易...",
+              hi: "लाइव लेन-देन लोड हो रहे हैं...",
+            })}
+          </p>
         ) : transactions.length === 0 ? (
           <p className="text-xs font-mono text-faint">
-            No Pi transactions recorded yet.
+            {pickLocale(language, {
+              en: "No Pi transactions recorded yet.",
+              ar: "لا توجد معاملات Pi مسجلة بعد.",
+              zh: "暂无 Pi 交易记录。",
+              hi: "अभी तक कोई Pi लेन-देन दर्ज नहीं हुआ है।",
+            })}
           </p>
         ) : (
           <div className="space-y-2">

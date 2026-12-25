@@ -252,7 +252,7 @@ const CAMERA_COPY: Record<Language, CameraCopy> = {
       ],
       pi: [
         "1. Inside Pi Browser, tap the top-right menu (⋮) → Site Permissions → Camera.",
-        "2. Grant Camera permission to https://www.axiomid.app and return to AuraOS.",
+        "2. Grant Camera permission to https://axiomid.app and return to AuraOS.",
         "3. On Android/iOS, confirm Pi Browser itself has OS-level Camera permission.",
       ],
     },
@@ -332,7 +332,7 @@ const CAMERA_COPY: Record<Language, CameraCopy> = {
       ],
       pi: [
         "١. داخل متصفح Pi، افتح القائمة (⋮) ← أذونات الموقع ← الكاميرا.",
-        "٢. امنح إذن الكاميرا للنطاق https://www.axiomid.app ثم ارجع إلى AuraOS.",
+        "٢. امنح إذن الكاميرا للنطاق https://axiomid.app ثم ارجع إلى AuraOS.",
         "٣. تأكد من منح تطبيق Pi Browser نفسه صلاحية الكاميرا في إعدادات الهاتف.",
       ],
     },
@@ -411,7 +411,7 @@ const CAMERA_COPY: Record<Language, CameraCopy> = {
       ],
       pi: [
         "1. 在 Pi 浏览器中打开右上角菜单 (⋮) → 网站权限 → 相机。",
-        "2. 允许 https://www.axiomid.app 使用相机后返回 AuraOS。",
+        "2. 允许 https://axiomid.app 使用相机后返回 AuraOS。",
         "3. 确认手机系统已授予 Pi Browser 应用相机权限。",
       ],
     },
@@ -485,7 +485,7 @@ const CAMERA_COPY: Record<Language, CameraCopy> = {
       ],
       pi: [
         "1. Pi Browser में ऊपर-दाएं मेनू (⋮) → Site Permissions → Camera खोलें।",
-        "2. https://www.axiomid.app को कैमरा अनुमति दें।",
+        "2. https://axiomid.app को कैमरा अनुमति दें।",
         "3. सुनिश्चित करें कि फोन सेटिंग्स में Pi Browser के पास कैमरा एक्सेस है।",
       ],
     },
@@ -1330,13 +1330,20 @@ export function AiCameraStudioPanel({
                   aria-selected={active}
                   data-testid={`camera-filter-cat-${cat}`}
                   onClick={() => setFilterCategory(cat)}
-                  className={`shrink-0 rounded-full border px-2.5 py-1 font-sans text-[10.5px] font-medium transition-all ${
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 font-sans text-[10.5px] font-medium transition-all ${
                     active
                       ? "border-amber-300/50 bg-amber-400/20 text-amber-100"
-                      : "border-white/10 bg-white/[0.04] text-white/60 hover:bg-white/10 hover:text-white"
+                      : "border-white/10 bg-white/[0.04] text-white/70 hover:bg-white/10 hover:text-white"
                   }`}
                 >
-                  {cat === "favorites" ? `★ ${FILTER_CATEGORY_LABELS[lang][cat]} (${favorites.length})` : FILTER_CATEGORY_LABELS[lang][cat]}
+                  {cat === "favorites" ? (
+                    <>
+                      <Star className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{FILTER_CATEGORY_LABELS[lang][cat]} ({favorites.length})</span>
+                    </>
+                  ) : (
+                    FILTER_CATEGORY_LABELS[lang][cat]
+                  )}
                 </button>
               );
             })}

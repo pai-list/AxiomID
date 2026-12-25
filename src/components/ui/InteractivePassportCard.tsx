@@ -3,6 +3,7 @@
 import React, { useState, useRef } from "react";
 import { Tier, getTierColor } from "@/lib/tiers";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 import { sharePassport } from "@/lib/pi-native-features";
 import { Fingerprint, Award, CheckCircle, Lock, Download, Coins, Share2 } from "lucide-react";
 import { toast } from "sonner";
@@ -43,7 +44,20 @@ export default function InteractivePassportCard({ user, readonly = false, locked
 
   const hasUser = !!user && !locked;
   const username = locked ? "" : (user?.piUsername || (user?.walletAddress ? (user.walletAddress.startsWith("pi:") ? user.walletAddress.slice(3) : user.walletAddress) : ""));
-  const displayUsername = locked ? (language === "en" ? "LOCKED PREVIEW" : "معاينة مقفلة") : (username || (language === "en" ? "Anonymous Pioneer" : "رائد مجهول"));
+  const displayUsername = locked
+    ? pickLocale(language, {
+        en: "LOCKED PREVIEW",
+        ar: "معاينة مقفلة",
+        zh: "锁定预览",
+        hi: "लॉक पूर्वावलोकन",
+      })
+    : username ||
+      pickLocale(language, {
+        en: "Anonymous Pioneer",
+        ar: "رائد مجهول",
+        zh: "匿名先锋",
+        hi: "गुमनाम पायनियर",
+      });
   const displayAddress = locked ? "did:axiom:locked_credential" : (user?.walletAddress 
     ? (user.walletAddress.length > 22 ? `${user.walletAddress.slice(0, 10)}...${user.walletAddress.slice(-8)}` : user.walletAddress)
     : "did:axiom:unconnected");
@@ -285,7 +299,7 @@ export default function InteractivePassportCard({ user, readonly = false, locked
               <span className="text-[8px] font-mono text-faint block uppercase tracking-wider">{t("trust_score")}</span>
               <span className="text-xs sm:text-sm font-bold font-mono text-white">{trustScore}%</span>
             </div>
-            <div className="border-l border-glass pl-4">
+            <div className="border-s border-glass ps-4">
               <span className="text-[8px] font-mono text-faint block uppercase tracking-wider">{t("xp_balance")}</span>
               <span className="text-xs sm:text-sm font-bold font-mono" style={{ color: tierColor }}>{xp.toLocaleString()}</span>
             </div>

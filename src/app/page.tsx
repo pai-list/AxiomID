@@ -74,7 +74,7 @@ export default async function Home() {
         {/* Desktop icon grid — scrollable 3/4-col Springboard on mobile, column grid on desktop */}
         <div
           data-testid="desktop-icons-container"
-          className="absolute inset-x-0 top-[84px] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 overflow-y-auto px-3 pb-6 md:inset-x-auto md:bottom-auto md:left-6 md:top-14 md:overflow-visible md:px-0 md:pb-0"
+          className="absolute inset-x-0 top-[84px] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 overflow-y-auto px-3 pb-6 md:inset-x-auto md:bottom-auto md:start-6 md:top-14 md:overflow-visible md:px-0 md:pb-0"
         >
           <DesktopIcons labels={labels} />
         </div>

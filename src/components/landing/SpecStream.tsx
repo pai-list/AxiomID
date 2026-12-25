@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLanguage } from "@/app/context/language-context";
 import { motion } from "framer-motion";
 import { Play, Rewind, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { pickLocale } from "@/i18n";
 
 interface SpecStep {
   name: string;
@@ -21,7 +22,7 @@ const SPEC_STEPS: SpecStep[] = [
 
 export function SpecStream() {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   const [steps, setSteps] = useState<SpecStep[]>(SPEC_STEPS);
   const [isRunning, setIsRunning] = useState(false);

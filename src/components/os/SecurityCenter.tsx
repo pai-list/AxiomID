@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
 import {
   Activity,
   Bell,
@@ -755,8 +756,16 @@ function normalizeBusNotification(payload: unknown): SecurityNotification {
 
 export function SecurityCenter() {
   const { language, allConfigs } = useLanguage();
+  const pathname = usePathname();
   const auraWindows = useOptionalAuraWindows();
   const hasVisibleWindow = Boolean(auraWindows?.windows.some((w) => !w.minimized));
+  const isStandaloneFullBleed =
+    pathname === "/camera" ||
+    pathname?.startsWith("/camera/") ||
+    pathname === "/harness" ||
+    pathname?.startsWith("/harness/") ||
+    pathname === "/memory" ||
+    pathname?.startsWith("/memory/");
   const lang: Language = language in COPY ? language : "en";
   const copy = COPY[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
@@ -826,7 +835,7 @@ export function SecurityCenter() {
         };
         emit(BUS_EVENTS.shieldAlert, note);
         if (allOk) {
-          toast.success(`${label}: ${passed}/${total} ✓`);
+          toast.success(`${label}: ${passed}/${total}`);
         } else {
           toast.error(`${label}: ${total - passed} failed / exposed`);
         }
@@ -906,8 +915,8 @@ export function SecurityCenter() {
       suppressHydrationWarning
       dir={dir}
       aria-label={copy.panelTitle}
-      className={`fixed right-2.5 top-11 sm:right-4 sm:top-12 z-50 flex flex-col items-end gap-2 ${
-        hasVisibleWindow && !open ? "max-md:hidden" : ""
+      className={`fixed end-2.5 top-11 sm:end-4 sm:top-12 z-50 flex flex-col items-end gap-2 ${
+        (hasVisibleWindow || isStandaloneFullBleed) && !open ? "max-md:hidden" : ""
       }`}
     >
       <button
@@ -915,7 +924,7 @@ export function SecurityCenter() {
         onClick={() => setOpen((v) => !v)}
         aria-label="AuraOS Cyber Defense & Notifications"
         aria-expanded={open}
-        className="flex items-center gap-1.5 sm:gap-2 rounded-full border border-cyan-400/30 bg-[#0d0d16]/90 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-mono text-white shadow-[0_0_24px_rgba(0,240,255,0.18)] backdrop-blur-xl transition-all hover:border-cyan-400/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        className="flex min-h-[36px] sm:min-h-[40px] items-center gap-1.5 sm:gap-2 rounded-full border border-cyan-400/30 bg-[#0d0d16]/90 px-3 py-1.5 text-[11px] sm:text-xs font-mono text-white shadow-[0_0_24px_rgba(0,240,255,0.18)] backdrop-blur-xl transition-all hover:border-cyan-400/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
       >
         {anyFailure ? (
           <ShieldAlert className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
@@ -969,7 +978,7 @@ export function SecurityCenter() {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close Cyber Defense Center"
-              className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -1035,7 +1044,7 @@ export function SecurityCenter() {
                   type="button"
                   data-testid="cyberops-copy-report-btn"
                   onClick={handleCopyReport}
-                  className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] text-white/80 hover:bg-white/10"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] text-white/85 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
                   {copiedReport ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
                   <span>{copiedReport ? copy.copiedReport : copy.copyReport}</span>
@@ -1054,10 +1063,10 @@ export function SecurityCenter() {
                   <button
                     type="button"
                     onClick={() => setFilterTeam("all")}
-                    className={`rounded-md px-1.5 py-0.5 font-mono text-[9px] ${
+                    className={`min-h-[32px] rounded-md px-2.5 py-1 font-mono text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                       filterTeam === "all"
                         ? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/40"
-                        : "bg-white/5 text-slate-400 border border-white/10 hover:text-white"
+                        : "bg-white/5 text-slate-300 border border-white/10 hover:text-white"
                     }`}
                   >
                     {copy.filterAll}
@@ -1067,10 +1076,10 @@ export function SecurityCenter() {
                       key={t.id}
                       type="button"
                       onClick={() => setFilterTeam(t.id)}
-                      className={`rounded-md px-1.5 py-0.5 font-mono text-[9px] ${
+                      className={`min-h-[32px] rounded-md px-2.5 py-1 font-mono text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                         filterTeam === t.id
                           ? `${t.badgeClass} border`
-                          : "bg-white/5 text-slate-400 border border-white/10 hover:text-white"
+                          : "bg-white/5 text-slate-300 border border-white/10 hover:text-white"
                       }`}
                     >
                       {copy.teams[t.id].name}

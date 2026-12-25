@@ -2,6 +2,8 @@
 
 import { useRef, useEffect, useState, useCallback } from "react";
 import * as d3 from "d3";
+import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 import { IQRA_NODES, IQRA_EDGES, type IqraNode } from "@/lib/iqra-mesh-data";
 
 interface IqraMeshProps {
@@ -33,7 +35,14 @@ interface SimLink extends d3.SimulationLinkDatum<SimNode> {
  * - Responsive sizing
  */
 export function IqraMesh({ width = 600, height = 400 }: IqraMeshProps) {
+  const { language } = useLanguage();
   const svgRef = useRef<SVGSVGElement>(null);
+  const groupLabels: Record<IqraNode["group"], string> = {
+    core: pickLocale(language, { en: "Core", ar: "النواة", zh: "核心", hi: "मूल" }),
+    process: pickLocale(language, { en: "Process", ar: "المعالجة", zh: "处理", hi: "प्रक्रिया" }),
+    output: pickLocale(language, { en: "Output", ar: "المخرجات", zh: "输出", hi: "आउटपुट" }),
+    tooling: pickLocale(language, { en: "Tooling", ar: "الأدوات", zh: "工具", hi: "टूलिंग" }),
+  };
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
 
@@ -209,13 +218,13 @@ export function IqraMesh({ width = 600, height = 400 }: IqraMeshProps) {
         ref={svgRef}
         width={width}
         height={height}
-        className="rounded-xl border border-glass bg-white/[0.02]"
+        className="w-full max-w-full h-auto rounded-xl border border-glass bg-white/[0.02]"
         viewBox={`0 0 ${width} ${height}`}
       />
 
       {/* Tooltip */}
       {hoveredNode && (
-        <div className="absolute bottom-3 left-3 right-3 p-3 rounded-lg border border-glass-hover bg-black/80 backdrop-blur-sm pointer-events-none">
+        <div className="absolute bottom-3 inset-x-3 p-3 rounded-lg border border-glass-hover bg-black/80 backdrop-blur-sm pointer-events-none">
           <p className="text-xs font-mono text-white font-semibold">{getNodeById(hoveredNode)?.label}</p>
           <p className="text-[10px] font-mono text-faint mt-1">{getNodeById(hoveredNode)?.description}</p>
         </div>
@@ -223,22 +232,22 @@ export function IqraMesh({ width = 600, height = 400 }: IqraMeshProps) {
 
       {/* Selected node detail */}
       {selectedNodeData && (
-        <div className="absolute top-3 right-3 p-3 rounded-lg border border-glass-hover bg-black/80 backdrop-blur-sm max-w-[200px]">
+        <div className="absolute top-3 end-3 p-3 rounded-lg border border-glass-hover bg-black/80 backdrop-blur-sm max-w-[200px]">
           <div className="flex items-center gap-2 mb-1">
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: selectedNodeData.color }} />
             <span className="text-xs font-mono text-white font-semibold">{selectedNodeData.label}</span>
           </div>
           <p className="text-[10px] font-mono text-faint">{selectedNodeData.description}</p>
-          <p className="text-[9px] font-mono text-faint mt-1 capitalize">{selectedNodeData.group}</p>
+          <p className="text-[9px] font-mono text-faint mt-1">{groupLabels[selectedNodeData.group] ?? selectedNodeData.group}</p>
         </div>
       )}
 
       {/* Legend */}
-      <div className="absolute top-3 left-3 flex gap-3">
+      <div className="absolute top-3 start-3 flex gap-3">
         {(["core", "process", "output"] as const).map((group) => (
           <div key={group} className="flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: group === "core" ? "#22c55e" : group === "process" ? "#3b82f6" : "#f59e0b" }} />
-            <span className="text-[8px] font-mono text-faint capitalize">{group}</span>
+            <span className="text-[9px] font-mono text-slate-300">{groupLabels[group]}</span>
           </div>
         ))}
       </div>

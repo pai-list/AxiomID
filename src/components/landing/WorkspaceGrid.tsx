@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useLanguage } from "@/app/context/language-context";
 import { motion } from "framer-motion";
 import { Wallet, Zap, Database, Plug, Sparkles, FileKey, Grid3x3, X, ExternalLink } from "lucide-react";
+import { pickLocale } from "@/i18n";
 
 interface Capability {
   key: string;
@@ -17,7 +18,7 @@ const IFRAME_SANDBOX =
 
 export function WorkspaceGrid() {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
   const [active, setActive] = useState<Capability | null>(null);
 
   useEffect(() => {

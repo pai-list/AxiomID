@@ -4,6 +4,8 @@ import { WelcomeBanner } from "@/components/dashboard/WelcomeBanner";
 import { QuickStatsRow } from "@/components/dashboard/QuickStatsRow";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { DonateWithPiCard } from "@/components/dashboard/DonateWithPiCard";
+import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 import type { User } from "@/app/context/wallet-types";
 
 interface HomeTabProps {
@@ -18,10 +20,14 @@ interface HomeTabProps {
  * No new UI elements. Pure composition.
  */
 export function HomeTab({ user, levelProgress, agentStatus, daysActive }: HomeTabProps) {
+  const { language } = useLanguage();
   return (
     <div className="space-y-6">
       <WelcomeBanner
-        username={user.piUsername || "User"}
+        username={
+          user.piUsername ||
+          pickLocale(language, { en: "User", ar: "مستخدم", zh: "用户", hi: "उपयोगकर्ता" })
+        }
         tier={user.tier}
         levelProgress={levelProgress}
         xp={user.xp}

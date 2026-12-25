@@ -244,7 +244,7 @@ const COPY: Record<Language, WindowCopy> = {
     },
     subdomains: {
       title: "PAI Universe — Live Subdomains Directory",
-      subtitle: "25 Live *.axiomid.app Services, Vercel Apps & Protocol Surfaces",
+      subtitle: `${SUBDOMAINS_CATALOG.length} Live *.axiomid.app Services, Vercel Apps & Protocol Surfaces`,
       searchPlaceholder: "Filter subdomains, protocols, Vercel apps, or descriptions...",
       loopTitle: "Autonomous Loop",
       openInOs: "Open Window",
@@ -255,7 +255,7 @@ const COPY: Record<Language, WindowCopy> = {
       pinnedOnly: "Pinned",
       probeAll: "Probe All",
       probingAll: "Probing...",
-      backToDirectory: "All 25 Subdomains",
+      backToDirectory: `All ${SUBDOMAINS_CATALOG.length} Subdomains`,
       pinAction: "Pin subdomain",
       unpinAction: "Unpin subdomain",
     },
@@ -344,7 +344,7 @@ const COPY: Record<Language, WindowCopy> = {
     },
     subdomains: {
       title: "منظومة باي — دليل النطاقات الفرعية الحية",
-      subtitle: "25 خدمة وعامل حافة وتطبيق Vercel عبر نطاقات *.axiomid.app",
+      subtitle: `${SUBDOMAINS_CATALOG.length} خدمة وعامل حافة وتطبيق Vercel عبر نطاقات *.axiomid.app`,
       searchPlaceholder: "ابحث في النطاقات الفرعية أو تطبيقات Vercel أو البروتوكولات...",
       loopTitle: "الدورة الذاتية",
       openInOs: "فتح كنافذة",
@@ -355,7 +355,7 @@ const COPY: Record<Language, WindowCopy> = {
       pinnedOnly: "المفضلة",
       probeAll: "فحص الكل",
       probingAll: "جارٍ الفحص...",
-      backToDirectory: "كل الـ 25 نطاقاً",
+      backToDirectory: `كل الـ ${SUBDOMAINS_CATALOG.length} نطاقاً`,
       pinAction: "تثبيت النطاق",
       unpinAction: "إلغاء تثبيت النطاق",
     },
@@ -444,7 +444,7 @@ const COPY: Record<Language, WindowCopy> = {
     },
     subdomains: {
       title: "PAI Universe — 实时子域目录中心",
-      subtitle: "25 个活跃运行中的 *.axiomid.app 协议服务与 Vercel 应用",
+      subtitle: `${SUBDOMAINS_CATALOG.length} 个活跃运行中的 *.axiomid.app 协议服务与 Vercel 应用`,
       searchPlaceholder: "搜索子域、Vercel 应用、协议或描述...",
       loopTitle: "生态闭环",
       openInOs: "窗口内打开",
@@ -455,7 +455,7 @@ const COPY: Record<Language, WindowCopy> = {
       pinnedOnly: "已置顶",
       probeAll: "全部探测",
       probingAll: "探测中...",
-      backToDirectory: "返回全部 25 个子域",
+      backToDirectory: `返回全部 ${SUBDOMAINS_CATALOG.length} 个子域`,
       pinAction: "置顶子域",
       unpinAction: "取消置顶",
     },
@@ -544,7 +544,7 @@ const COPY: Record<Language, WindowCopy> = {
     },
     subdomains: {
       title: "PAI यूनिवर्स — लाइव सबडोमेन निर्देशिका",
-      subtitle: "25 सक्रिय *.axiomid.app सेवाएं, Vercel ऐप्स और प्रोटोकॉल पोर्टल",
+      subtitle: `${SUBDOMAINS_CATALOG.length} सक्रिय *.axiomid.app सेवाएं, Vercel ऐप्स और प्रोटोकॉल पोर्टल`,
       searchPlaceholder: "सबडोमेन, Vercel ऐप या प्रोटोकॉल खोजें...",
       loopTitle: "स्वायत्त लूप",
       openInOs: "विंडो में खोलें",
@@ -555,7 +555,7 @@ const COPY: Record<Language, WindowCopy> = {
       pinnedOnly: "पिन किए गए",
       probeAll: "सभी जांचें",
       probingAll: "जांच जारी...",
-      backToDirectory: "सभी 25 सबडोमेन",
+      backToDirectory: `सभी ${SUBDOMAINS_CATALOG.length} सबडोमेन`,
       pinAction: "पिन करें",
       unpinAction: "पिन हटाएं",
     },
@@ -1512,7 +1512,7 @@ function DesktopWindowManagerInner({
         {standalone && (
           activeApp === "camera" ? (
             <a
-              href="https://www.axiomid.app"
+              href="https://axiomid.app"
               className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
               <ArrowLeft className="h-3 w-3" />
@@ -1563,14 +1563,14 @@ function DesktopWindowManagerInner({
                 }`}
               />
               <span className="truncate font-sans text-[11px] text-white/75">{activeTargetUrl}</span>
-              <div className="ml-auto flex shrink-0 items-center gap-1">
+              <div className="ms-auto flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   data-testid="copy-url-btn"
                   onClick={() => void handleCopyUrl(activeTargetUrl)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.06] px-2 py-0.5 font-sans text-[10px] font-medium text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                  className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.06] px-2.5 py-1 font-sans text-[10px] font-medium text-white/80 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
-                  {copiedUrl ? <Check className="h-2.5 w-2.5 text-emerald-300" /> : <Copy className="h-2.5 w-2.5" />}
+                  {copiedUrl ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
                   <span className="hidden sm:inline">{copiedUrl ? copy.windowChrome.copied : copy.windowChrome.copyUrl}</span>
                 </button>
                 {activeEmbeddable && (
@@ -1580,9 +1580,9 @@ function DesktopWindowManagerInner({
                     onClick={() => bumpFrameKey(inSubdomainPreview ? selectedSubdomain.id : activeApp)}
                     aria-label={copy.windowChrome.reloadFrame}
                     title={copy.windowChrome.reloadFrame}
-                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] text-white/70 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                   >
-                    <RefreshCw className="h-2.5 w-2.5" />
+                    <RefreshCw className="h-3.5 w-3.5" />
                   </button>
                 )}
                 <a
@@ -1591,9 +1591,9 @@ function DesktopWindowManagerInner({
                   rel="noopener noreferrer"
                   aria-label={SPLASH_COPY[lang].openNewTab}
                   title={SPLASH_COPY[lang].openNewTab}
-                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] text-cyan-200 transition-colors hover:bg-cyan-500/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] text-cyan-200 transition-colors hover:bg-cyan-500/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
-                  <ExternalLink className="h-2.5 w-2.5" />
+                  <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>
             </div>
@@ -1771,14 +1771,14 @@ function DesktopWindowManagerInner({
         {activeApp === "notes" && activeTab === "mcp" && (
           <>
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-white/40" />
+              <Search className="pointer-events-none absolute start-3 top-2.5 h-3.5 w-3.5 text-white/55" />
               <input
                 type="search"
                 value={noteQuery}
                 onChange={(e) => setNoteQuery(e.target.value)}
                 placeholder={copy.notes.searchPlaceholder}
                 aria-label={copy.notes.searchPlaceholder}
-                className="w-full rounded-xl border border-white/15 bg-black/50 pl-9 pr-3 py-2 font-mono text-xs text-white placeholder:text-white/40 focus:border-purple-400/60 focus:outline-none"
+                className="w-full rounded-xl border border-white/15 bg-black/50 ps-9 pe-3 py-2 font-mono text-xs text-white placeholder:text-white/45 focus:border-purple-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
               />
             </div>
 
@@ -2020,7 +2020,7 @@ function DesktopWindowManagerInner({
             <>
               <div className="flex flex-col sm:flex-row gap-2">
                 <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-white/40" />
+                  <Search className="pointer-events-none absolute start-3 top-2.5 h-3.5 w-3.5 text-white/55" />
                   <input
                     type="search"
                     value={subdomainQuery}
@@ -2028,7 +2028,7 @@ function DesktopWindowManagerInner({
                     placeholder={copy.subdomains.searchPlaceholder}
                     aria-label={copy.subdomains.searchPlaceholder}
                     data-testid="subdomains-search-input"
-                    className="w-full rounded-xl border border-white/15 bg-black/50 pl-9 pr-3 py-2 font-mono text-xs text-white placeholder:text-white/40 focus:border-cyan-400/60 focus:outline-none"
+                    className="w-full rounded-xl border border-white/15 bg-black/50 ps-9 pe-3 py-2 font-mono text-xs text-white placeholder:text-white/45 focus:border-cyan-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -2916,11 +2916,13 @@ function DesktopWindowManagerInner({
   }
 
   return (
-    <div
-      data-testid="aura-window-stage"
-      className="fixed inset-x-0 top-11 bottom-[calc(4rem+env(safe-area-inset-bottom))] pointer-events-none z-30"
-    >
-      {windowsToRender.map((win) => renderWindow(win))}
+    <>
+      <div
+        data-testid="aura-window-stage"
+        className="fixed inset-x-0 top-11 bottom-[calc(4rem+env(safe-area-inset-bottom))] pointer-events-none z-30"
+      >
+        {windowsToRender.map((win) => renderWindow(win))}
+      </div>
       <ConnectUserAIModal
         open={connectAiOpen}
         onClose={() => setConnectAiOpen(false)}
@@ -2930,6 +2932,6 @@ function DesktopWindowManagerInner({
           if (cfg) setConnectAiOpen(false);
         }}
       />
-    </div>
+    </>
   );
 }

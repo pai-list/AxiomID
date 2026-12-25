@@ -8,6 +8,7 @@ import { PiBrowserGuard, PiBrowserBanner } from "@/components/PiBrowserGuard";
 import { DevModeBanner } from "@/components/DevModeBanner";
 import { useLanguage } from "@/app/context/language-context";
 import { AgentSkeleton } from "@/components/skeletons/AgentSkeleton";
+import { pickLocale } from "@/i18n";
 
 interface AgentData {
   username: string;
@@ -31,7 +32,7 @@ interface AgentData {
 export default function AgentPage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = use(params);
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   const { data: agent, isLoading, error } = useQuery<AgentData>({
     queryKey: ["agent", username],

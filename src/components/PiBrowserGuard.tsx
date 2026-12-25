@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Smartphone } from "lucide-react";
 import { checkPiBrowser, determineSandboxMode } from "@/lib/pi-sdk";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 interface PiBrowserContextType {
   isPiBrowser: boolean;
@@ -35,7 +36,8 @@ export function PiBrowserGuard({
   const [isPiBrowser, setIsPiBrowser] = useState(false);
   const [isSandbox, setIsSandbox] = useState(false);
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string, zh: string, hi: string) =>
+    pickLocale(language, { en, ar, zh, hi });
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -60,7 +62,9 @@ export function PiBrowserGuard({
             <div className="h-4 bg-glass rounded w-1/2" />
             <div className="h-8 bg-glass rounded w-full" />
           </div>
-          <p className="text-sm text-[var(--text-secondary)]">{t("Detecting environment...", "جاري اكتشاف البيئة...")}</p>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {t("Detecting environment...", "جاري اكتشاف البيئة...", "正在检测环境...", "पर्यावरण का पता लगाया जा रहा है...")}
+          </p>
         </motion.div>
       </div>
     );
@@ -88,25 +92,26 @@ export function PiBrowserGuard({
 export function PiBrowserBanner() {
   const { isPiBrowser, isSandbox } = usePiBrowser();
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
-  
+  const t = (en: string, ar: string, zh: string, hi: string) =>
+    pickLocale(language, { en, ar, zh, hi });
+
   if (isPiBrowser) {
     return (
       <motion.div
-        initial={{ opacity: 0, y: -20 }}
+        initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="fixed top-0 left-0 right-0 z-50 bg-neon-green/10 border-b border-neon-green/20 px-4 py-2"
+        className="relative w-full z-40 mb-4 rounded-xl bg-neon-green/10 border border-neon-green/20 px-4 py-2"
       >
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Smartphone className="w-4 h-4 text-neon-green" />
+            <Smartphone className="w-4 h-4 text-neon-green shrink-0" aria-hidden="true" />
             <span className="text-xs font-mono text-neon-green">
-              {isSandbox ? "Pi Sandbox" : "Pi Browser"} {t("Connected", "متصل")}
+              {isSandbox ? "Pi Sandbox" : "Pi Browser"} {t("Connected", "متصل", "已连接", "कनेक्टेड")}
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] text-neon-green/70">
-              {t("Full functionality available", "جميع الوظائف متاحة")}
+            <span className="text-[10px] text-neon-green/80">
+              {t("Full functionality available", "جميع الوظائف متاحة", "全部功能可用", "सभी सुविधाएँ उपलब्ध हैं")}
             </span>
           </div>
         </div>

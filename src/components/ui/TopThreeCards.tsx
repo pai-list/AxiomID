@@ -4,6 +4,7 @@ import React from "react";
 import { Trophy } from "lucide-react";
 import { getTierColor, Tier } from "@/lib/tiers";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 interface LeaderboardUser {
   rank: number;
@@ -22,7 +23,7 @@ interface TopThreeCardsProps {
 
 export default function TopThreeCards({ users }: TopThreeCardsProps) {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
   // Re-order users list so that Silver is Left, Gold is Middle, Bronze is Right
   const silver = users.find((u) => u.rank === 2);
   const gold = users.find((u) => u.rank === 1);

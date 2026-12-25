@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { useWallet } from "@/app/context/wallet-context";
+import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 import { IqraMesh } from "./IqraMesh";
 import { TrustHistoryGraph } from "./TrustHistoryGraph";
 
@@ -11,6 +13,7 @@ import { TrustHistoryGraph } from "./TrustHistoryGraph";
  */
 export function MemoryTab() {
   const { user } = useWallet();
+  const { language } = useLanguage();
   const [skillNodes, setSkillNodes] = useState<Array<{ name: string; tier: string }>>([]);
   const [loading, setLoading] = useState(true);
 
@@ -33,7 +36,12 @@ export function MemoryTab() {
       {/* IQRA Neural Mesh */}
       <div className="bento-card p-5">
         <h3 className="text-xs uppercase tracking-wider font-semibold text-faint mb-3">
-          IQRA Neural Mesh
+          {pickLocale(language, {
+            en: "IQRA Neural Mesh",
+            ar: "الشبكة العصبية IQRA",
+            zh: "IQRA 神经网络",
+            hi: "IQRA न्यूरल मेश",
+          })}
         </h3>
         <IqraMesh width={560} height={360} />
       </div>
@@ -44,7 +52,12 @@ export function MemoryTab() {
       {/* Dynamic skill nodes */}
       <div className="bento-card p-5">
         <h3 className="text-xs uppercase tracking-wider font-semibold text-faint mb-4">
-          Skill Nodes
+          {pickLocale(language, {
+            en: "Skill Nodes",
+            ar: "عُقد المهارات",
+            zh: "技能节点",
+            hi: "कौशल नोड्स",
+          })}
         </h3>
         {loading ? (
           <div className="space-y-2">
@@ -53,7 +66,14 @@ export function MemoryTab() {
             ))}
           </div>
         ) : skillNodes.length === 0 ? (
-          <p className="text-xs font-mono text-faint text-center py-2">No skills installed</p>
+          <p className="text-xs font-mono text-faint text-center py-2">
+            {pickLocale(language, {
+              en: "No skills installed",
+              ar: "لا توجد مهارات مثبتة",
+              zh: "未安装任何技能",
+              hi: "कोई कौशल इंस्टॉल नहीं है",
+            })}
+          </p>
         ) : (
           <div className="flex flex-wrap gap-2">
             {skillNodes.map((skill, i) => (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 import { Tier, getNextLevelXP } from "@/lib/tiers";
 
 interface WelcomeBannerProps {
@@ -30,20 +31,30 @@ export function WelcomeBanner({ username, tier, levelProgress, xp }: WelcomeBann
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold mb-2 text-surface">
-              {language === "en" ? `Hello, ${username}.` : `مرحباً، ${username}.`}
+              {pickLocale(language, {
+                en: `Hello, ${username}.`,
+                ar: `مرحباً، ${username}.`,
+                zh: `你好，${username}。`,
+                hi: `नमस्ते, ${username}।`,
+              })}
             </h2>
             <div className="flex items-center gap-3">
               <span className="text-sm text-faint">
-                {language === "en" ? "Trust Score:" : "نقاط الثقة:"}
+                {pickLocale(language, {
+                  en: "Trust Score:",
+                  ar: "نقاط الثقة:",
+                  zh: "信任分数：",
+                  hi: "विश्वास स्कोर:",
+                })}
               </span>
               <span className="text-sm font-mono font-bold text-neon-green">{tier}</span>
             </div>
           </div>
           <div className="flex-shrink-0 glass-card px-5 py-3 rounded-xl border border-white/[0.06]">
-            <div className="text-right">
+            <div className="text-end">
               <span className="text-[9px] font-mono text-faint uppercase tracking-wider block">{t('xp_balance')}</span>
               <span className="font-mono text-xl font-bold text-neon-green">{xp.toLocaleString()}</span>
-              <span className="text-[10px] font-mono text-faint ml-1">XP</span>
+              <span className="text-[10px] font-mono text-faint ms-1">XP</span>
             </div>
           </div>
         </div>

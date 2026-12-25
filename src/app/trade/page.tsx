@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "https://www.axiomid.app/api/og?title=AI%20Trading%20%E2%80%94%20Live%20Bybit%20V5&domain=trade.axiomid.app",
+        url: "https://axiomid.app/api/og?title=AI%20Trading%20%E2%80%94%20Live%20Bybit%20V5&domain=trade.axiomid.app",
         width: 1200,
         height: 630,
         alt: "AI Trading — Live Bybit V5 Desk",
@@ -55,7 +55,7 @@ export default function TradePage() {
       <StatusBar />
       <div className="mx-auto mb-3 max-w-6xl">
         <a
-          href="https://www.axiomid.app"
+          href="https://axiomid.app"
           className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
         >
           <ArrowLeft className="h-3 w-3" aria-hidden="true" />

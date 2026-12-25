@@ -4,6 +4,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 interface PassportKeyManagerProps {
   did: string;
@@ -25,7 +26,7 @@ export default function PassportKeyManager({ did, onSign }: PassportKeyManagerPr
   const [signing, setSigning] = useState(false);
   const [copied, setCopied] = useState(false);
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   const truncatedDid = did.length > 30 ? `${did.slice(0, 15)}...${did.slice(-12)}` : did;
 

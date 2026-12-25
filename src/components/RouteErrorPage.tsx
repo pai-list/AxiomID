@@ -5,6 +5,7 @@ import Link from "next/link";
 import * as Sentry from "@sentry/nextjs";
 import { useLanguage } from "@/app/context/language-context";
 import { logger } from "@/lib/logger";
+import { pickLocale } from "@/i18n";
 
 interface RouteErrorPageProps {
   title: string;
@@ -15,7 +16,7 @@ interface RouteErrorPageProps {
 
 export function RouteErrorPage({ title, fallbackMessage, error, reset }: RouteErrorPageProps) {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   useEffect(() => {
     logger.error(`${title}:`, error);

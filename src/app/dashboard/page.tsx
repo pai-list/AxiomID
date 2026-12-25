@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import posthog from "posthog-js";
 import { useWallet } from "../context/wallet-context";
 import { OnboardingModal } from "@/components/dashboard/OnboardingModal";
-import { useLanguage } from "../context/language-context";
+import { useLanguage, type Language } from "../context/language-context";
+import { pickLocale } from "@/i18n";
 import { Fingerprint, Zap, Brain, Wallet, Code2, LayoutDashboard, Settings, BarChart3 } from "lucide-react";
 import { AnimatePresence } from "framer-motion";
 
@@ -29,21 +30,21 @@ export const dynamic = 'force-dynamic';
 
 type TabId = "home" | "identity" | "skills" | "wallet" | "revenue" | "memory" | "settings";
 
-const TABS: { id: TabId; icon: typeof Fingerprint; label: string }[] = [
-  { id: "home", icon: LayoutDashboard, label: "Home" },
-  { id: "identity", icon: Fingerprint, label: "Identity" },
-  { id: "skills", icon: Code2, label: "Skills" },
-  { id: "wallet", icon: Wallet, label: "Wallet" },
-  { id: "revenue", icon: BarChart3, label: "Revenue" },
-  { id: "memory", icon: Brain, label: "Memory" },
-  { id: "settings", icon: Settings, label: "Settings" },
+const TABS: { id: TabId; icon: typeof Fingerprint; labels: Record<Language, string> }[] = [
+  { id: "home", icon: LayoutDashboard, labels: { en: "Home", ar: "الرئيسية", zh: "首页", hi: "होम" } },
+  { id: "identity", icon: Fingerprint, labels: { en: "Identity", ar: "الهوية", zh: "身份", hi: "पहचान" } },
+  { id: "skills", icon: Code2, labels: { en: "Skills", ar: "المهارات", zh: "技能", hi: "कौशल" } },
+  { id: "wallet", icon: Wallet, labels: { en: "Wallet", ar: "المحفظة", zh: "钱包", hi: "वॉलेट" } },
+  { id: "revenue", icon: BarChart3, labels: { en: "Revenue", ar: "الإيرادات", zh: "收益", hi: "राजस्व" } },
+  { id: "memory", icon: Brain, labels: { en: "Memory", ar: "الذاكرة", zh: "记忆", hi: "मेमोरी" } },
+  { id: "settings", icon: Settings, labels: { en: "Settings", ar: "الإعدادات", zh: "设置", hi: "सेटिंग्स" } },
 ];
 
 /**
  * Renders the dashboard, including wallet connection, onboarding, navigation, and authenticated tab content.
  */
 export default function Dashboard() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const {
     user, isLoading, connectWallet, isConnecting, levelProgress,
     claimAction, createAgent,
@@ -73,7 +74,14 @@ export default function Dashboard() {
       posthog.capture("agent_created", {
         agent_name: name || agentName || undefined,
       });
-      toast.success("Agent created successfully");
+      toast.success(
+        pickLocale(language, {
+          en: "Agent created successfully",
+          ar: "تم إنشاء الوكيل بنجاح",
+          zh: "代理创建成功",
+          hi: "एजेंट सफलतापूर्वक बनाया गया",
+        }),
+      );
     }
   };
 
@@ -159,8 +167,8 @@ export default function Dashboard() {
                 <button key={tab.id} role="tab" aria-selected={isActive} onClick={() => setActiveTab(tab.id)}
                   className={`relative flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-mono transition-all flex-shrink-0 ${isActive ? "bg-neon-green/20 text-neon-green shadow-[0_0_12px_rgba(16,185,129,0.1)]" : "text-subtle hover:text-surface hover:bg-glass"}`}>
                   <tab.icon className="w-4 h-4" />
-                  {tab.label}
-                  {isActive && <span className="absolute bottom-0 left-2 right-2 h-[2px] rounded-full bg-gradient-to-r from-emerald-400 to-neon-green" />}
+                  {pickLocale(language, tab.labels)}
+                  {isActive && <span className="absolute bottom-0 inset-x-2 h-[2px] rounded-full bg-gradient-to-r from-emerald-400 to-neon-green" />}
                 </button>
               );
             })}
@@ -200,7 +208,7 @@ export default function Dashboard() {
                   <button key={tab.id} role="tab" aria-selected={isActive} onClick={() => setActiveTab(tab.id)}
                     className={`flex flex-col items-center gap-0.5 px-2 py-1.5 min-h-[48px] min-w-[52px] shrink-0 rounded-lg text-[10px] font-mono transition-all flex-1 max-w-[72px] ${isActive ? "text-neon-green" : "text-faint hover:text-subtle"}`}>
                     <tab.icon className="w-5 h-5" />
-                    <span className="truncate w-full text-center leading-tight">{tab.label}</span>
+                    <span className="truncate w-full text-center leading-tight">{pickLocale(language, tab.labels)}</span>
                   </button>
                 );
               })}

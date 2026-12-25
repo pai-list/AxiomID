@@ -113,7 +113,7 @@ export function DeployStep({
       <h2 className="text-xl sm:text-2xl font-sans font-bold mb-2">
         {t("Activate Your Agent", "تفعيل وكيلك", "激活您的代理", "अपना एजेंट सक्रिय करें")}
       </h2>
-      <p className="text-white/50 font-sans text-sm mb-6 max-w-sm mx-auto leading-relaxed">
+      <p className="text-slate-300 font-sans text-sm mb-6 max-w-sm mx-auto leading-relaxed">
         {t(
           "Deploy your sovereign agent passport on-chain. Your agent will be able to transact, verify, and build trust across the network.",
           "نشر جواز سفر الوكيل السيادي على السلسلة. سيكون وكيلك قادراً على المعاملات والتحقق وبناء الثقة عبر الشبكة.",
@@ -169,34 +169,34 @@ export function DeployStep({
               </div>
               <div className="space-y-3">
                 <div className="flex justify-between border-b border-glass pb-2">
-                  <span className="font-mono text-xs text-white/40">
-                    {t("Agent Name", "اسم الوكيل", "代理名称")}
+                  <span className="font-mono text-xs text-white/65">
+                    {t("Agent Name", "اسم الوكيل", "代理名称", "एजेंट का नाम")}
                   </span>
                   <span className="font-mono text-xs text-white">
-                    {agentName || t("My Agent", "وكيل جديد", "新代理")}
+                    {agentName || t("My Agent", "وكيل جديد", "新代理", "नया एजेंट")}
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-glass pb-2">
-                  <span className="font-mono text-xs text-white/40">
-                    {t("Status", "الحالة", "状态")}
+                  <span className="font-mono text-xs text-white/65">
+                    {t("Status", "الحالة", "状态", "स्थिति")}
                   </span>
                   <span className="font-mono text-xs text-neon-green">
-                    {t("READY", "جاهز", "就绪")}
+                    {t("READY", "جاهز", "就绪", "तैयार")}
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-glass pb-2">
-                  <span className="font-mono text-xs text-white/40">
-                    {t("Trust", "الثقة", "信任")}
+                  <span className="font-mono text-xs text-white/65">
+                    {t("Trust", "الثقة", "信任", "विश्वास")}
                   </span>
                   <span className="font-mono text-xs text-electric-blue">
                     {verifiedTrustScore ?? user?.trustScore ?? 0}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="font-mono text-xs text-white/40">
-                    {t("Network", "الشبكة", "网络")}
+                  <span className="font-mono text-xs text-white/65">
+                    {t("Network", "الشبكة", "网络", "नेटवर्क")}
                   </span>
-                  <span className="font-mono text-xs text-white/60">
+                  <span className="font-mono text-xs text-slate-300">
                     {networkLabel}
                   </span>
                 </div>
@@ -226,17 +226,19 @@ export function DeployStep({
                </>
              )}
            </motion.button>
-          <p className="text-white/30 font-mono text-[10px] mt-2">
+          <p className="text-white/65 font-mono text-[11px] mt-2">
             {skipPaymentForPiVerify
               ? t(
                   "Verified via Pi Sign-In & PiVerify — issues did:axiom:pi:<uid> KYA delegation for your agent without requiring Pi Browser.",
                   "موثّق عبر Pi Sign-In وPiVerify — يُصدر تفويض KYA لوكيلك بشهادة did:axiom:pi:<uid> دون الحاجة لمتصفح Pi.",
-                  "已通过 Pi Sign-In 与 PiVerify 验证 — 无需 Pi 浏览器即可签发 did:axiom:pi:<uid> 代理授权。"
+                  "已通过 Pi Sign-In 与 PiVerify 验证 — 无需 Pi 浏览器即可签发 did:axiom:pi:<uid> 代理授权。",
+                  "Pi Sign-In और PiVerify द्वारा सत्यापित — बिना Pi ब्राउज़र के did:axiom:pi:<uid> KYA जारी करता है।"
                 )
               : t(
                   "Pay 1 π once — your DID document is created and linked to your verified Pi identity.",
                   "ادفع 1 π مرة واحدة — يتم إنشاء مستند DID المرتبط بهويتك الموثقة في Pi.",
-                  "支付 1 π 一次 — 将创建您的 DID 文档并关联到已认证的 Pi 身份。"
+                  "支付 1 π 一次 — 将创建您的 DID 文档并关联到已认证的 Pi 身份。",
+                  "एक बार 1 π भुगतान करें — आपका DID दस्तावेज़ सत्यापित Pi पहचान से जुड़ जाता है।"
                 )}
           </p>
         </div>
@@ -259,20 +261,21 @@ export function DeployStep({
               <CheckCircle2 className="w-16 h-16 text-neon-green mx-auto mb-4" />
             </motion.div>
             <h3 className="font-mono text-lg font-bold text-neon-green mb-2">
-              {t("AGENT ACTIVATED", "تم تفعيل الوكيل", "代理已激活")}
+              {t("AGENT ACTIVATED", "تم تفعيل الوكيل", "代理已激活", "एजेंट सक्रिय हो गया")}
             </h3>
-            <p className="font-mono text-sm text-white/50">
+            <p className="font-mono text-sm text-slate-300">
               {t(
                 "Your sovereign identity is now on-chain",
                 "هويتك السيادية الآن على السلسلة",
-                "您的主权身份现已上链"
+                "您的主权身份现已上链",
+                "आपकी संप्रभु पहचान अब ऑन-चेन है"
               )}
             </p>
 
             {/* Trust artifact — proof, not promises */}
             <div className="mt-4 p-3.5 rounded-xl bg-black/40 border border-glass text-start space-y-2">
               <div className="flex justify-between items-center gap-2 min-w-0">
-                <span className="font-mono text-[10px] text-white/45 shrink-0">
+                <span className="font-mono text-[10px] text-white/65 shrink-0">
                   {t("DID", "المعرّف", "DID", "DID")}
                 </span>
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -283,7 +286,7 @@ export function DeployStep({
                     type="button"
                     onClick={() => void handleCopyDid()}
                     aria-label={t("Copy DID", "نسخ المعرّف DID", "复制 DID", "DID कॉपी करें")}
-                    className="p-1 rounded hover:bg-white/10 text-white/60 hover:text-white transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
+                    className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded hover:bg-white/10 text-slate-300 hover:text-white transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
                   >
                     {didCopied ? (
                       <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -295,8 +298,8 @@ export function DeployStep({
               </div>
               {delegatedPassport?.agentDid && (
                 <div className="flex justify-between items-center gap-2">
-                  <span className="font-mono text-[10px] text-white/40">
-                    {t("Agent KYA", "شهادة الوكيل", "代理 KYA")}
+                  <span className="font-mono text-[10px] text-white/65">
+                    {t("Agent KYA", "شهادة الوكيل", "代理 KYA", "एजेंट KYA")}
                   </span>
                   <span className="font-mono text-[10px] text-neon-green truncate select-all">
                     {delegatedPassport.agentDid}
@@ -305,8 +308,8 @@ export function DeployStep({
               )}
               {externalApp && (
                 <div className="flex justify-between items-center gap-2">
-                  <span className="font-mono text-[10px] text-white/40">
-                    {t("External App", "التطبيق الخارجي", "外部应用")}
+                  <span className="font-mono text-[10px] text-white/65">
+                    {t("External App", "التطبيق الخارجي", "外部应用", "बाहरी ऐप")}
                   </span>
                   <span className="font-mono text-[10px] text-cyan-300 truncate">
                     {externalApp.name} ({externalApp.origin})
@@ -314,8 +317,8 @@ export function DeployStep({
                 </div>
               )}
               <div className="flex justify-between items-center gap-2">
-                <span className="font-mono text-[10px] text-white/40">
-                  {t("PiVerify", "التحقق عبر PiVerify", "PiVerify 验证")}
+                <span className="font-mono text-[10px] text-white/65">
+                  {t("PiVerify", "التحقق عبر PiVerify", "PiVerify 验证", "PiVerify सत्यापन")}
                 </span>
                 <a
                   href={delegatedPassport?.verifyUrl || "https://piverify.axiomid.app/.well-known/piverify.json"}
@@ -327,8 +330,8 @@ export function DeployStep({
                 </a>
               </div>
               <div className="flex justify-between items-center gap-2">
-                <span className="font-mono text-[10px] text-white/40">
-                  {t("Director · Runtime", "المصدر · التشغيل", "目录 · 运行时")}
+                <span className="font-mono text-[10px] text-white/65">
+                  {t("Director · Runtime", "المصدر · التشغيل", "目录 · 运行时", "निर्देशक · रनटाइम")}
                 </span>
                 <span className="font-mono text-[10px] text-electric-blue truncate">
                   {runtimeUrl}
@@ -337,38 +340,35 @@ export function DeployStep({
             </div>
           </div>
 
-          <Link href="/dashboard">
-            <motion.button
-              whileHover={{ scale: 1.03, transition: { ease: [0.16, 1, 0.3, 1] as const } }}
-              whileTap={{ scale: 0.97, transition: { ease: [0.16, 1, 0.3, 1] as const } }}
-              className="w-full max-w-sm mx-auto bg-gradient-to-r from-electric-blue to-blue-600 text-white font-sans font-bold py-4 px-8 rounded-xl backdrop-blur-md shadow-lg shadow-electric-blue/10 border border-glass-hover flex items-center justify-center gap-3 hover:shadow-lg hover:shadow-electric-blue/20 transition-shadow"
-            >
-              {t("ENTER DASHBOARD", "الدخول إلى لوحة التحكم", "进入仪表盘")}
-              <ChevronRight className="w-5 h-5" />
-            </motion.button>
+          <Link
+            href="/dashboard"
+            className="w-full max-w-sm mx-auto min-h-[48px] bg-gradient-to-r from-electric-blue to-blue-600 text-white font-sans font-bold py-4 px-8 rounded-xl backdrop-blur-md shadow-lg shadow-electric-blue/10 border border-glass-hover flex items-center justify-center gap-3 hover:shadow-lg hover:shadow-electric-blue/20 hover:scale-[1.02] active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
+          >
+            {t("ENTER DASHBOARD", "الدخول إلى لوحة التحكم", "进入仪表盘", "डैशबोर्ड खोलें")}
+            <ChevronRight className="w-5 h-5" aria-hidden="true" />
           </Link>
 
           {/* What happens next? */}
           <div className="mt-6 text-start">
-            <p className="text-white/40 font-mono text-xs uppercase tracking-wider mb-3">
-              {t("What happens next?", "ماذا يحدث بعد ذلك؟", "接下来会发生什么？")}
+            <p className="text-white/65 font-mono text-xs uppercase tracking-wider mb-3">
+              {t("What happens next?", "ماذا يحدث بعد ذلك؟", "接下来会发生什么？", "आगे क्या होगा?")}
             </p>
             <div className="grid grid-cols-1 gap-2">
               {[
                 {
                   icon: Sparkles,
-                  title: t("Earn your first XP", "اكسب أول نقاط XP", "赚取您的第一笔 XP"),
-                  desc: t("Complete KYA verification and connect accounts", "أكمل التحقق من KYA واربط الحسابات", "完成 KYA 验证并关联账户"),
+                  title: t("Earn your first XP", "اكسب أول نقاط XP", "赚取您的第一笔 XP", "अपना पहला XP कमाएँ"),
+                  desc: t("Complete KYA verification and connect accounts", "أكمل التحقق من KYA واربط الحسابات", "完成 KYA 验证并关联账户", "KYA सत्यापन पूरा करें और खाते जोड़ें"),
                 },
                 {
                   icon: Globe,
-                  title: t("Explore the network", "استكشف الشبكة", "探索网络"),
-                  desc: t("See other agents and their trust scores", "شاهد العملاء الآخرين ونقاط ثقتهم", "查看其他代理及其信任分数"),
+                  title: t("Explore the network", "استكشف الشبكة", "探索网络", "नेटवर्क देखें"),
+                  desc: t("See other agents and their trust scores", "شاهد العملاء الآخرين ونقاط ثقتهم", "查看其他代理及其信任分数", "अन्य एजेंटों और उनके विश्वास स्कोर देखें"),
                 },
                 {
                   icon: Rocket,
-                  title: t("Deploy your first skill", "نشر أول مهارة", "部署您的第一个技能"),
-                  desc: t("Give your agent new capabilities from the marketplace", "امنح وكيلك قدرات جديدة من السوق", "从市场为您的代理赋予新能力"),
+                  title: t("Deploy your first skill", "نشر أول مهارة", "部署您的第一个技能", "अपना पहला कौशल तैनात करें"),
+                  desc: t("Give your agent new capabilities from the marketplace", "امنح وكيلك قدرات جديدة من السوق", "从市场为您的代理赋予新能力", "मार्केटप्लेस से अपने एजेंट को नई क्षमताएँ दें"),
                 },
               ].map((item) => {
                 const ItemIcon = item.icon;
@@ -378,11 +378,11 @@ export function DeployStep({
                     className="flex items-center gap-3 bg-white/[0.03] border border-white/[0.06] rounded-lg px-4 py-3"
                   >
                     <div className="w-8 h-8 rounded-lg bg-electric-blue/10 border border-electric-blue/20 flex items-center justify-center shrink-0">
-                      <ItemIcon className="w-4 h-4 text-electric-blue" />
+                      <ItemIcon className="w-4 h-4 text-electric-blue" aria-hidden="true" />
                     </div>
                     <div>
-                      <p className="text-white/80 font-sans text-xs font-medium">{item.title}</p>
-                      <p className="text-white/40 font-sans text-[10px]">{item.desc}</p>
+                      <p className="text-white/90 font-sans text-xs font-medium">{item.title}</p>
+                      <p className="text-slate-300 font-sans text-[11px]">{item.desc}</p>
                     </div>
                   </div>
                 );

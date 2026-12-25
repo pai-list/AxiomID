@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useRef, useCallback } from "react";
 import { Tier, getTierColor } from "@/lib/tiers";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 interface GraphNode {
   id: string;
@@ -28,7 +29,7 @@ export default function NetworkGraph({ nodes }: NetworkGraphProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const lastDist = useRef(0);
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     if (e.touches.length === 2) {

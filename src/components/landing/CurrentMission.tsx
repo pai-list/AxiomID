@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLanguage } from "@/app/context/language-context";
 import { motion } from "framer-motion";
 import { Activity, Users, Bot, Zap } from "lucide-react";
+import { pickLocale } from "@/i18n";
 
 interface StatusStats {
   registeredUsers: number;
@@ -25,7 +26,7 @@ interface StatusResponse {
 
 export function CurrentMission() {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   const { data, isError, isLoading } = useQuery<StatusResponse>({
     queryKey: ["status"],

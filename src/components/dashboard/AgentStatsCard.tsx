@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 interface AgentStatsCardProps {
   tier: string;
@@ -53,19 +54,19 @@ export function AgentStatsCard({ tier, xp, agentName, agentStatus, trustScore }:
       </h3>
       <div className="grid grid-cols-2 gap-4 relative z-10">
         <div>
-          <p className="text-[11px] text-faint">{language === "en" ? "Tier" : "المستوى"}</p>
+          <p className="text-[11px] text-faint">{pickLocale(language, { en: "Tier", ar: "المستوى", zh: "等级", hi: "स्तर" })}</p>
           <p className="text-sm font-mono mt-0.5 text-surface font-semibold">{tier}</p>
         </div>
         <div>
-          <p className="text-[11px] text-faint">{language === "en" ? "Experience" : "الخبرة"}</p>
+          <p className="text-[11px] text-faint">{pickLocale(language, { en: "Experience", ar: "الخبرة", zh: "经验值", hi: "अनुभव" })}</p>
           <p className="text-sm font-mono mt-0.5 text-surface font-semibold">{xp.toLocaleString()}</p>
         </div>
         <div>
-          <p className="text-[11px] text-faint">{language === "en" ? "Agent" : "العميل"}</p>
+          <p className="text-[11px] text-faint">{pickLocale(language, { en: "Agent", ar: "العميل", zh: "代理", hi: "एजेंट" })}</p>
           <p className="text-sm font-mono mt-0.5 text-surface font-semibold truncate">{agentName || t('status_none')}</p>
         </div>
         <div>
-          <p className="text-[11px] text-faint">{language === "en" ? "Trust Score" : "نقاط الثقة"}</p>
+          <p className="text-[11px] text-faint">{pickLocale(language, { en: "Trust Score", ar: "نقاط الثقة", zh: "信任分数", hi: "विश्वास स्कोर" })}</p>
           <p className="text-sm font-mono mt-0.5 text-surface font-semibold">{trustScore}%</p>
         </div>
       </div>
@@ -73,13 +74,15 @@ export function AgentStatsCard({ tier, xp, agentName, agentStatus, trustScore }:
       {/* Sparkline */}
       <div className="mt-3 pt-3 border-t border-white/[0.06] relative z-10">
         <div className="flex items-center justify-between mb-1">
-          <span className="text-[9px] font-mono text-faint uppercase tracking-wider">{language === "ar" ? "تقدم النقاط" : "XP Progress"}</span>
+          <span className="text-[9px] font-mono text-faint uppercase tracking-wider">
+            {pickLocale(language, { en: "XP Progress", ar: "تقدم النقاط", zh: "XP 进度", hi: "XP प्रगति" })}
+          </span>
         </div>
         <Sparkline xp={xp} />
       </div>
 
       <div className="flex items-center justify-between pt-3 mt-2 border-t border-white/[0.06] relative z-10">
-        <span className="text-[11px] text-faint">{language === "en" ? "Status" : "الحالة"}</span>
+        <span className="text-[11px] text-faint">{pickLocale(language, { en: "Status", ar: "الحالة", zh: "状态", hi: "स्थिति" })}</span>
         <span className="text-xs font-mono flex items-center gap-1.5" style={{ color: agentStatus === "ACTIVE" ? "var(--color-success)" : agentStatus === "PAUSED" ? "var(--color-warning)" : "var(--text-muted)" }}>
           <span className={`w-1.5 h-1.5 rounded-full ${agentStatus === "ACTIVE" ? "bg-green-500" : agentStatus === "PAUSED" ? "bg-amber-500" : "bg-gray-500"}`} />
           {agentStatus}

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLanguage } from "@/app/context/language-context";
 import { motion } from "framer-motion";
 import { Bot, Cpu } from "lucide-react";
+import { pickLocale } from "@/i18n";
 
 interface ExplorerAgent {
   id: string;
@@ -22,7 +23,7 @@ interface ExplorerResponse {
 
 export function RunningAgents() {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   const { data, isError, isLoading } = useQuery<ExplorerResponse>({
     queryKey: ["explorer-nodes"],

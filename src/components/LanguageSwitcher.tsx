@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { useLanguage } from "@/app/context/language-context";
+import { useLanguage, type Language } from "@/app/context/language-context";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +16,14 @@ interface LanguageSwitcherProps {
 
 const DEFAULT_VARIANT = "dropdown";
 
+function dispatchLanguageChangedEvent(langCode: Language): void {
+  window.dispatchEvent(
+    new CustomEvent("axiomid:language-changed", {
+      detail: { language: langCode, source: "human", timestamp: Date.now() },
+    }),
+  );
+}
+
 export function LanguageSwitcher({ 
   variant = DEFAULT_VARIANT,
   showFlag = true,
@@ -24,15 +32,16 @@ export function LanguageSwitcher({
   className = "",
   agentAccessible = true
 }: LanguageSwitcherProps) {
-  const { language, setLanguage, config, allConfigs, isAgentMode } = useLanguage();
+  const { language, setLanguage, allConfigs } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
-  const [hoveredLang, setHoveredLang] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const languages = Object.values(allConfigs);
+  const isLanguage = (code: string): code is Language =>
+    code === "en" || code === "ar" || code === "zh" || code === "hi";
 
   // Handle keyboard navigation (human + agent accessible)
-  const handleKeyDown = (e: React.KeyboardEvent, langCode: string) => {
+  const handleKeyDown = (e: React.KeyboardEvent, langCode: Language) => {
     const currentIndex = languages.findIndex(l => l.code === language);
     let newIndex = currentIndex;
 
@@ -48,7 +57,7 @@ export function LanguageSwitcher({
       case "Enter":
       case " ":
         e.preventDefault();
-        if (langCode !== language) setLanguage(langCode as any);
+        if (langCode !== language) setLanguage(langCode);
         break;
       case "Escape":
         e.preventDefault();
@@ -62,12 +71,10 @@ export function LanguageSwitcher({
   };
 
   // Agent-triggered change handler
-  const handleAgentChange = (langCode: string) => {
-    setLanguage(langCode as any);
+  const handleAgentChange = (langCode: Language) => {
+    setLanguage(langCode);
     // Notify any listening agents
-    window.dispatchEvent(new CustomEvent("axiomid:language-changed", {
-      detail: { language: langCode, source: "human", timestamp: Date.now() }
-    }));
+    dispatchLanguageChangedEvent(langCode);
   };
 
   // Close on outside click
@@ -121,32 +128,82 @@ export function LanguageSwitcher({
 
     if (variant === "minimal") {
       return (
-        <button
-          onClick={() => setIsOpen(!isOpen)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              setIsOpen(!isOpen);
-            }
-          }}
-          className={cn(
-            "flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-mono transition-all",
-            "bg-white/[0.03] border border-white/[0.05] hover:border-electric-blue/30 hover:bg-white/[0.05]",
-            className
-          )}
-          aria-haspopup="listbox"
-          aria-expanded={isOpen}
-          aria-label={`Current language: ${currentLang.nativeName}. Click to change.`}
+        <div
+          ref={dropdownRef}
+          className={cn("relative inline-block", className)}
           data-language-switcher="minimal"
           data-current-language={language}
         >
-          {showFlag && <span aria-hidden="true">{currentLang.flag}</span>}
-          {showNativeName && <span>{currentLang.nativeName}</span>}
-          {showCode && <span className="text-[10px] text-zinc-500">{currentLang.code.toUpperCase()}</span>}
-          <svg className={cn("w-4 h-4 text-zinc-400 transition-transform", isOpen && "rotate-180")} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-          </svg>
-        </button>
+          <button
+            type="button"
+            onClick={() => setIsOpen(!isOpen)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setIsOpen(!isOpen);
+              }
+              if (e.key === "Escape") {
+                setIsOpen(false);
+              }
+            }}
+            className="flex min-h-[40px] items-center gap-2 px-3 py-2 rounded-xl text-sm font-mono transition-all bg-white/[0.03] border border-white/[0.05] hover:border-electric-blue/30 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
+            aria-haspopup="listbox"
+            aria-expanded={isOpen}
+            aria-label={`Current language: ${currentLang.nativeName}. Click to change.`}
+          >
+            {showFlag && <span aria-hidden="true">{currentLang.flag}</span>}
+            {showNativeName && <span>{currentLang.nativeName}</span>}
+            {showCode && <span className="text-[10px] text-zinc-400">{currentLang.code.toUpperCase()}</span>}
+            <svg className={cn("w-4 h-4 text-zinc-400 transition-transform", isOpen && "rotate-180")} fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          <AnimatePresence>
+            {isOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -8, scale: 0.98 }}
+                transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                className="absolute end-0 mt-2 w-44 z-50"
+                role="listbox"
+                aria-label="Select language"
+              >
+                <div className="bento-card p-1.5 rounded-xl shadow-xl border border-white/[0.08] overflow-hidden">
+                  {languages.map((lang) => (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      role="option"
+                      aria-selected={lang.code === language}
+                      onClick={() => {
+                        handleAgentChange(lang.code);
+                        setIsOpen(false);
+                      }}
+                      onKeyDown={(e) => handleKeyDown(e, lang.code)}
+                      className={cn(
+                        "w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-mono transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue",
+                        lang.code === language
+                          ? "bg-emerald-500/15 text-emerald-400"
+                          : "text-zinc-300 hover:bg-white/[0.05] hover:text-white"
+                      )}
+                      data-language={lang.code}
+                    >
+                      {showFlag && <span aria-hidden="true">{lang.flag}</span>}
+                      <span>{lang.nativeName}</span>
+                      {lang.code === language && (
+                        <svg className="ms-auto w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                        </svg>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       );
     }
 
@@ -164,7 +221,9 @@ export function LanguageSwitcher({
           </span>
           <select
             value={language}
-            onChange={(e) => handleAgentChange(e.target.value)}
+            onChange={(e) => {
+              if (isLanguage(e.target.value)) handleAgentChange(e.target.value);
+            }}
             className="bg-white/[0.03] border border-white/[0.05] rounded-lg px-3 py-1.5 text-sm font-mono text-white focus-visible:ring-2 focus-visible:ring-electric-blue focus-visible:outline-none"
             aria-label="Select language"
             data-language-select="true"
@@ -228,7 +287,7 @@ export function LanguageSwitcher({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.98 }}
               transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-              className="absolute right-0 mt-2 w-48 z-50"
+              className="absolute end-0 mt-2 w-48 z-50"
               role="listbox"
               aria-label="Select language"
             >
@@ -253,9 +312,9 @@ export function LanguageSwitcher({
                   >
                     {showFlag && <span aria-hidden="true">{lang.flag}</span>}
                     <span>{lang.nativeName}</span>
-                    {showCode && <span className="ml-auto text-[10px] text-zinc-500">{lang.code.toUpperCase()}</span>}
+                    {showCode && <span className="ms-auto text-[10px] text-zinc-400">{lang.code.toUpperCase()}</span>}
                     {lang.code === language && (
-                      <svg className="ml-auto w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className="ms-auto w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                       </svg>
                     )}
@@ -294,7 +353,7 @@ export function LanguageSwitcher({
                 "priceCurrency": "USD"
               },
               "featureList": [
-                "Multi-language support (EN, AR, ZH)",
+                "Multi-language support (EN, AR, ZH, HI)",
                 "RTL/LTR direction handling",
                 "Font auto-switching per language",
                 "Agent-accessible API: window.axiomid.language",
