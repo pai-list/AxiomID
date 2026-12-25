@@ -53,8 +53,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </ErrorBoundary>
       </div>
 
-      {/* Mobile bottom navigation (hidden when embedded in Aura OS) */}
-      {!isEmbedded && (
+      {/* Mobile bottom navigation (hidden when embedded in Aura OS or on /dashboard where the tab bar renders) */}
+      {!isEmbedded && pathname !== "/dashboard" && (
         <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 backdrop-blur-md border-t" style={{ background: 'color-mix(in srgb, var(--bg-card) 95%, transparent)', borderColor: 'var(--card-border)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
           <div className="flex items-center justify-around py-2 px-2">
             {NAV_ITEMS.map(({ href, labelKey, icon: Icon }) => (

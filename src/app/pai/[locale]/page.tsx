@@ -1,68 +1,19 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import Link from 'next/link'
 
 export default function PaiLandingPage() {
-  const canvasRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    // Three.js 3D scene
-    const script = document.createElement('script')
-    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'
-    script.onload = () => {
-      const container = canvasRef.current
-      if (!container || !(window as any).THREE) return
-      const THREE = (window as any).THREE
-      
-      const scene = new THREE.Scene()
-      const camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 1000)
-      const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true })
-      renderer.setSize(container.clientWidth, container.clientHeight)
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-      container.appendChild(renderer.domElement)
-
-      const geometry = new THREE.IcosahedronGeometry(1, 1)
-      const material = new THREE.MeshPhongMaterial({ color: 0x39ff14, wireframe: true, transparent: true, opacity: 0.3 })
-      const ico = new THREE.Mesh(geometry, material)
-      scene.add(ico)
-
-      const wireGeo = new THREE.IcosahedronGeometry(2, 0)
-      const wireMat = new THREE.MeshBasicMaterial({ color: 0x39ff14, wireframe: true, transparent: true, opacity: 0.1 })
-      const wireIco = new THREE.Mesh(wireGeo, wireMat)
-      scene.add(wireIco)
-
-      const light = new THREE.DirectionalLight(0x39ff14, 1)
-      light.position.set(1, 1, 1)
-      scene.add(light)
-      scene.add(new THREE.AmbientLight(0x222222))
-
-      camera.position.z = 3.5
-
-      const animate = () => {
-        requestAnimationFrame(animate)
-        ico.rotation.x += 0.003
-        ico.rotation.y += 0.005
-        wireIco.rotation.x -= 0.001
-        wireIco.rotation.y -= 0.002
-        renderer.render(scene, camera)
-      }
-      animate()
-
-      const handleResize = () => {
-        if (!container) return
-        camera.aspect = container.clientWidth / container.clientHeight
-        camera.updateProjectionMatrix()
-        renderer.setSize(container.clientWidth, container.clientHeight)
-      }
-      window.addEventListener('resize', handleResize)
-    }
-    document.head.appendChild(script)
-  }, [])
-
   return (
     <main className="min-h-screen bg-[#020617] text-[#f8fafc] font-['JetBrains_Mono'] overflow-x-hidden">
-      {/* 3D Canvas */}
-      <div ref={canvasRef} className="fixed top-0 left-0 w-full h-full z-0" />
+      {/* Lightweight CSS ambient backdrop (replaces unpinned Three.js CDN script) */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(circle at 25% 25%, rgba(57,255,20,0.08), transparent 45%), radial-gradient(circle at 75% 65%, rgba(34,197,94,0.06), transparent 50%)',
+        }}
+      />
 
       {/* Grid overlay */}
       <div className="fixed inset-0 z-[1] pointer-events-none"
@@ -93,13 +44,13 @@ export default function PaiLandingPage() {
             The Agent Economy&apos;s Operating System
           </p>
           <div className="flex gap-4 justify-center flex-wrap">
-            <a href="/pai/try" className="inline-block px-8 py-3 rounded-xl font-semibold text-[#020617] transition-all hover:translate-y-[-2px]"
+            <Link href="/pai/try" className="inline-block px-8 py-3 rounded-xl font-semibold text-[#020617] transition-all hover:translate-y-[-2px]"
               style={{ background: 'linear-gradient(135deg, #39ff14, #22c55e)', boxShadow: '0 10px 30px -5px rgba(57,255,20,0.4)' }}>
               Create Your Agent →
-            </a>
-            <a href="/pai" className="inline-block px-8 py-3 rounded-xl border border-[#1e293b] text-[#f8fafc] hover:border-[#39ff14] hover:bg-[rgba(57,255,20,0.05)] transition">
+            </Link>
+            <Link href="/pai" className="inline-block px-8 py-3 rounded-xl border border-[#1e293b] text-[#f8fafc] hover:border-[#39ff14] hover:bg-[rgba(57,255,20,0.05)] transition">
               Explore the Universe
-            </a>
+            </Link>
           </div>
         </div>
 
