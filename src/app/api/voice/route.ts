@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 
 /**
  * Cloudflare Workers AI Voice Agent Endpoint
- * Converts voice / audio input using Whisper & Llama-3.1-8b-instruct
+ * Converts voice / audio input using Workers AI (@cf/zai-org/glm-4.7-flash)
  */
+const WORKERS_AI_VOICE_MODEL = '@cf/zai-org/glm-4.7-flash';
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -24,8 +26,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Live Cloudflare Workers AI Execution (@cf/meta/llama-3.1-8b-instruct)
-    const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/meta/llama-3.1-8b-instruct`;
+    // Live Cloudflare Workers AI Execution (@cf/zai-org/glm-4.7-flash)
+    const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${WORKERS_AI_VOICE_MODEL}`;
     const cfRes = await fetch(cfUrl, {
       method: 'POST',
       headers: {
@@ -40,8 +42,20 @@ export async function POST(req: NextRequest) {
       }),
     });
 
+    if (!cfRes.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          mode: 'cloudflare_workers_ai',
+          error: `Cloudflare Workers AI request failed (${cfRes.status})`,
+          status: 'ERROR',
+        },
+        { status: 502 }
+      );
+    }
+
     const cfData = await cfRes.json();
-    const replyText = cfData.result ? cfData.result.response : 'Voice agent standing by.';
+    const replyText = cfData.result?.response || 'Voice agent standing by.';
 
     return NextResponse.json({
       success: true,
@@ -50,9 +64,10 @@ export async function POST(req: NextRequest) {
       audioUrl: `https://axiomid.app/api/voice/tts?text=${encodeURIComponent(replyText)}&lang=${voiceLang}`,
       status: 'EXECUTED',
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unexpected voice endpoint error';
     return NextResponse.json(
-      { success: false, error: err.message },
+      { success: false, error: message },
       { status: 500 }
     );
   }

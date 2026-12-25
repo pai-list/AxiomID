@@ -165,8 +165,8 @@ async function runIteration(
   }
 
   // Step 2: REFLECT — Workers AI generates next action
-  // Free: 10K Neurons/day. Uses @cf/meta/llama-3.1-8b-instruct
-  const aiResponse = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
+  // Free: 10K Neurons/day. Uses @cf/zai-org/glm-4.7-flash
+  const aiResponse = await env.AI.run("@cf/zai-org/glm-4.7-flash", {
     messages: [
       {
         role: "system",

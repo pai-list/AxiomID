@@ -66,15 +66,19 @@ async function checkPiNetwork(): Promise<ServiceCheck> {
 
 async function checkWorkersAI(): Promise<ServiceCheck> {
   const start = Date.now();
-  const hasKey = !!process.env.CLOUDFLARE_ACCOUNT_ID;
-  if (!hasKey) {
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+  if (!accountId || !apiToken) {
     return { name: "Workers AI", status: "DEGRADED", latencyMs: 0 };
   }
   try {
     const res = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/models/search`,
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/models/search`,
       {
         method: "GET",
+        headers: {
+          Authorization: `Bearer ${apiToken}`,
+        },
         signal: AbortSignal.timeout(5000),
       }
     );
