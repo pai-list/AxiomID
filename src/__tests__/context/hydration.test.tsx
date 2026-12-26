@@ -1,6 +1,9 @@
 import React from "react";
+import fs from "node:fs";
+import path from "node:path";
 import { renderToString } from "react-dom/server";
 import { WalletProvider, useWallet } from "@/app/context/wallet-context";
+import InstallPWA from "@/components/pwa/InstallPWA";
 
 const { LanguageProvider, useLanguage } = jest.requireActual<
   typeof import("@/app/context/language-context")
@@ -54,5 +57,28 @@ describe("SSR Hydration determinism", () => {
       </WalletProvider>,
     );
     expect(html).toContain("true:null");
+  });
+
+  it("renders InstallPWA cleanly inside LanguageProvider and keeps it inside Providers in root layout", () => {
+    expect(() =>
+      renderToString(
+        <LanguageProvider defaultLanguage="ar">
+          <InstallPWA />
+        </LanguageProvider>,
+      ),
+    ).not.toThrow();
+
+    const layoutSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/app/layout.tsx"),
+      "utf8",
+    );
+    const providersStart = layoutSrc.indexOf("<Providers");
+    const providersEnd = layoutSrc.indexOf("</Providers>");
+    const installIdx = layoutSrc.indexOf("<InstallPWA");
+
+    expect(providersStart).toBeGreaterThan(-1);
+    expect(providersEnd).toBeGreaterThan(providersStart);
+    expect(installIdx).toBeGreaterThan(providersStart);
+    expect(installIdx).toBeLessThan(providersEnd);
   });
 });
