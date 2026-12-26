@@ -27,7 +27,9 @@ interface IdentityTabProps {
 export function IdentityTab({ user, claimAction, claimKya, connectWallet }: IdentityTabProps) {
   const router = useRouter();
   const { language } = useLanguage();
-  const passportHref = `/passport/${user.piUsername || user.walletAddress}`;
+  const handleOpenPassport = () => {
+    router.push(`/passport/${user.piUsername || user.walletAddress}`);
+  };
 
   return (
     <div className="space-y-6">
@@ -43,11 +45,11 @@ export function IdentityTab({ user, claimAction, claimKya, connectWallet }: Iden
               hi: "पासपोर्ट देखें",
             })}
             className="relative group cursor-pointer rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
-            onClick={() => router.push(passportHref)}
+            onClick={handleOpenPassport}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                router.push(passportHref);
+                handleOpenPassport();
               }
             }}
           >
