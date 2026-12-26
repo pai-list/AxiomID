@@ -41,6 +41,7 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
   const activeWallpaper: Wallpaper = getWallpaper(savedWallpaperId);
   const wallpaperRef = useRef<Wallpaper>(activeWallpaper);
   const summaryRef = useRef({ hasVisibleWindow, hasMaximizedWindow });
+  const pauseUntilRef = useRef(0);
   const resumeRafRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -48,7 +49,11 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
   }, [activeWallpaper]);
 
   useEffect(() => {
+    const wasVisible = summaryRef.current.hasVisibleWindow;
     summaryRef.current = { hasVisibleWindow, hasMaximizedWindow };
+    if (!wasVisible && hasVisibleWindow) {
+      pauseUntilRef.current = performance.now() + 260;
+    }
     if (!hasMaximizedWindow) {
       resumeRafRef.current?.();
     }
@@ -87,6 +92,10 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
       if (document.hidden || summaryRef.current.hasMaximizedWindow) return;
 
       const now = performance.now();
+      if (now < pauseUntilRef.current) {
+        scheduleNext();
+        return;
+      }
       const interval = summaryRef.current.hasVisibleWindow
         ? FRAME_INTERVAL_WINDOW_MS
         : FRAME_INTERVAL_IDLE_MS;

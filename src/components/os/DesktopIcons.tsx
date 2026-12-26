@@ -86,6 +86,23 @@ interface DesktopItemMeta {
 }
 
 const SUBDOMAIN_BY_ID = Object.fromEntries(SUBDOMAINS_CATALOG.map((item) => [item.id, item]));
+const PRECONNECTED_ORIGINS = new Set<string>();
+
+function preconnectOrigin(href: string): void {
+  if (typeof document === "undefined" || !href.startsWith("https://")) return;
+  try {
+    const { origin } = new URL(href);
+    if (PRECONNECTED_ORIGINS.has(origin) || PRECONNECTED_ORIGINS.size >= 12) return;
+    PRECONNECTED_ORIGINS.add(origin);
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = origin;
+    link.crossOrigin = "";
+    document.head.appendChild(link);
+  } catch {
+    // Ignore malformed href
+  }
+}
 
 const ALL_DESKTOP_ITEMS: readonly DesktopItemMeta[] = [
   { id: "gspace", href: "https://gspace.axiomid.app", hostHint: "gspace.axiomid.app", isExternal: true, featured: true },
@@ -175,6 +192,8 @@ const DesktopIconTile = memo(function DesktopIconTile({
         href={href}
         target={isExternal ? "_blank" : undefined}
         rel={isExternal ? "noopener noreferrer" : undefined}
+        onPointerEnter={isExternal ? () => preconnectOrigin(href) : undefined}
+        onFocus={isExternal ? () => preconnectOrigin(href) : undefined}
         onClick={(e) => onLaunch(id, e)}
         className="flex flex-col items-center gap-1.5 rounded-2xl transition-transform duration-200 ease-out active:scale-95 md:group-hover:scale-[1.06] md:group-hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
         aria-label={label}
@@ -192,7 +211,7 @@ const DesktopIconTile = memo(function DesktopIconTile({
         >
           <SubdomainIcon id={id} scope="desktop" className="h-full w-full" />
         </div>
-        <span className="line-clamp-2 max-w-[92px] text-center font-sans text-[11px] font-medium leading-[1.2] tracking-[0.005em] text-white/95 drop-shadow-[0_1px_5px_rgba(0,0,0,0.92)]">
+        <span className="line-clamp-2 max-w-[92px] text-center font-sans text-[11px] font-medium leading-[1.2] tracking-[0.005em] text-white/95 [text-shadow:0_1px_4px_rgba(0,0,0,0.92)]">
           {label}
         </span>
       </a>
@@ -215,7 +234,7 @@ const DesktopIconTile = memo(function DesktopIconTile({
         <div
           aria-hidden="true"
           data-testid={`desktop-tooltip-${id}`}
-          className="hidden md:block pointer-events-none absolute left-1/2 top-full z-30 mt-2 w-56 -translate-x-1/2 rounded-2xl border border-white/15 bg-[#101422]/[0.96] p-3 opacity-0 ring-1 ring-inset ring-white/[0.08] transition-[opacity,transform] duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-hover:shadow-[0_20px_48px_rgba(0,0,0,0.75)] group-focus-within:opacity-100 group-focus-within:shadow-[0_20px_48px_rgba(0,0,0,0.75)]"
+          className="hidden md:block pointer-events-none absolute left-1/2 top-full z-30 mt-2 w-56 -translate-x-1/2 rounded-2xl border border-white/15 bg-[#101422]/[0.96] p-3 opacity-0 ring-1 ring-inset ring-white/[0.08] [contain:layout_style] transition-[opacity,transform] duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-hover:shadow-[0_20px_48px_rgba(0,0,0,0.75)] group-focus-within:opacity-100 group-focus-within:shadow-[0_20px_48px_rgba(0,0,0,0.75)]"
         >
           <div className="flex items-center justify-between gap-1.5">
             <span className="font-sans text-xs font-semibold text-white truncate">

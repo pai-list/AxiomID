@@ -307,7 +307,7 @@ export const AuraAppWindow = React.memo(function AuraAppWindow({
       style={inlineStyle}
       className={`aura-macos-window-enter pointer-events-auto absolute flex flex-col overflow-hidden rounded-[20px] border [contain:layout_style_paint] transition-[border-color,background-color] duration-200 max-md:!inset-0 max-md:!w-full max-md:!h-full max-md:!transform-none max-md:rounded-none ${layoutClass} ${
         isActive
-          ? "border-white/20 bg-[#111522]/[0.96] ring-1 ring-inset ring-white/[0.1] shadow-[0_20px_54px_rgba(0,0,0,0.78)]"
+          ? "border-white/20 bg-[#111522]/[0.96] ring-1 ring-inset ring-white/[0.1] shadow-[0_16px_36px_rgba(0,0,0,0.72)]"
           : "border-white/[0.1] bg-[#0c0f1a]/[0.94] ring-1 ring-inset ring-white/[0.04] shadow-[0_12px_36px_rgba(0,0,0,0.62)]"
       } ${minimized ? "hidden" : ""}`}
     >

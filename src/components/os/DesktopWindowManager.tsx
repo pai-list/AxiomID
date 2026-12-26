@@ -687,6 +687,31 @@ function isKnownDesktopAppId(value: unknown): value is DesktopAppId {
   return typeof value === "string" && isDesktopAppId(value);
 }
 
+/**
+ * Yields until right after the browser paints the window frame + splash
+ * screen (rAF -> macrotask) before creating a cross-origin OOPIF iframe.
+ */
+function useAfterPaint(): boolean {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    const rafId = requestAnimationFrame(() => {
+      timerId = setTimeout(() => {
+        if (!cancelled) setReady(true);
+      }, 0);
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, []);
+
+  return ready;
+}
+
 interface LiveIframePaneProps {
   appId: DesktopAppId;
   embedIframeUrl: string;
@@ -717,6 +742,7 @@ const LiveIframePane = memo(function LiveIframePane({
   registerIframe,
 }: LiveIframePaneProps) {
   const [loaded, setLoaded] = useState(false);
+  const iframeReady = useAfterPaint();
   const [splashStart, splashEnd] = APP_GRADIENTS[appId] ?? ["#06b6d4", "#3b82f6"];
 
   const handleRef = useCallback(
@@ -735,7 +761,7 @@ const LiveIframePane = memo(function LiveIframePane({
   }, [appId, onSwitchToMcp]);
 
   return (
-    <div className="relative flex flex-1 min-h-0 flex-col overflow-hidden rounded-xl border border-white/[0.1] bg-[#090d18] shadow-[0_14px_45px_rgba(0,0,0,0.55)] [contain:strict]">
+    <div className="relative flex flex-1 min-h-0 flex-col overflow-hidden rounded-xl border border-white/[0.1] bg-[#090d18] [contain:strict]">
       {!loaded && (
         <div
           data-testid={`iframe-loading-skeleton-${appId}`}
@@ -753,11 +779,11 @@ const LiveIframePane = memo(function LiveIframePane({
           <div className="relative">
             <div
               aria-hidden="true"
-              className="absolute -inset-2 rounded-[26px] border opacity-35 animate-pulse"
+              className="absolute -inset-2 rounded-[26px] border opacity-35"
               style={{ borderColor: splashStart }}
             />
             <div
-              className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/25 shadow-[0_16px_42px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-white/25"
+              className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/25 ring-1 ring-inset ring-white/25"
               style={{
                 background: `linear-gradient(135deg, ${splashStart}42 0%, ${splashEnd}28 100%)`,
               }}
@@ -812,16 +838,18 @@ const LiveIframePane = memo(function LiveIframePane({
           </div>
         </div>
       )}
-      <iframe
-        ref={handleRef}
-        src={embedIframeUrl}
-        title={title}
-        data-testid={`live-app-iframe-${appId}`}
-        loading="lazy"
-        onLoad={handleLoad}
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
-        className="w-full h-full flex-1 border-0 bg-[#050811]"
-      />
+      {iframeReady && (
+        <iframe
+          ref={handleRef}
+          src={embedIframeUrl}
+          title={title}
+          data-testid={`live-app-iframe-${appId}`}
+          loading="lazy"
+          onLoad={handleLoad}
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
+          className="w-full h-full flex-1 border-0 bg-[#050811]"
+        />
+      )}
     </div>
   );
 });
@@ -3051,7 +3079,7 @@ function DesktopWindowManagerInner({
           role="region"
           aria-label={title}
           data-testid={`desktop-window-${activeApp}`}
-          className="mx-auto flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#0b0d15]/95 shadow-[0_24px_70px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
+          className="mx-auto flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#0b0d15]/[0.97] shadow-[0_24px_70px_rgba(0,0,0,0.85)]"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/50 px-4 py-2.5">
             <div className="flex items-center gap-2.5 min-w-0">

@@ -485,7 +485,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     fireEvent.click(screen.getByRole("link", { name: "PAI Skills" }));
     expect(screen.getByTestId("desktop-window-skills")).toBeInTheDocument();
     expect(screen.getByTestId("mcp-app-toolbar")).toHaveTextContent("mcp://pai-skills/registry");
-    expect(screen.getByTestId("live-app-iframe-skills")).toHaveAttribute(
+    expect(await screen.findByTestId("live-app-iframe-skills")).toHaveAttribute(
       "src",
       "https://skills.axiomid.app?embed=aura",
     );
@@ -560,7 +560,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(screen.getByTestId("ai-trading-icon-svg")).toBeInTheDocument();
     fireEvent.click(tradingLink);
     expect(screen.getByTestId("desktop-window-trading")).toBeInTheDocument();
-    expect(screen.getByTestId("live-app-iframe-trading")).toHaveAttribute(
+    expect(await screen.findByTestId("live-app-iframe-trading")).toHaveAttribute(
       "src",
       "/trade?embed=aura",
     );
@@ -571,7 +571,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(screen.getByTestId("ai-agency-icon-svg")).toBeInTheDocument();
     fireEvent.click(agencyLink);
     expect(screen.getByTestId("desktop-window-agency")).toBeInTheDocument();
-    expect(screen.getByTestId("live-app-iframe-agency")).toHaveAttribute(
+    expect(await screen.findByTestId("live-app-iframe-agency")).toHaveAttribute(
       "src",
       "https://agency.axiomid.app/?embed=aura",
     );
