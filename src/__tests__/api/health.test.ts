@@ -39,11 +39,13 @@ function mockGetRequest(): NextRequest {
 
 describe('GET /api/health', () => {
   const originalCloudflareAccountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const originalCloudflareApiToken = process.env.CLOUDFLARE_API_TOKEN;
 
   beforeEach(() => {
     jest.clearAllMocks();
     mockCheckRateLimit.mockResolvedValue({ allowed: true, remaining: 99, resetAt: Date.now() + 60000 });
     process.env.CLOUDFLARE_ACCOUNT_ID = 'test-account-id';
+    process.env.CLOUDFLARE_API_TOKEN = 'test-api-token';
     global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200 });
     (mockPrisma.$queryRaw as jest.Mock).mockResolvedValue([{ 1: 1 }]);
   });
@@ -53,6 +55,11 @@ describe('GET /api/health', () => {
       delete process.env.CLOUDFLARE_ACCOUNT_ID;
     } else {
       process.env.CLOUDFLARE_ACCOUNT_ID = originalCloudflareAccountId;
+    }
+    if (originalCloudflareApiToken === undefined) {
+      delete process.env.CLOUDFLARE_API_TOKEN;
+    } else {
+      process.env.CLOUDFLARE_API_TOKEN = originalCloudflareApiToken;
     }
   });
 
@@ -175,15 +182,34 @@ describe('GET /api/health', () => {
     expect(workersAiService.latencyMs).toBe(0);
   });
 
-  it('checks the Cloudflare Workers AI endpoint when an account id is configured', async () => {
+  it('reports Workers AI as DEGRADED with zero latency when Cloudflare API token is missing', async () => {
     process.env.CLOUDFLARE_ACCOUNT_ID = 'test-account-id';
+    delete process.env.CLOUDFLARE_API_TOKEN;
+
+    const req = mockGetRequest();
+    const res = await GET(req);
+    const data = await res.json();
+
+    const workersAiService = data.services.find((s: { name: string }) => s.name === 'Workers AI');
+    expect(workersAiService.status).toBe('DEGRADED');
+    expect(workersAiService.latencyMs).toBe(0);
+  });
+
+  it('checks the Cloudflare Workers AI endpoint with Bearer auth when account id and API token are configured', async () => {
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'test-account-id';
+    process.env.CLOUDFLARE_API_TOKEN = 'test-api-token';
 
     const req = mockGetRequest();
     await GET(req);
 
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('test-account-id'),
-      expect.objectContaining({ method: 'GET' })
+      expect.objectContaining({
+        method: 'GET',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer test-api-token',
+        }),
+      })
     );
   });
 

@@ -1,6 +1,10 @@
 /**
  * Email sending route — Cloudflare Email Service binding
- * POST /api/email/send — send a transactional email
+ * POST /api/email/send — send an internal notification email.
+ *
+ * Workers Free note: [[send_email]] only delivers to verified destination
+ * addresses (external recipients fail with E_RECIPIENT_PLAN_RESTRICTED).
+ * Keep Resend for external user transactional emails.
  */
 
 import type { Env } from "../lib/types";
@@ -23,19 +27,19 @@ export async function handleEmailSend(
 ): Promise<Response> {
   // Verify auth — require shared secret
   const auth = verifyAuth(request, env);
-  if (!auth.authenticated) {
-    return errorResponse(401, "Unauthorized");
+  if (!auth.authorized) {
+    return errorResponse("Unauthorized", 401);
   }
 
   try {
     const body: EmailSendRequest = await request.json();
 
     if (!body.to || !body.subject) {
-      return errorResponse(400, "Missing required fields: to, subject");
+      return errorResponse("Missing required fields: to, subject", 400);
     }
 
     if (!body.html && !body.text) {
-      return errorResponse(400, "Provide at least one of: html, text");
+      return errorResponse("Provide at least one of: html, text", 400);
     }
 
     const result = await env.EMAIL.send({
@@ -49,12 +53,15 @@ export async function handleEmailSend(
       text: body.text || "",
     });
 
-    return jsonResponse(200, {
-      success: true,
-      messageId: result.messageId,
-    });
+    return jsonResponse(
+      {
+        success: true,
+        messageId: result.messageId,
+      },
+      200
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
-    return errorResponse(500, `Email send failed: ${message}`);
+    return errorResponse(`Email send failed: ${message}`, 500);
   }
 }

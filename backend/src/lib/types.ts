@@ -12,6 +12,7 @@ export interface Env {
   DB: D1Database;
   TRUTH_DB: D1Database;
   PRESENCE_DO: DurableObjectNamespace;
+  AGENT_STATE: DurableObjectNamespace;
   HARVEST_QUEUE: Queue;
   AI: Ai;
   AI_GATEWAY: AiGateway;

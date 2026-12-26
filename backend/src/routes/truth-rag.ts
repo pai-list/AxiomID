@@ -11,7 +11,7 @@ import type { Env } from "../lib/types";
 import { jsonResponse, errorResponse } from "../lib/auth";
 
 const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5";
-const GENERATION_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8";
+const GENERATION_MODEL = "@cf/zai-org/glm-4.7-flash";
 const TOP_K = 5;
 const CACHE_TTL_SECONDS = 3600;
 
