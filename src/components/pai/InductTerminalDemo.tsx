@@ -1,5 +1,5 @@
 import { FadeIn } from '@/components/effects'
-import PAITerminalDemo from '@/components/PAITerminalDemo'
+import PAITerminalDemo from '@/components/pai/PAITerminalDemo'
 
 export function InductTerminalDemo() {
   return (
