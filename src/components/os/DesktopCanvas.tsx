@@ -167,7 +167,11 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
         raf = requestAnimationFrame(tick);
       }
     };
+    const onPointerDown = () => {
+      pauseUntilRef.current = Math.max(pauseUntilRef.current, performance.now() + 250);
+    };
     window.addEventListener("resize", onResize);
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
     raf = requestAnimationFrame(tick);
 
@@ -175,6 +179,7 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
       resumeRafRef.current = null;
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);

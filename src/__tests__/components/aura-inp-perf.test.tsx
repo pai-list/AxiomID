@@ -297,4 +297,67 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
       URL.revokeObjectURL = origRevokeObjectURL;
     }
   });
+
+  it("defers live video CSS filter switch past first paint on camera-preset-golden-hour click, removes transition-[filter], and keeps vignette opacity-only", async () => {
+    const origPlay = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "play");
+    const origMediaDevices = navigator.mediaDevices;
+
+    Object.defineProperty(HTMLMediaElement.prototype, "play", {
+      configurable: true,
+      value: jest.fn().mockResolvedValue(undefined),
+    });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: jest.fn().mockResolvedValue({
+          getTracks: () => [{ stop: jest.fn(), kind: "video" }],
+        }),
+      },
+    });
+
+    try {
+      render(<AiCameraStudioPanel lang="en" />);
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("camera-enable-btn"));
+      });
+
+      const video = screen.getByTestId("ai-camera-video");
+      const vignette = screen.getByTestId("camera-vignette-overlay");
+      expect(video.className).not.toContain("transition-[filter]");
+      expect(video.style.transform).toContain("translateZ(0)");
+      expect(vignette.style.opacity).toBe("0.18");
+
+      const initialFilter = video.style.filter;
+      expect(initialFilter).not.toContain("hue-rotate(-8deg)");
+
+      // Click the exact swatch span inside button[data-testid="camera-preset-golden-hour"]
+      const goldenBtn = screen.getByTestId("camera-preset-golden-hour");
+      const goldenSwatch = goldenBtn.querySelector("span");
+      expect(goldenSwatch).not.toBeNull();
+
+      fireEvent.click(goldenSwatch!);
+
+      // Frame 0: button selection updates immediately, while <video> filter has NOT yet triggered a synchronous pipeline rebuild
+      expect(goldenBtn).toHaveAttribute("aria-pressed", "true");
+      expect(video.style.filter).toBe(initialFilter);
+      expect(vignette.style.opacity).toBe("0.22");
+
+      // Post-paint (rAF -> macrotask): <video> receives golden-hour's CSS filter cleanly
+      await waitFor(() => {
+        expect(video.style.filter).toContain("hue-rotate(-8deg)");
+      });
+
+      // Toggling Original keeps intensity slider mounted (disabled) to avoid layout shift
+      fireEvent.click(screen.getByTestId("camera-preset-original"));
+      const slider = screen.getByTestId("camera-intensity-slider");
+      expect(slider).toBeDisabled();
+      expect(vignette.style.opacity).toBe("0");
+
+      fireEvent.click(goldenSwatch!);
+      expect(slider).not.toBeDisabled();
+    } finally {
+      if (origPlay) Object.defineProperty(HTMLMediaElement.prototype, "play", origPlay);
+      Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: origMediaDevices });
+    }
+  });
 });
