@@ -395,14 +395,14 @@ export function SkillsMcpStudioPanel({
           {/* Search & Category Filter */}
           <div className="flex flex-col sm:flex-row gap-2">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-white/40" />
+              <Search className="pointer-events-none absolute start-3 top-2.5 h-3.5 w-3.5 text-white/55" />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 data-testid="skills-studio-search"
                 placeholder={copy.searchPlaceholder}
-                className="w-full rounded-xl border border-white/12 bg-black/45 py-2 pl-8 pr-3 font-sans text-xs text-white placeholder:text-white/35 focus:border-emerald-400/45 focus:outline-none focus:ring-2 focus:ring-emerald-400/30"
+                className="w-full rounded-xl border border-white/12 bg-black/45 py-2 ps-8 pe-3 font-sans text-xs text-white placeholder:text-white/45 focus:border-emerald-400/45 focus:outline-none focus:ring-2 focus:ring-emerald-400/30"
               />
             </div>
           </div>

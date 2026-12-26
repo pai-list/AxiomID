@@ -1,6 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 interface PiBrowserBadgeProps {
   isPiBrowser: boolean;
@@ -11,7 +12,7 @@ export default function PiBrowserBadge({ isPiBrowser, user }: PiBrowserBadgeProp
   const { language } = useLanguage();
   if (!isPiBrowser || user) return null;
 
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   return (
     <span

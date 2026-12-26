@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 interface TierInfo {
   key: string;
@@ -82,7 +83,7 @@ const accentColors = {
 export default function TrustTiers() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-4" role="list">
@@ -94,7 +95,7 @@ export default function TrustTiers() {
           <div
             key={tier.key}
             role="listitem"
-            className={`group relative rounded-2xl p-5 transition-all duration-300 cursor-pointer text-left elevation-2 ${colors.bg} ${colors.border} hover:elevation-3`}
+            className={`group relative rounded-2xl p-5 transition-all duration-300 cursor-pointer text-start elevation-2 ${colors.bg} ${colors.border} hover:elevation-3`}
             style={{
               borderColor: isExpanded ? `var(--color-${tier.accent})` : undefined,
               boxShadow: isExpanded ? `0 0 20px var(--color-${tier.accent})` : undefined,
@@ -105,7 +106,7 @@ export default function TrustTiers() {
               aria-expanded={isExpanded}
               aria-controls={`tier-perks-${tier.key}`}
               aria-label={`${t(tier.nameEn, tier.nameAr)} tier — ${tier.xp} XP — ${t(tier.descEn, tier.descAr)}`}
-              className="w-full text-left"
+              className="w-full text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue rounded-xl"
             >
               <div
                 className="w-12 h-12 rounded-xl mx-auto mb-3 flex items-center justify-center border transition-all duration-300"
@@ -119,7 +120,7 @@ export default function TrustTiers() {
               </div>
 
               <h3 className="text-sm font-bold text-surface mb-1">{t(tier.nameEn, tier.nameAr)}</h3>
-              <span className="text-[11px] font-mono block mb-2 ${colors.text}">
+              <span className={`text-[11px] font-mono block mb-2 ${colors.text}`}>
                 {tier.xp} XP
               </span>
               <p className="text-[11px] text-subtle leading-relaxed">{t(tier.descEn, tier.descAr)}</p>
@@ -139,9 +140,9 @@ export default function TrustTiers() {
                 role="region"
                 aria-label={`${t(tier.nameEn, tier.nameAr)} perks`}
               >
-                {(language === "en" ? tier.perksEn : tier.perksAr).map((perk) => (
+                {(pickLocale(language, { en: tier.perksEn, ar: tier.perksAr })).map((perk) => (
                   <div key={perk} className="flex items-center gap-2 text-[10px] font-mono text-subtle">
-                    <span className="w-1 h-1 rounded-full ${colors.text}" />
+                    <span className={`w-1.5 h-1.5 rounded-full bg-current ${colors.text}`} />
                     {perk}
                   </div>
                 ))}

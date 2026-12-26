@@ -6,10 +6,11 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Shield, Globe, Cpu } from "lucide-react";
 import RoadmapTimeline from "@/components/ui/RoadmapTimeline";
+import { pickLocale } from "@/i18n";
 
 export default function AboutPage() {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   return (
     <main id="main-content" className="min-h-screen bg-grid relative pb-20">

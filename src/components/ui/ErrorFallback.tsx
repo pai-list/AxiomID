@@ -1,6 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 interface ErrorFallbackProps {
   error?: Error | null;
@@ -11,7 +12,7 @@ interface ErrorFallbackProps {
 
 export function ErrorFallback({ error, resetErrorBoundary, title, message }: ErrorFallbackProps) {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   return (
     <div role="alert" className="flex flex-col items-center justify-center gap-4 p-8 text-center">

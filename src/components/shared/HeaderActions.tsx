@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useWallet } from "@/app/context/wallet-context";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 import LanguageToggle from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { PiConnectFallbackModal } from "@/components/PiConnectFallbackModal";
@@ -31,7 +32,13 @@ interface HeaderActionsProps {
  */
 export function HeaderActions({ showBack, showWallet, minimal, onConnect, isConnecting: externalConnecting }: HeaderActionsProps) {
   const { user, connectWallet, isConnecting: walletConnecting, isPiBrowser, logout } = useWallet();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const docsLabel = pickLocale(language, {
+    en: "Docs",
+    ar: "التوثيق",
+    zh: "文档",
+    hi: "दस्तावेज़",
+  });
   const [showPiFallback, setShowPiFallback] = useState(false);
   const connecting = externalConnecting ?? walletConnecting;
 
@@ -72,12 +79,12 @@ export function HeaderActions({ showBack, showWallet, minimal, onConnect, isConn
               </Link>
               <Link
                 href="/docs"
-                className="btn-ghost text-xs px-3 py-1.5 hidden sm:flex items-center gap-1.5 text-zinc-100 border-white/15 hover:text-cyan-300"
+                className="btn-ghost text-xs px-3 py-1.5 min-h-[40px] hidden sm:flex items-center gap-1.5 text-zinc-100 border-white/15 hover:text-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.584 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.417 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                 </svg>
-                Docs
+                {docsLabel}
               </Link>
               <button onClick={() => logout()} aria-label={t("logout")} className="btn-ghost text-xs px-3 py-1.5 hidden sm:flex items-center gap-1.5 text-zinc-100 border-white/15">
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -90,12 +97,12 @@ export function HeaderActions({ showBack, showWallet, minimal, onConnect, isConn
             <div className="flex items-center gap-2">
               <Link
                 href="/docs"
-                className="btn-ghost text-xs px-3 py-1.5 hidden sm:flex items-center gap-1.5 text-zinc-100 border-white/15 hover:text-cyan-300"
+                className="btn-ghost text-xs px-3 py-1.5 min-h-[40px] hidden sm:flex items-center gap-1.5 text-zinc-100 border-white/15 hover:text-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.584 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.417 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                 </svg>
-                Docs
+                {docsLabel}
               </Link>
               <Link href="/dashboard" prefetch={false} className="btn-ghost text-xs px-3 sm:px-4 py-2 text-zinc-100 border-white/15">
                 {t("nav_dashboard")}

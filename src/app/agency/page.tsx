@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "https://www.axiomid.app/api/og?title=AI%20Agency%20%E2%80%94%20Live%20Orchestration&domain=agency.axiomid.app",
+        url: "https://axiomid.app/api/og?title=AI%20Agency%20%E2%80%94%20Live%20Orchestration&domain=agency.axiomid.app",
         width: 1200,
         height: 630,
         alt: "AI Agency — Live Autonomous Orchestration Studio",

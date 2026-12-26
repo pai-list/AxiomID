@@ -37,13 +37,13 @@ export function BrandStrip() {
   return (
     <footer
       suppressHydrationWarning
-      className="hidden md:block fixed bottom-4 right-6 z-20 px-3 py-1.5 pointer-events-none"
+      className="hidden md:block fixed bottom-4 end-6 z-20 px-3 py-1.5 pointer-events-none"
       dir={dir}
       role="contentinfo"
       aria-label={t("technology_partners")}
     >
       <div className="mx-auto max-w-5xl flex flex-col items-center sm:items-end gap-1.5">
-        <p suppressHydrationWarning className="text-[10px] font-mono text-white/40 tracking-wider uppercase">
+        <p suppressHydrationWarning className="text-[10px] font-mono text-white/65 tracking-wider uppercase">
           {t("built_on")}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-4 pointer-events-auto">
@@ -53,7 +53,7 @@ export function BrandStrip() {
               href={p.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-6 w-6 items-center justify-center rounded transition-opacity hover:opacity-70 focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+              className="flex h-8 w-8 items-center justify-center rounded transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
               aria-label={p.alt}
             >
               <Image src={p.src} alt={p.alt} width={24} height={24} className="object-contain" unoptimized />

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 import type { Route } from "next";
 import { HeaderActions } from "@/components/shared/HeaderActions";
 
@@ -24,7 +25,7 @@ interface HeaderProps {
  * @returns The dashboard header element
  */
 export function Header({ pathname, navItems }: HeaderProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   return (
     <header
@@ -51,7 +52,12 @@ export function Header({ pathname, navItems }: HeaderProps) {
                 {t("dashboard_title")}
               </h1>
               <p className="text-[10px] font-mono hidden sm:block" style={{ color: "var(--text-muted)" }}>
-                Agent Identity Layer v1.0.0
+                {pickLocale(language, {
+                  en: "Agent Identity Layer v1.0.0",
+                  ar: "طبقة هوية الوكيل v1.0.0",
+                  zh: "代理身份层 v1.0.0",
+                  hi: "एजेंट पहचान परत v1.0.0",
+                })}
               </p>
             </div>
           </div>

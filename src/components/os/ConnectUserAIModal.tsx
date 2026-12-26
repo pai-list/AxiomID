@@ -366,7 +366,7 @@ export function ConnectUserAIModal({
         </div>
 
         <div className="relative flex items-center">
-          <Key className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-white/40" />
+          <Key className="pointer-events-none absolute start-3 h-3.5 w-3.5 text-white/55" />
           <input
             id="user-ai-key-input"
             data-testid="user-ai-key-input"
@@ -375,7 +375,7 @@ export function ConnectUserAIModal({
             onChange={(e) => setApiKeyInput(e.target.value)}
             placeholder={meta.keyPlaceholder}
             autoComplete="off"
-            className="w-full rounded-xl border border-white/15 bg-black/70 py-2 pl-9 pr-10 font-mono text-xs text-white placeholder:text-white/35 focus:border-cyan-400/60 focus:outline-none"
+            className="w-full rounded-xl border border-white/15 bg-black/70 py-2 ps-9 pe-10 font-mono text-xs text-white placeholder:text-white/45 focus:border-cyan-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           />
           <button
             type="button"

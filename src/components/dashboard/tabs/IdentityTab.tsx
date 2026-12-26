@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import nextDynamic from "next/dynamic";
 import { StampBoard } from "@/components/StampBoard";
 import { KYAVerificationCard } from "@/components/dashboard/KYAVerificationCard";
+import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 import type { User } from "@/app/context/wallet-types";
 
 const InteractivePassportCard = nextDynamic(
@@ -24,14 +26,32 @@ interface IdentityTabProps {
  */
 export function IdentityTab({ user, claimAction, claimKya, connectWallet }: IdentityTabProps) {
   const router = useRouter();
+  const { language } = useLanguage();
+  const handleOpenPassport = () => {
+    router.push(`/passport/${user.piUsername || user.walletAddress}`);
+  };
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5">
           <div
-            className="relative group cursor-pointer"
-            onClick={() => router.push(`/passport/${user.piUsername || user.walletAddress}`)}
+            role="button"
+            tabIndex={0}
+            aria-label={pickLocale(language, {
+              en: "View Passport",
+              ar: "عرض الجواز",
+              zh: "查看护照",
+              hi: "पासपोर्ट देखें",
+            })}
+            className="relative group cursor-pointer rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
+            onClick={handleOpenPassport}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleOpenPassport();
+              }
+            }}
           >
             <InteractivePassportCard
               user={{
@@ -46,7 +66,12 @@ export function IdentityTab({ user, claimAction, claimKya, connectWallet }: Iden
             />
             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-3xl flex items-center justify-center pointer-events-none">
               <span className="text-xs font-mono text-white tracking-widest uppercase bg-black/60 px-3 py-1.5 rounded-lg border border-glass-hover">
-                View Passport
+                {pickLocale(language, {
+                  en: "View Passport",
+                  ar: "عرض الجواز",
+                  zh: "查看护照",
+                  hi: "पासपोर्ट देखें",
+                })}
               </span>
             </div>
           </div>

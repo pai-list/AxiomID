@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 interface TrustEntry {
   date: string;
@@ -16,8 +18,21 @@ interface TrustHistoryGraphProps {
  * Simple SVG, no external dependencies. Ponytail: native SVG over chart library.
  */
 export function TrustHistoryGraph({ username }: TrustHistoryGraphProps) {
+  const { language } = useLanguage();
   const [data, setData] = useState<TrustEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const title = pickLocale(language, {
+    en: "Trust History",
+    ar: "سجل الثقة",
+    zh: "信任历史",
+    hi: "विश्वास इतिहास",
+  });
+  const dateLocale = pickLocale(language, {
+    en: "en-US",
+    ar: "ar-SA",
+    zh: "zh-CN",
+    hi: "hi-IN",
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -37,7 +52,7 @@ export function TrustHistoryGraph({ username }: TrustHistoryGraphProps) {
   if (loading) {
     return (
       <div className="bento-card p-5">
-        <h3 className="text-xs uppercase tracking-wider font-semibold text-faint mb-4">Trust History</h3>
+        <h3 className="text-xs uppercase tracking-wider font-semibold text-faint mb-4">{title}</h3>
         <div className="h-32 flex items-center justify-center">
           <div className="h-4 bg-glass rounded animate-pulse w-1/2" />
         </div>
@@ -48,8 +63,15 @@ export function TrustHistoryGraph({ username }: TrustHistoryGraphProps) {
   if (data.length === 0) {
     return (
       <div className="bento-card p-5">
-        <h3 className="text-xs uppercase tracking-wider font-semibold text-faint mb-4">Trust History</h3>
-        <p className="text-xs font-mono text-faint text-center py-8">No trust history yet</p>
+        <h3 className="text-xs uppercase tracking-wider font-semibold text-faint mb-4">{title}</h3>
+        <p className="text-xs font-mono text-faint text-center py-8">
+          {pickLocale(language, {
+            en: "No trust history yet",
+            ar: "لا يوجد سجل ثقة بعد",
+            zh: "暂无信任历史",
+            hi: "अभी तक कोई विश्वास इतिहास नहीं",
+          })}
+        </p>
       </div>
     );
   }
@@ -76,7 +98,7 @@ export function TrustHistoryGraph({ username }: TrustHistoryGraphProps) {
 
   return (
     <div className="bento-card p-5">
-      <h3 className="text-xs uppercase tracking-wider font-semibold text-faint mb-4">Trust History</h3>
+      <h3 className="text-xs uppercase tracking-wider font-semibold text-faint mb-4">{title}</h3>
       <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="w-full h-auto">
         {/* Grid lines */}
         {[0, 0.25, 0.5, 0.75, 1].map((pct) => {
@@ -122,7 +144,7 @@ export function TrustHistoryGraph({ username }: TrustHistoryGraphProps) {
             fontFamily="monospace"
             fill="rgba(255,255,255,0.3)"
           >
-            {new Date(data[i].date).toLocaleDateString("en", { month: "short", day: "numeric" })}
+            {new Date(data[i].date).toLocaleDateString(dateLocale, { month: "short", day: "numeric" })}
           </text>
         ))}
       </svg>

@@ -240,13 +240,13 @@ describe("DesktopTaskbar — live clock and CPU telemetry", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    const button = screen.getByRole("button");
+    const button = screen.getByRole("button", { name: "System time" });
     expect(button.firstElementChild?.textContent).toMatch(/^\d{2}:\d{2} (AM|PM)$/);
     expect(button.lastElementChild?.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
     act(() => {
       jest.advanceTimersByTime(30000);
     });
-    expect(screen.getByRole("button").textContent).toMatch(/\d{2}:\d{2} (AM|PM)/);
+    expect(screen.getByRole("button", { name: "System time" }).textContent).toMatch(/\d{2}:\d{2} (AM|PM)/);
     expect(screen.getByRole("navigation")).toBeInTheDocument();
   });
 
@@ -256,16 +256,17 @@ describe("DesktopTaskbar — live clock and CPU telemetry", () => {
       await Promise.resolve();
     });
     const launcher = screen.getByLabelText("Aura App Launcher");
+    expect(launcher.tagName).toBe("BUTTON");
     expect(launcher).toHaveAttribute("aria-expanded", "false");
 
-    fireEvent.keyDown(launcher, { key: "Enter" });
+    fireEvent.click(launcher);
     expect(launcher).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("menu", { name: "PAI Ecosystem Launchers" })).toBeInTheDocument();
 
     fireEvent.keyDown(launcher, { key: "Escape" });
     expect(launcher).toHaveAttribute("aria-expanded", "false");
 
-    fireEvent.keyDown(launcher, { key: " " });
+    fireEvent.click(launcher);
     expect(launcher).toHaveAttribute("aria-expanded", "true");
 
     fireEvent.mouseDown(document.body);

@@ -28,6 +28,7 @@ import { PiConnectFallbackModal } from "@/components/PiConnectFallbackModal";
 import { ConnectStep } from "@/components/claim/ConnectStep";
 import { VerifyStep } from "@/components/claim/VerifyStep";
 import { DeployStep, type DelegatedPassportInfo } from "@/components/claim/DeployStep";
+import { pickLocale } from "@/i18n";
 
 
 const steps = [
@@ -117,7 +118,7 @@ export default function ClaimPage() {
   const { language } = useLanguage();
 
   const t = (en: string, ar: string, zh: string, hi?: string) =>
-    language === "en" ? en : language === "ar" ? ar : language === "zh" ? zh : (hi ?? en);
+    pickLocale(language, { en, ar, zh, hi });
 
 
   const nextStep = () => {

@@ -320,14 +320,11 @@ export function DesktopTaskbar() {
         role="navigation"
         aria-label={t("aura_os")}
       >
-        <div
-          tabIndex={0}
+        <button
+          type="button"
           onClick={() => setLauncherOpen(!launcherOpen)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              setLauncherOpen((open) => !open);
-            } else if (e.key === "Escape") {
+            if (e.key === "Escape") {
               setLauncherOpen(false);
             }
           }}
@@ -341,7 +338,7 @@ export function DesktopTaskbar() {
           <svg viewBox="0 0 24 24" className="absolute h-3.5 w-3.5 sm:h-4 sm:w-4 text-cyan-300" aria-hidden="true">
             <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
           </svg>
-        </div>
+        </button>
 
         <div className="hidden sm:block h-8 w-px bg-white/15 shrink-0" aria-hidden="true" />
         {(() => {
@@ -418,7 +415,7 @@ export function DesktopTaskbar() {
                             handleActivate();
                           }
                         }}
-                        className="inline-flex cursor-pointer items-center gap-1.5 py-1.5 pl-2.5 pr-2 font-sans text-[11px] font-medium whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-l-2xl"
+                        className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 py-1.5 ps-2.5 pe-2 font-sans text-[11px] font-medium whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-s-2xl"
                       >
                         <SubdomainIcon id={appId} scope="taskbar" className="h-4 w-4 shrink-0" />
                         <span className="max-w-[84px] sm:max-w-[120px] truncate">{label}</span>
@@ -430,9 +427,9 @@ export function DesktopTaskbar() {
                           aria-label={`${sectionLabels.closeApp} ${label}`}
                           title={`${sectionLabels.closeApp} ${label}`}
                           onClick={() => auraWindows.closeWindow(appId)}
-                          className="mr-1 inline-flex h-5 w-5 items-center justify-center rounded-full text-white/45 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                          className="me-1 inline-flex h-7 w-7 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                         >
-                          <X className="h-3 w-3" aria-hidden="true" />
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       )}
                       {/* macOS Dock Running Dot */}
@@ -457,7 +454,7 @@ export function DesktopTaskbar() {
                   aria-label={sectionLabels.showDesktop}
                   title={sectionLabels.showDesktop}
                   onClick={() => auraWindows.minimizeAllWindows()}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-white/70 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                  className="inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                 >
                   <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -468,8 +465,8 @@ export function DesktopTaskbar() {
         <div className="hidden sm:block h-8 w-px bg-white/15 shrink-0" aria-hidden="true" />
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div
-            tabIndex={0}
+          <button
+            type="button"
             aria-label="Cycle display language"
             data-testid="taskbar-lang-cycle"
             onClick={() => {
@@ -477,19 +474,11 @@ export function DesktopTaskbar() {
               const next = LANG_ORDER[(idx + 1) % LANG_ORDER.length];
               setLanguage(next);
             }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                const idx = LANG_ORDER.indexOf(language);
-                const next = LANG_ORDER[(idx + 1) % LANG_ORDER.length];
-                setLanguage(next);
-              }
-            }}
-            className="flex h-9 sm:h-10 cursor-pointer items-center gap-1 sm:gap-1.5 rounded-xl bg-white/[0.06] px-2 sm:px-2.5 text-[11px] sm:text-xs font-sans font-medium uppercase text-white/80 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="flex h-10 min-w-[44px] cursor-pointer items-center justify-center gap-1 sm:gap-1.5 rounded-xl bg-white/[0.06] px-2.5 text-[11px] sm:text-xs font-sans font-medium uppercase text-white/85 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           >
             <Globe className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
             <span>{(language || "en").toUpperCase()}</span>
-          </div>
+          </button>
           <div className="hidden sm:flex h-9 sm:h-10 items-center gap-1.5 sm:gap-2 rounded-xl bg-emerald-400/10 border border-emerald-400/20 px-2 sm:px-3 transition-colors hover:bg-emerald-400/15">
             <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${cpu === "OFFLINE" ? "bg-rose-400" : "bg-emerald-400 animate-pulse"}`} aria-hidden="true" />
             <span className="text-[11px] sm:text-xs font-mono font-medium text-emerald-300 whitespace-nowrap">

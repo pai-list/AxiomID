@@ -6,6 +6,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { useLanguage } from "../context/language-context";
 import { StatusSkeleton } from "@/components/skeletons/StatusSkeleton";
+import { Radio, XCircle } from "lucide-react";
 
 interface ServiceCheck {
   name: string;
@@ -114,7 +115,7 @@ export default function StatusPage() {
         ) : error ? (
           <div className="glass-card p-12 text-center">
             <div className="w-16 h-16 rounded-2xl bg-red-500/20 flex items-center justify-center mx-auto mb-4">
-              <span className="text-2xl">❌</span>
+              <XCircle className="w-8 h-8 text-red-400" aria-hidden="true" />
             </div>
             <h2 className="text-xl font-bold text-surface mb-2">{t("status_unable_load")}</h2>
             <p className="text-subtle">{t("status_could_not_fetch")}</p>
@@ -123,7 +124,7 @@ export default function StatusPage() {
         ) : data?.stats && data.stats.registeredAgents === 0 ? (
           <div className="glass-card p-12 text-center">
             <div className="w-16 h-16 rounded-2xl bg-electric-blue/10 flex items-center justify-center mx-auto mb-4 border border-electric-blue/20">
-              <span className="text-2xl">📡</span>
+              <Radio className="w-8 h-8 text-electric-blue" aria-hidden="true" />
             </div>
             <h2 className="text-xl font-bold text-surface mb-2">{t("status_no_data")}</h2>
             <p className="text-subtle">{t("status_no_data_desc")}</p>

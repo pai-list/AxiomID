@@ -82,7 +82,7 @@ export function StatusBar() {
   return (
     <header
       suppressHydrationWarning
-      className="fixed top-0 left-0 right-0 z-50 h-11 px-2.5 sm:px-4 flex items-center pointer-events-none"
+      className="fixed top-0 inset-x-0 z-50 h-11 px-2.5 sm:px-4 flex items-center pointer-events-none"
       dir={dir}
       role="banner"
       aria-label={t("aura_os")}

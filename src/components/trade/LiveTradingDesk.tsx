@@ -625,7 +625,7 @@ export function LiveTradingDesk() {
               type="button"
               data-testid={`trade-ticker-${sym}`}
               onClick={() => setSymbol(sym)}
-              className={`flex min-w-[136px] shrink-0 flex-col items-start gap-1 rounded-2xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+              className={`flex min-w-[136px] shrink-0 flex-col items-start gap-1 rounded-2xl border px-3 py-2.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                 selected
                   ? "border-cyan-400/60 bg-cyan-500/15"
                   : "border-white/10 bg-[#0d1323]/75 hover:border-white/25 hover:bg-white/[0.06]"
@@ -802,7 +802,7 @@ export function LiveTradingDesk() {
               >
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 right-0 bg-rose-500/15"
+                  className="pointer-events-none absolute inset-y-0 end-0 bg-rose-500/15"
                   style={{ width: `${Math.min(100, (lvl.size / maxDepth) * 100)}%` }}
                 />
                 <span className="relative text-rose-300">{formatPrice(lvl.price)}</span>
@@ -826,7 +826,7 @@ export function LiveTradingDesk() {
               >
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 right-0 bg-emerald-500/15"
+                  className="pointer-events-none absolute inset-y-0 end-0 bg-emerald-500/15"
                   style={{ width: `${Math.min(100, (lvl.size / maxDepth) * 100)}%` }}
                 />
                 <span className="relative text-emerald-300">{formatPrice(lvl.price)}</span>

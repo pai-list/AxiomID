@@ -2,6 +2,7 @@
 
 import { useLanguage } from "@/app/context/language-context";
 import { Shield, Fingerprint, Cpu, UserCheck, Wallet, Globe } from "lucide-react";
+import { pickLocale } from "@/i18n";
 
 /**
  * Renders side-by-side static cards representing Human and Agent identities.
@@ -9,7 +10,7 @@ import { Shield, Fingerprint, Cpu, UserCheck, Wallet, Globe } from "lucide-react
  */
 export default function HeroCards() {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   return (
     <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-6 relative z-10">

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/app/context/language-context";
 import { parsePiSignInCallback, fetchPiUser } from "@/lib/pi-signin";
+import { pickLocale } from "@/i18n";
 
 /**
  * Completes the Pi sign-in callback flow.
@@ -12,7 +13,7 @@ import { parsePiSignInCallback, fetchPiUser } from "@/lib/pi-signin";
  */
 export default function PiSignInCallbackPage() {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
   const [status, setStatus] = useState<"processing" | "error">("processing");
   const [error, setError] = useState<string>("");
 

@@ -402,13 +402,13 @@ const ECOSYSTEM_PORTALS: ReadonlyArray<{
   {
     id: "claim",
     host: "axiomid.app/claim",
-    href: "https://www.axiomid.app/claim",
+    href: "https://axiomid.app/claim",
     labels: { en: "Claim Sovereign DID", ar: "إصدار هوية DID", zh: "申领主权 DID", hi: "DID प्राप्त करें" },
   },
   {
     id: "desktop",
-    host: "www.axiomid.app",
-    href: "https://www.axiomid.app",
+    host: "axiomid.app",
+    href: "https://axiomid.app",
     labels: { en: "AuraOS Desktop", ar: "سطح مكتب AuraOS", zh: "AuraOS 桌面", hi: "AuraOS डेस्कटॉप" },
   },
 ];
@@ -1218,7 +1218,7 @@ export function AgencyPageShell() {
       <StatusBar />
       <div className="mx-auto mb-3 max-w-6xl">
         <a
-          href="https://www.axiomid.app"
+          href="https://axiomid.app"
           className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1 font-mono text-[11px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

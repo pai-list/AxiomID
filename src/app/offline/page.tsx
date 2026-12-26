@@ -4,12 +4,14 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { WifiOff, RefreshCw, ShieldAlert } from "lucide-react";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 export default function OfflinePage() {
   const { language } = useLanguage();
   const [retryCount, setRetryCount] = useState(0);
 
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string, zh: string, hi: string) =>
+    pickLocale(language, { en, ar, zh, hi });
 
   const handleRetry = () => {
     setRetryCount(prev => prev + 1);
@@ -37,31 +39,34 @@ export default function OfflinePage() {
         </div>
 
         <h1 className="text-3xl font-bold mb-4 bg-gradient-to-r from-white via-electric-blue to-neon-green bg-clip-text text-transparent">
-          {t("Sovereign Connection Lost", "انقطع الاتصال السيادي")}
+          {t("Sovereign Connection Lost", "انقطع الاتصال السيادي", "主权连接已断开", "संप्रभु कनेक्शन टूट गया")}
         </h1>
         
-        <p className="text-white/50 mb-10 font-mono text-sm leading-relaxed">
+        <p className="text-slate-300 mb-10 font-mono text-sm leading-relaxed">
           {t(
             "Your identity is secure on-chain, but your bridge to the Axiom network is temporarily offline.",
-            "هويتك مؤمنة على السلسلة، ولكن جسرك إلى شبكة Axiom غير متصل مؤقتاً."
+            "هويتك مؤمنة على السلسلة، ولكن جسرك إلى شبكة Axiom غير متصل مؤقتاً.",
+            "您的身份已在链上安全保存，但与 Axiom 网络的桥接暂时离线。",
+            "आपकी पहचान ऑन-चेन सुरक्षित है, लेकिन Axiom नेटवर्क से आपका ब्रिज अस्थायी रूप से ऑफ़लाइन है।"
           )}
         </p>
 
         <div className="flex flex-col gap-4">
           <button
+            type="button"
             onClick={handleRetry}
-            className="group relative px-6 py-3 bg-white text-black font-bold rounded-xl overflow-hidden transition-all hover:scale-105 active:scale-95"
+            className="group relative min-h-[48px] px-6 py-3 bg-white text-black font-bold rounded-xl overflow-hidden transition-all hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue"
           >
             <div className="absolute inset-0 bg-gradient-to-r from-electric-blue to-neon-green opacity-0 group-hover:opacity-100 transition-opacity" />
             <span className="relative z-10 flex items-center justify-center gap-2 group-hover:text-white">
-              <RefreshCw className={`w-4 h-4 ${retryCount > 0 ? "animate-spin" : ""}`} />
-              {t("Re-establish Bridge", "إعادة إنشاء الجسر")}
+              <RefreshCw className={`w-4 h-4 ${retryCount > 0 ? "animate-spin" : ""}`} aria-hidden="true" />
+              {t("Re-establish Bridge", "إعادة إنشاء الجسر", "重新建立连接", "कनेक्शन पुनः स्थापित करें")}
             </span>
           </button>
           
-          <div className="flex items-center justify-center gap-2 text-white/30 text-[10px] font-mono">
-            <ShieldAlert className="w-3 h-3" />
-            <span>{t("Local identity cached", "الهوية المحلية مخزنة مؤقتاً")}</span>
+          <div className="flex items-center justify-center gap-2 text-white/65 text-[11px] font-mono">
+            <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t("Local identity cached", "الهوية المحلية مخزنة مؤقتاً", "本地身份已缓存", "स्थानीय पहचान कैश की गई है")}</span>
           </div>
         </div>
       </motion.div>

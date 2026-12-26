@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { SkillsCard } from "@/components/dashboard/SkillsCard";
 import { PublishSkillForm } from "@/components/dashboard/PublishSkillForm";
 import { SoulBadge } from "@/components/marketplace/SoulBadge";
+import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 import type { SoulPrincipleKey } from "@/lib/soul-principles";
 
 interface Skill {
@@ -24,6 +26,7 @@ interface Skill {
  * Fetches marketplace skills from existing /api/skills endpoint.
  */
 export function SkillsTab() {
+  const { language } = useLanguage();
   const [skills, setSkills] = useState<Skill[]>([]);
   const [loading, setLoading] = useState(true);
   const [showPublish, setShowPublish] = useState(false);
@@ -53,7 +56,7 @@ export function SkillsTab() {
       {/* Marketplace browse — simple card grid */}
       <div className="bento-card p-5">
         <h3 className="text-xs uppercase tracking-wider font-semibold text-faint mb-4">
-          Marketplace
+          {pickLocale(language, { en: "Marketplace", ar: "السوق", zh: "技能市场", hi: "मार्केटप्लेस" })}
         </h3>
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -65,7 +68,14 @@ export function SkillsTab() {
             ))}
           </div>
         ) : skills.length === 0 ? (
-          <p className="text-xs text-faint text-center py-4">No skills available yet</p>
+          <p className="text-xs text-faint text-center py-4">
+            {pickLocale(language, {
+              en: "No skills available yet",
+              ar: "لا توجد مهارات متاحة بعد",
+              zh: "暂无可用技能",
+              hi: "अभी तक कोई कौशल उपलब्ध नहीं है",
+            })}
+          </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {skills.map((skill) => (
@@ -90,10 +100,18 @@ export function SkillsTab() {
       {/* Publish — reuse existing PublishSkillForm */}
       <div className="bento-card p-5">
         <button
+          type="button"
           onClick={() => setShowPublish(!showPublish)}
-          className="text-xs font-mono text-axiom-purple hover:text-axiom-purple/80 transition-colors"
+          className="min-h-[40px] px-2 text-xs font-mono text-axiom-purple hover:text-axiom-purple/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-axiom-purple rounded"
         >
-          {showPublish ? "Close" : "Publish a Skill →"}
+          {showPublish
+            ? pickLocale(language, { en: "Close", ar: "إغلاق", zh: "关闭", hi: "बंद करें" })
+            : pickLocale(language, {
+                en: "Publish a Skill →",
+                ar: "نشر مهارة ←",
+                zh: "发布技能 →",
+                hi: "कौशल प्रकाशित करें →",
+              })}
         </button>
         {showPublish && (
           <div className="mt-4">

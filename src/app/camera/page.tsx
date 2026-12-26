@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "https://www.axiomid.app/api/og?title=AI%20Camera%20%E2%80%94%2024%20Pro%20Filters&domain=camera.axiomid.app",
+        url: "https://axiomid.app/api/og?title=AI%20Camera%20%E2%80%94%2024%20Pro%20Filters&domain=camera.axiomid.app",
         width: 1200,
         height: 630,
         alt: "AI Camera — 24 Pro Filters & Nano Banana Studio",

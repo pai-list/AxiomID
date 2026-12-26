@@ -209,12 +209,22 @@ export function StampBoard({ user, claimAction, connectWallet }: StampBoardProps
         {claimedCount === 0 && (
           <div className="bento-card p-6 mb-4 border border-neon-green/20 bg-neon-green/5 text-center">
             <p className="text-sm font-bold text-neon-green font-mono">
-              {language === "en" ? "Be the first Pioneer!" : "كن أول رائد!"}
+              {language === "ar"
+                ? "كن أول رائد!"
+                : language === "zh"
+                  ? "成为首位先锋！"
+                  : language === "hi"
+                    ? "पहले पायनियर बनें!"
+                    : "Be the first Pioneer!"}
             </p>
             <p className="text-xs text-faint mt-2">
-              {language === "en"
-                ? "Start earning stamps and XP by connecting your accounts and completing actions."
-                : "ابدأ في جني الطوابع والخبرة من خلال ربط حساباتك وإنجاز العمليات."}
+              {language === "ar"
+                ? "ابدأ في جني الطوابع والخبرة من خلال ربط حساباتك وإنجاز العمليات."
+                : language === "zh"
+                  ? "通过连接账户并完成操作来赚取印章和 XP。"
+                  : language === "hi"
+                    ? "अपने खाते जोड़कर और कार्य पूरा करके स्टैम्प व XP कमाना शुरू करें।"
+                    : "Start earning stamps and XP by connecting your accounts and completing actions."}
             </p>
           </div>
         )}

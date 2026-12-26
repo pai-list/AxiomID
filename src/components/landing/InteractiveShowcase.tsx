@@ -4,13 +4,14 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Fingerprint, Brain, Zap, Shield, Globe, TerminalSquare, Search, Lock, Code2 } from "lucide-react";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 type TabId = 'roadmap' | 'architecture' | 'capsule';
 
 export default function InteractiveShowcase() {
   const [activeTab, setActiveTab] = useState<TabId>('roadmap');
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   const tabs = [
     { id: 'roadmap' as TabId, label: t('Protocol Roadmap', 'خارطة طريق البروتوكول'), icon: <Globe className="w-4 h-4" /> },

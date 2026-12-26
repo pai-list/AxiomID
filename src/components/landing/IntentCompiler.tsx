@@ -7,6 +7,7 @@ import { useLanguage } from "@/app/context/language-context";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mic, MicOff, Terminal, ArrowRight } from "lucide-react";
 import { compileIntent } from "@/lib/intent-compiler";
+import { pickLocale } from "@/i18n";
 
 interface PipelineState {
   parsed: string | null;
@@ -28,7 +29,7 @@ type SpeechRecognitionConstructor = new () => {
 
 export default function IntentCompiler() {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   const [input, setInput] = useState("");
   const [pipeline, setPipeline] = useState<PipelineState>({ parsed: null, matched: null });

@@ -56,7 +56,7 @@ export async function startOpenRouterOAuth(
 ): Promise<string> {
   const verifier = generateCodeVerifier();
   const challenge = await computeCodeChallenge(verifier);
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://www.axiomid.app";
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://axiomid.app";
   const callbackUrl = new URL(callbackPath, origin).toString();
   const authUrl = buildOpenRouterAuthUrl(callbackUrl, challenge);
 

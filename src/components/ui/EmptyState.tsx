@@ -2,6 +2,7 @@
 
 import { Sparkles } from "lucide-react";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 interface EmptyStateProps {
   title: string;
@@ -18,7 +19,7 @@ interface EmptyStateProps {
 
 export function EmptyState({ title, titleAr, desc, descAr, action, icon }: EmptyStateProps) {
   const { language } = useLanguage();
-  const t = (en: string, ar?: string) => (language === "en" ? en : ar ?? en);
+  const t = (en: string, ar?: string) => pickLocale(language, { en, ar: ar ?? en });
 
   return (
     <div className="flex flex-col items-center py-16 text-center">

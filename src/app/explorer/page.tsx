@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useLanguage } from "../context/language-context";
+import { pickLocale } from "@/i18n";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Bot, Users, Ticket, Zap } from "lucide-react";
@@ -79,12 +80,20 @@ export default function ExplorerPage() {
           <div className="relative z-10">
             <span className="stitch-badge mb-3">PROTOCOL EXPLORER</span>
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-surface">
-              {language === "en" ? "Live Identity Ledger" : "مستكشف الهوية المباشر"}
+              {pickLocale(language, {
+                en: "Live Identity Ledger",
+                ar: "مستكشف الهوية المباشر",
+                zh: "实时身份账本",
+                hi: "लाइव पहचान लेज़र",
+              })}
             </h1>
             <p className="text-xs sm:text-sm text-faint mt-1 max-w-xl">
-              {language === "en" 
-                ? "Audit the cryptographic state of registered agents, verifiable credentials, and decentralized identifiers anchored to the Stellar and Pi networks."
-                : "تحقق من الحالة التشفيرية للعملاء المسجلين والشهادات القابلة للتحقق والهويات اللامركزية المرتبطة بشبكتي Stellar و Pi."}
+              {pickLocale(language, {
+                en: "Audit the cryptographic state of registered agents, verifiable credentials, and decentralized identifiers anchored to the Stellar and Pi networks.",
+                ar: "تحقق من الحالة التشفيرية للعملاء المسجلين والشهادات القابلة للتحقق والهويات اللامركزية المرتبطة بشبكتي Stellar و Pi.",
+                zh: "审计锚定在 Stellar 与 Pi 网络上的已注册代理、可验证凭证和去中心化标识符的加密状态。",
+                hi: "Stellar और Pi नेटवर्क से जुड़े पंजीकृत एजेंटों, सत्यापन योग्य क्रेडेंशियल और DID की क्रिप्टोग्राफ़िक स्थिति का ऑडिट करें।",
+              })}
             </p>
           </div>
           <div className="flex-shrink-0 glass-card px-4 py-2 rounded-xl text-[10px] font-mono text-faint relative z-10">
@@ -115,14 +124,24 @@ export default function ExplorerPage() {
             <div className="w-14 h-14 rounded-2xl glass-card flex items-center justify-center mx-auto mb-4 border border-electric-blue/20">
               <Bot className="w-7 h-7 text-electric-blue" />
             </div>
-            <h3 className="text-sm font-bold text-surface mb-1">{language === "en" ? "No Agents Registered Yet" : "لم يتم تسجيل عملاء بعد"}</h3>
+            <h3 className="text-sm font-bold text-surface mb-1">
+              {pickLocale(language, {
+                en: "No Agents Registered Yet",
+                ar: "لم يتم تسجيل عملاء بعد",
+                zh: "尚未注册任何代理",
+                hi: "अभी तक कोई एजेंट पंजीकृत नहीं",
+              })}
+            </h3>
             <p className="text-xs text-faint font-mono max-w-sm mx-auto">
-              {language === "en" 
-                ? "The protocol is live. Be the first pioneer to register an agent and appear on the explorer."
-                : "البروتوكول مباشر. كن أول رائد يسجل عميلاً ويظهر على المستكشف."}
+              {pickLocale(language, {
+                en: "The protocol is live. Be the first pioneer to register an agent and appear on the explorer.",
+                ar: "البروتوكول مباشر. كن أول رائد يسجل عميلاً ويظهر على المستكشف.",
+                zh: "协议已上线。成为首位注册代理并出现在浏览器中的先锋。",
+                hi: "प्रोटोकॉल लाइव है। एजेंट पंजीकृत करने वाले पहले पायनियर बनें।",
+              })}
             </p>
             <a href="/dashboard" className="inline-flex items-center gap-2 mt-4 px-6 py-3 text-sm font-semibold rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/30 transition-all">
-              {language === "en" ? "Launch App" : "ابدأ الآن"}
+              {pickLocale(language, { en: "Launch App", ar: "ابدأ الآن", zh: "启动应用", hi: "ऐप शुरू करें" })}
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
             </a>
           </div>
@@ -163,7 +182,12 @@ export default function ExplorerPage() {
                 {/* Tier Distribution Bento */}
                 <div className="bento-card p-5">
                   <h3 className="text-xs font-bold font-mono text-faint uppercase tracking-widest mb-4">
-                    {language === "en" ? "Identity Tier Distribution" : "توزيع طبقات الهوية"}
+                    {pickLocale(language, {
+                      en: "Identity Tier Distribution",
+                      ar: "توزيع طبقات الهوية",
+                      zh: "身份等级分布",
+                      hi: "पहचान स्तर वितरण",
+                    })}
                   </h3>
                   <div className="space-y-3">
                     {[
@@ -192,7 +216,12 @@ export default function ExplorerPage() {
                 {/* Recent Payments Ledger */}
                 <div className="bento-card p-5">
                   <h3 className="text-xs font-bold font-mono text-faint uppercase tracking-widest mb-4">
-                    {language === "en" ? "Recent Payments Ledger" : "سجل المدفوعات الأخيرة"}
+                    {pickLocale(language, {
+                      en: "Recent Payments Ledger",
+                      ar: "سجل المدفوعات الأخيرة",
+                      zh: "近期支付账本",
+                      hi: "हाल के भुगतान लेज़र",
+                    })}
                   </h3>
                   {data.recentPayments.length > 0 ? (
                     <div className="space-y-3 max-h-[220px] overflow-y-auto pr-1">
@@ -218,8 +247,13 @@ export default function ExplorerPage() {
                       ))}
                     </div>
                   ) : (
-                    <div className="text-center py-8 text-xs font-mono text-zinc-600">
-                      {language === "en" ? "No payments found on ledger" : "لم يتم العثور على مدفوعات في السجل"}
+                    <div className="text-center py-8 text-xs font-mono text-zinc-400">
+                      {pickLocale(language, {
+                        en: "No payments found on ledger",
+                        ar: "لم يتم العثور على مدفوعات في السجل",
+                        zh: "账本上暂无支付记录",
+                        hi: "लेज़र पर कोई भुगतान नहीं मिला",
+                      })}
                     </div>
                   )}
                 </div>

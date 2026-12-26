@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, Circle } from "lucide-react";
+import { Check, CheckCircle2, Circle } from "lucide-react";
 import { useLanguage } from "@/app/context/language-context";
+import { pickLocale } from "@/i18n";
 
 interface TimelineItem {
   phase: string;
@@ -17,7 +18,7 @@ interface TimelineItem {
 
 export default function RoadmapTimeline() {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   const items: TimelineItem[] = [
     {
@@ -63,7 +64,7 @@ export default function RoadmapTimeline() {
   ];
 
   return (
-    <div className="relative border-l border-glass ml-4 pl-6 space-y-8 my-10">
+    <div className="relative border-s border-glass ms-4 ps-6 space-y-8 my-10">
       {items.map((item, index) => {
         const isCompleted = item.status === "completed";
         const isActive = item.status === "active";
@@ -71,7 +72,7 @@ export default function RoadmapTimeline() {
         return (
           <div key={index} className="relative group">
             {/* Timeline bullet indicator */}
-            <div className="absolute -left-[35px] top-1 z-10 flex items-center justify-center bg-surface-deep">
+            <div className="absolute -start-[35px] top-1 z-10 flex items-center justify-center bg-surface-deep">
               {isCompleted ? (
                 <CheckCircle2 className="w-5 h-5 text-emerald-400 filter drop-shadow-[0_0_6px_rgba(52,211,153,0.3)]" />
               ) : isActive ? (
@@ -115,10 +116,10 @@ export default function RoadmapTimeline() {
 
               {/* Sub items checklist */}
               <ul className="mt-4 space-y-2 border-t border-glass pt-4 text-[11px] font-mono text-faint">
-                {(language === "en" ? item.itemsEn : item.itemsAr).map((sub, i) => (
+                {(pickLocale(language, { en: item.itemsEn, ar: item.itemsAr })).map((sub, i) => (
                   <li key={i} className="flex items-center gap-2">
-                    <span className={isCompleted ? "text-emerald-400" : isActive ? "text-electric-blue" : "text-zinc-600"}>
-                      {isCompleted ? "✓" : "•"}
+                    <span className={isCompleted ? "text-emerald-400" : isActive ? "text-electric-blue" : "text-zinc-500"}>
+                      {isCompleted ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : "•"}
                     </span>
                     <span>{sub}</span>
                   </li>

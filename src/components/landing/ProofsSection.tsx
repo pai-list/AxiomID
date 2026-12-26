@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLanguage } from "@/app/context/language-context";
 import { motion } from "framer-motion";
 import { Shield, UserCheck, AlertCircle } from "lucide-react";
+import { pickLocale } from "@/i18n";
 
 interface DidDocument {
   id: string;
@@ -13,7 +14,7 @@ interface DidDocument {
 
 export function ProofsSection() {
   const { language } = useLanguage();
-  const t = (en: string, ar: string) => (language === "en" ? en : ar);
+  const t = (en: string, ar: string) => pickLocale(language, { en, ar });
 
   const { data, isError, isLoading } = useQuery<DidDocument>({
     queryKey: ["did-document"],

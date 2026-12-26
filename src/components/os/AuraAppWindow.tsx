@@ -447,7 +447,7 @@ export function AuraAppWindow({
                       setTileMenuOpen(false);
                       onToggleMaximize();
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left font-sans text-xs text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start font-sans text-xs text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                   >
                     {mode === "maximized" ? (
                       <Minimize2 className="h-3.5 w-3.5 text-emerald-300" />
@@ -463,7 +463,7 @@ export function AuraAppWindow({
                       setTileMenuOpen(false);
                       onSplitLeft();
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left font-sans text-xs text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start font-sans text-xs text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                   >
                     <PanelLeft className="h-3.5 w-3.5 text-sky-300" />
                     <span>{labels.splitLeft}</span>
@@ -475,7 +475,7 @@ export function AuraAppWindow({
                       setTileMenuOpen(false);
                       onSplitRight();
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left font-sans text-xs text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start font-sans text-xs text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                   >
                     <PanelRight className="h-3.5 w-3.5 text-sky-300" />
                     <span>{labels.splitRight}</span>
@@ -488,7 +488,7 @@ export function AuraAppWindow({
                         setTileMenuOpen(false);
                         onCenter();
                       }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left font-sans text-xs text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start font-sans text-xs text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                     >
                       <Square className="h-3.5 w-3.5 text-white/70" />
                       <span>{labels.center}</span>
@@ -613,7 +613,7 @@ export function AuraAppWindow({
           data-testid={`window-resize-handle-${appId}`}
           aria-hidden="true"
           onMouseDown={handleResizeStart}
-          className="hidden md:flex absolute bottom-0 right-0 z-30 h-4 w-4 cursor-nwse-resize items-end justify-end p-1 text-white/25 hover:text-white/60 transition-colors"
+          className="hidden md:flex absolute bottom-0 end-0 z-30 h-4 w-4 cursor-nwse-resize items-end justify-end p-1 text-white/35 hover:text-white/75 transition-colors"
         >
           <svg viewBox="0 0 10 10" className="h-2.5 w-2.5">
             <path
