@@ -1,5 +1,5 @@
-import { PAIShowcase } from '@/components/PAIShowcase'
-import { ScrollReveal, FadeIn } from '@/components/effects'
+import { PAIShowcase } from '@/components/pai/PAIShowcase'
+import { ScrollReveal } from '@/components/effects'
 
 export function PAIShowcaseWrapper() {
   return (

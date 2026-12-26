@@ -49,7 +49,7 @@ export const metadata: Metadata = {
   },
   description: 'Build, deploy, and monetize AI agents on Pi Network. The first agent economy with 60M users, 18M KYC, native payments, and verifiable identity.',
   keywords: ['PAI', 'Pi Network', 'AI agents', 'agent economy', 'ACP', 'decentralized AI', 'web3 AI', 'PaiSkill', 'skills registry'],
-  authors: [{ name: 'PAI Team', url: 'https://pai.build' }],
+  authors: [{ name: 'PAI Team', url: 'https://axiomid.app' }],
   creator: 'PAI Team',
   publisher: 'PAI',
   robots: {
@@ -66,7 +66,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://pai.build',
+    url: 'https://axiomid.app',
     siteName: 'PAI',
     title: 'PAI — The Agent Economy\'s Operating System',
     description: 'Build, deploy, and monetize AI agents on Pi Network. 60M users. 18M KYC. Native payments.',
@@ -92,14 +92,11 @@ export const metadata: Metadata = {
     apple: '/apple-touch-icon.png',
   },
   manifest: '/site.webmanifest',
-  verification: {
-    google: 'google-site-verification-code',
-  },
   category: 'technology',
-  colorScheme: 'dark',
 };
 
 export const viewport = {
+  colorScheme: 'dark',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#ffffff' },
     { media: '(prefers-color-scheme: dark)', color: '#020617' },

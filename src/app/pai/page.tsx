@@ -1,12 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import type { Route } from 'next'
 
 import { ParticleGrid, NeonButton, MorphCard, ScaleIn, Typewriter, TrustMeter } from '@/components/wow-moments'
-import { PAIShowcase } from '@/components/PAIShowcase'
-import PAITerminalDemo from '@/components/PAITerminalDemo'
-import { useMagnetic, useRipple, useActiveScale, useStagger } from '@/lib/use-physics'
+import { PAIShowcase } from '@/components/pai/PAIShowcase'
+import PAITerminalDemo from '@/components/pai/PAITerminalDemo'
 
 const endpoints = [
   { id: 'vai', name: 'PAI-VAI', arabic: 'واي', desc: 'Birth & death of agents. Passports, wallets, KYC.', trust: 92, color: '#ec4899' },
