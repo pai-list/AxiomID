@@ -184,7 +184,7 @@ const DesktopIconTile = memo(function DesktopIconTile({
       data-ecosystem={primaryEcosystem}
       className={`group relative flex w-full md:w-[104px] flex-col items-center gap-1 rounded-[20px] p-1.5 transition-[background-color,border-color] duration-200 hover:z-20 focus-within:z-20 ${
         isActive
-          ? "bg-white/[0.11] ring-1 ring-inset ring-cyan-300/35 shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
+          ? "bg-white/[0.11] ring-1 ring-inset ring-cyan-300/35 shadow-md"
           : "hover:bg-white/[0.07]"
       }`}
     >
@@ -203,10 +203,10 @@ const DesktopIconTile = memo(function DesktopIconTile({
             isLaunching ? "aura-macos-icon-bounce" : ""
           } ${
             isActive
-              ? "shadow-[0_14px_30px_rgba(34,211,238,0.34)] ring-2 ring-cyan-300/55 ring-offset-2 ring-offset-[#0a101f]/60"
+              ? "shadow-lg shadow-cyan-500/20 ring-2 ring-cyan-300/55 ring-offset-2 ring-offset-[#0a101f]/60"
               : featured
-                ? "shadow-[0_12px_26px_rgba(0,0,0,0.48)]"
-                : "shadow-[0_10px_22px_rgba(0,0,0,0.42)]"
+                ? "shadow-md"
+                : "shadow-md"
           }`}
         >
           <SubdomainIcon id={id} scope="desktop" className="h-full w-full" />
@@ -324,6 +324,11 @@ export const DesktopIcons = memo(function DesktopIcons({ labels }: Props) {
     [filterCategory],
   );
 
+  const windowById = useMemo(
+    () => new Map((auraWindows?.windows ?? []).map((w) => [w.id, w])),
+    [auraWindows?.windows],
+  );
+
   return (
     <div className="flex flex-col gap-2.5">
       {/* Compact macOS-style Glass Filter Strip — horizontally scrollable on mobile */}
@@ -331,7 +336,7 @@ export const DesktopIcons = memo(function DesktopIcons({ labels }: Props) {
         role="group"
         aria-label="Filter desktop apps"
         data-testid="desktop-filter-strip"
-        className="flex w-full md:w-fit max-w-full flex-nowrap md:flex-wrap items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-full border border-white/15 bg-[#0e1322]/85 p-1 ring-1 ring-inset ring-white/[0.08] backdrop-blur-md shadow-[0_14px_36px_rgba(0,0,0,0.48)]"
+        className="flex w-full md:w-fit max-w-full flex-nowrap md:flex-wrap items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-full border border-white/15 bg-[#0e1322]/95 p-1 ring-1 ring-inset ring-white/[0.08] shadow-lg [contain:layout_style_paint]"
       >
         {(["all", "ai-apps", "protocol", "workspace", "identity"] as const).map((cat) => {
           const active = filterCategory === cat;
@@ -388,7 +393,7 @@ export const DesktopIcons = memo(function DesktopIcons({ labels }: Props) {
                   id);
           const appSpec = MCP_APPS_CATALOG[id];
           const provider = ECOSYSTEM_PROVIDERS[appSpec.primaryEcosystem];
-          const openWindowState = auraWindows?.windows.find((w) => w.id === id);
+          const openWindowState = windowById.get(id);
           const isOpen = Boolean(openWindowState);
           const isActive = Boolean(
             openWindowState && !openWindowState.minimized && auraWindows?.activeWindowId === id,

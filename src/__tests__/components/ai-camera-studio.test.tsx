@@ -96,10 +96,12 @@ describe("AiCameraStudioPanel — Nano Banana Cam + WebRTC + Permission Guidance
     });
 
     expect(screen.getByTestId("ai-camera-studio")).toBeInTheDocument();
-    expect(screen.getByTestId("camera-permission-status")).toHaveTextContent(
-      "Permission Prompt Ready",
-    );
-    expect(screen.getByTestId("camera-preset-nano-banana")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId("camera-permission-status")).toHaveTextContent(
+        "Permission Prompt Ready",
+      );
+    });
+    expect(await screen.findByTestId("camera-preset-nano-banana")).toBeInTheDocument();
     // v0 template tab & iframe option are completely removed
     expect(screen.queryByTestId("camera-mode-template")).not.toBeInTheDocument();
     expect(screen.queryByTestId("nano-banana-template-iframe")).not.toBeInTheDocument();
@@ -151,7 +153,7 @@ describe("AiCameraStudioPanel — Nano Banana Cam + WebRTC + Permission Guidance
     );
 
     // Select Cyber Aura preset & capture frame (off-main-thread after shutter flash)
-    fireEvent.click(screen.getByTestId("camera-preset-cyber-aura"));
+    fireEvent.click(await screen.findByTestId("camera-preset-cyber-aura"));
     fireEvent.click(screen.getByTestId("camera-capture-btn"));
     expect(screen.getByTestId("camera-shutter-flash")).toBeInTheDocument();
     await waitFor(() => {

@@ -87,7 +87,7 @@ export const StatusBar = memo(function StatusBar() {
       role="banner"
       aria-label={t("aura_os")}
     >
-      <div className="mx-auto w-full max-w-6xl min-w-0 flex items-center justify-between gap-1.5 sm:gap-2 rounded-full border border-white/[0.12] bg-[#0b1020]/75 px-2 sm:px-3.5 py-1 shadow-[0_8px_28px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-white/[0.06] backdrop-blur-md pointer-events-auto">
+      <div className="mx-auto w-full max-w-6xl min-w-0 flex items-center justify-between gap-1.5 sm:gap-2 rounded-full border border-white/[0.12] bg-[#0b1020]/94 px-2 sm:px-3.5 py-1 shadow-lg ring-1 ring-inset ring-white/[0.06] pointer-events-auto">
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400/30 to-indigo-500/25 ring-1 ring-inset ring-white/20 text-cyan-200 text-[10px] font-mono font-bold shadow-[0_0_12px_rgba(34,211,238,0.25)]">
             ◉
