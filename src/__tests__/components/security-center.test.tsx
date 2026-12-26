@@ -287,7 +287,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(screen.getByRole("link", { name: "AI एजेंसी" })).toBeInTheDocument();
   });
 
-  it("renders 26-entry Subdomains Explorer with Vercel Apps, Favorites pinning, and in-window Live View", () => {
+  it("renders 26-entry Subdomains Explorer with Vercel Apps, Favorites pinning, and in-window Live View", async () => {
     expect(SUBDOMAINS_CATALOG).toHaveLength(26);
     for (const entry of SUBDOMAINS_CATALOG) {
       for (const locale of ["en", "ar", "zh", "hi"] as const) {
@@ -339,9 +339,9 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     fireEvent.click(screen.getByTestId("subdomains-pinned-toggle"));
     expect(screen.getByTestId("subdomain-card-trade")).toBeInTheDocument();
 
-    // Click Open Live on embeddable non-windowApp subdomain (trade) -> mounts iframe
+    // Click Open Live on embeddable non-windowApp subdomain (trade) -> mounts iframe post-paint
     fireEvent.click(screen.getByTestId("open-subdomain-live-trade"));
-    expect(screen.getByTestId("live-app-iframe-trade")).toHaveAttribute(
+    expect(await screen.findByTestId("live-app-iframe-trade")).toHaveAttribute(
       "src",
       "https://trade.axiomid.app",
     );
@@ -525,7 +525,7 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(screen.getByTestId("pai-agent-icon-svg")).toBeInTheDocument();
     fireEvent.click(assistantLink);
     expect(screen.getByTestId("desktop-window-assistant")).toBeInTheDocument();
-    expect(screen.getByTestId("eve-live-iframe")).toHaveAttribute(
+    expect(await screen.findByTestId("eve-live-iframe")).toHaveAttribute(
       "src",
       "https://pai.axiomid.app",
     );

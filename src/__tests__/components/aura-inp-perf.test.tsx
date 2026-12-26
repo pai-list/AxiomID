@@ -427,4 +427,35 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
       });
     }
   });
+
+  it("defers PAI Agent eve-live-iframe past Frame 0 when clicking pai-agent-icon-svg rect and avoids icon bounce churn", async () => {
+    const { container } = render(
+      <AuraWindowProvider>
+        <DesktopIcons labels={{ assistant: "PAI Agent" }} />
+        <DesktopWindowManager />
+      </AuraWindowProvider>,
+    );
+
+    const agentRect = screen
+      .getByTestId("pai-agent-icon-svg")
+      .querySelector("rect");
+    expect(agentRect).not.toBeNull();
+    fireEvent.click(agentRect!);
+
+    // Frame 0: window chrome + banner + form + skeleton paint immediately WITHOUT synchronous iframe OOPIF mount
+    expect(screen.getByTestId("desktop-window-assistant")).toBeInTheDocument();
+    expect(screen.getByTestId("eve-user-ai-banner")).toBeInTheDocument();
+    expect(screen.getByTestId("mcp-assistant-form")).toBeInTheDocument();
+    expect(screen.getByTestId("eve-iframe-loading-skeleton")).toBeInTheDocument();
+    expect(screen.queryByTestId("eve-live-iframe")).not.toBeInTheDocument();
+    expect(container.querySelector(".aura-macos-icon-bounce")).toBeNull();
+
+    // Post-paint (rAF -> macrotask): iframe mounts cleanly behind the skeleton
+    const iframe = await screen.findByTestId("eve-live-iframe");
+    expect(iframe).toHaveAttribute("src", "https://pai.axiomid.app");
+
+    // Once loaded, loading skeleton unmounts cleanly
+    fireEvent.load(iframe);
+    expect(screen.queryByTestId("eve-iframe-loading-skeleton")).not.toBeInTheDocument();
+  });
 });
