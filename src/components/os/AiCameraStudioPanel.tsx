@@ -582,6 +582,46 @@ function getEnvCapabilitiesSnapshot(): string {
   return `${cap}:${platform}`;
 }
 
+const MAX_CAPTURE_DIM = 1280;
+
+function encodeCanvasAsync(
+  canvas: HTMLCanvasElement,
+  onEncoded: (url: string, isObjectUrl: boolean) => void,
+): void {
+  const canUseBlob =
+    typeof canvas.toBlob === "function" &&
+    typeof URL !== "undefined" &&
+    typeof URL.createObjectURL === "function";
+
+  if (canUseBlob) {
+    try {
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            onEncoded(URL.createObjectURL(blob), true);
+            return;
+          }
+          try {
+            onEncoded(canvas.toDataURL("image/png"), false);
+          } catch {
+            // Ignore tainted/unimplemented canvas encoding failure
+          }
+        },
+        "image/png",
+      );
+      return;
+    } catch {
+      // Fallback to synchronous toDataURL when toBlob is not implemented (e.g. headless DOM)
+    }
+  }
+
+  try {
+    onEncoded(canvas.toDataURL("image/png"), false);
+  } catch {
+    // Ignore tainted/unimplemented canvas encoding failure
+  }
+}
+
 export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
   lang,
   isMinimized = false,
@@ -625,8 +665,33 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
   }, []);
   const [cameraActive, setCameraActive] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [shutterFlash, setShutterFlash] = useState(false);
   const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
   const studio = STUDIO_LABELS[lang];
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pendingCaptureRafsRef = useRef<Set<number>>(new Set());
+  const pendingCaptureTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const blobUrlsRef = useRef<Set<string>>(new Set());
+  const mountedRef = useRef(true);
+  const captureFrameRef = useRef<() => void>(() => {});
+  const userTriggeredRef = useRef(false);
+
+  const revokeBlobUrl = useCallback((url: string) => {
+    if (!url.startsWith("blob:")) return;
+    blobUrlsRef.current.delete(url);
+    if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // Ignore already-revoked object URLs
+      }
+    }
+  }, []);
 
   const toggleFavorite = useCallback((id: NanoBananaPresetId) => {
     setFavorites((prev) => {
@@ -640,13 +705,6 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
     });
   }, []);
 
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const captureFrameRef = useRef<() => void>(() => {});
-  const userTriggeredRef = useRef(false);
-
   const guidePlatform = manualGuidePlatform ?? detectedPlatform;
   const effectivePermState: CameraPermissionState =
     capState === "insecure" ? "insecure" : capState === "unsupported" ? "unsupported" : permState;
@@ -659,7 +717,19 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
     setCountdown(null);
   }, []);
 
+  const cancelPendingCaptures = useCallback(() => {
+    for (const rafId of pendingCaptureRafsRef.current) {
+      cancelAnimationFrame(rafId);
+    }
+    pendingCaptureRafsRef.current.clear();
+    for (const timerId of pendingCaptureTimersRef.current) {
+      clearTimeout(timerId);
+    }
+    pendingCaptureTimersRef.current.clear();
+  }, []);
+
   const stopHardwareStream = useCallback(() => {
+    cancelPendingCaptures();
     if (timerIntervalRef.current) {
       clearInterval(timerIntervalRef.current);
       timerIntervalRef.current = null;
@@ -669,7 +739,7 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
-  }, []);
+  }, [cancelPendingCaptures]);
 
   const releaseStream = useCallback(() => {
     clearShutterTimer();
@@ -748,15 +818,32 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
   }, [isMinimized, stopHardwareStream]);
 
   useEffect(() => {
+    mountedRef.current = true;
+    const activeBlobUrls = blobUrlsRef.current;
     return () => {
+      mountedRef.current = false;
       if (timerIntervalRef.current) {
         clearInterval(timerIntervalRef.current);
       }
+      if (flashTimerRef.current !== null) {
+        clearTimeout(flashTimerRef.current);
+      }
+      if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+        for (const url of activeBlobUrls) {
+          try {
+            URL.revokeObjectURL(url);
+          } catch {
+            // Ignore cleanup failures
+          }
+        }
+      }
+      activeBlobUrls.clear();
       stopHardwareStream();
     };
   }, [stopHardwareStream]);
 
   const attachStream = useCallback((stream: MediaStream) => {
+    cancelPendingCaptures();
     stopMediaStream(streamRef.current);
     streamRef.current = stream;
     setCameraActive(true);
@@ -767,7 +854,7 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
       videoRef.current.srcObject = stream;
       safePlayVideo(videoRef.current);
     }
-  }, []);
+  }, [cancelPendingCaptures]);
 
   // Re-attach srcObject if video element mounts right after cameraActive toggles true
   useEffect(() => {
@@ -866,60 +953,120 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
     const videoEl = videoRef.current;
     if (!videoEl || !cameraActive) return;
 
-    const srcW = videoEl.videoWidth > 0 ? videoEl.videoWidth : 1280;
-    const srcH = videoEl.videoHeight > 0 ? videoEl.videoHeight : 720;
-    const targetRatio = ASPECT_RATIO_VALUES[aspectRatio];
-    const srcRatio = srcW / srcH;
+    // Immediate low-cost shutter flash on click frame; defer heavy canvas blit & off-thread PNG encoding
+    setShutterFlash(true);
+    if (flashTimerRef.current !== null) clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = setTimeout(() => {
+      if (mountedRef.current) setShutterFlash(false);
+    }, 120);
 
-    let sx = 0;
-    let sy = 0;
-    let sw = srcW;
-    let sh = srcH;
-    if (srcRatio > targetRatio) {
-      sw = Math.round(srcH * targetRatio);
-      sx = Math.round((srcW - sw) / 2);
-    } else if (srcRatio < targetRatio) {
-      sh = Math.round(srcW / targetRatio);
-      sy = Math.round((srcH - sh) / 2);
+    const expectedStream = streamRef.current;
+    const activeAspect = aspectRatio;
+    const activeFilter = computedCssFilter;
+    const activeVignette = computedVignette;
+    const activeFacing = facingMode;
+    const activeMirrored = mirrored;
+    const activePresetId = preset;
+
+    let rafRan = false;
+    let rafId = 0;
+    rafId = requestAnimationFrame(() => {
+      rafRan = true;
+      pendingCaptureRafsRef.current.delete(rafId);
+      let timerRan = false;
+      let timerId: ReturnType<typeof setTimeout> | null = null;
+      timerId = setTimeout(() => {
+        timerRan = true;
+        if (timerId !== null) pendingCaptureTimersRef.current.delete(timerId);
+        const currentVideo = videoRef.current;
+        if (!mountedRef.current || !currentVideo || streamRef.current !== expectedStream) return;
+
+        const srcW = currentVideo.videoWidth > 0 ? currentVideo.videoWidth : 1280;
+        const srcH = currentVideo.videoHeight > 0 ? currentVideo.videoHeight : 720;
+        const targetRatio = ASPECT_RATIO_VALUES[activeAspect];
+        const srcRatio = srcW / srcH;
+
+        let sx = 0;
+        let sy = 0;
+        let sw = srcW;
+        let sh = srcH;
+        if (srcRatio > targetRatio) {
+          sw = Math.round(srcH * targetRatio);
+          sx = Math.round((srcW - sw) / 2);
+        } else if (srcRatio < targetRatio) {
+          sh = Math.round(srcW / targetRatio);
+          sy = Math.round((srcH - sh) / 2);
+        }
+
+        const scale = Math.min(1, MAX_CAPTURE_DIM / Math.max(sw, sh));
+        const outW = Math.max(1, Math.round(sw * scale));
+        const outH = Math.max(1, Math.round(sh * scale));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        if (typeof ctx.save === "function") ctx.save();
+        if (activeFilter !== "none") {
+          ctx.filter = activeFilter;
+        }
+        if (activeMirrored && activeFacing === "user") {
+          ctx.translate(outW, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.drawImage(currentVideo, sx, sy, sw, sh, 0, 0, outW, outH);
+        if (typeof ctx.restore === "function") ctx.restore();
+
+        if (
+          activeVignette > 0.01 &&
+          typeof ctx.createRadialGradient === "function" &&
+          typeof ctx.fillRect === "function"
+        ) {
+          const outer = Math.hypot(outW, outH) * 0.56;
+          const grad = ctx.createRadialGradient(outW / 2, outH / 2, outer * 0.38, outW / 2, outH / 2, outer);
+          grad.addColorStop(0, "rgba(0,0,0,0)");
+          grad.addColorStop(1, `rgba(0,0,0,${activeVignette.toFixed(2)})`);
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, outW, outH);
+        }
+
+        encodeCanvasAsync(canvas, (encodedUrl, isObjectUrl) => {
+          if (!mountedRef.current) {
+            if (isObjectUrl) revokeBlobUrl(encodedUrl);
+            return;
+          }
+          if (isObjectUrl) {
+            blobUrlsRef.current.add(encodedUrl);
+          }
+          const photo: CapturedPhoto = {
+            id: `cam-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            dataUrl: encodedUrl,
+            preset: activePresetId,
+            width: outW,
+            height: outH,
+            createdAt: new Date().toISOString(),
+          };
+          setPhotos((prev) => {
+            const next = [photo, ...prev];
+            if (next.length > 12) {
+              for (const evicted of next.slice(12)) {
+                revokeBlobUrl(evicted.dataUrl);
+              }
+            }
+            return next.slice(0, 12);
+          });
+        });
+      }, 0);
+      if (!timerRan && timerId !== null) {
+        pendingCaptureTimersRef.current.add(timerId);
+      }
+    });
+    if (!rafRan) {
+      pendingCaptureRafsRef.current.add(rafId);
     }
-
-    const canvas = document.createElement("canvas");
-    canvas.width = sw;
-    canvas.height = sh;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    if (typeof ctx.save === "function") ctx.save();
-    if (computedCssFilter !== "none") {
-      ctx.filter = computedCssFilter;
-    }
-    if (mirrored && facingMode === "user") {
-      ctx.translate(sw, 0);
-      ctx.scale(-1, 1);
-    }
-    ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, sw, sh);
-    if (typeof ctx.restore === "function") ctx.restore();
-
-    if (computedVignette > 0.01 && typeof ctx.createRadialGradient === "function" && typeof ctx.fillRect === "function") {
-      const outer = Math.hypot(sw, sh) * 0.56;
-      const grad = ctx.createRadialGradient(sw / 2, sh / 2, outer * 0.38, sw / 2, sh / 2, outer);
-      grad.addColorStop(0, "rgba(0,0,0,0)");
-      grad.addColorStop(1, `rgba(0,0,0,${computedVignette.toFixed(2)})`);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, sw, sh);
-    }
-
-    const dataUrl = canvas.toDataURL("image/png");
-    const photo: CapturedPhoto = {
-      id: `cam-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      dataUrl,
-      preset,
-      width: sw,
-      height: sh,
-      createdAt: new Date().toISOString(),
-    };
-    setPhotos((prev) => [photo, ...prev].slice(0, 12));
-  }, [aspectRatio, cameraActive, computedCssFilter, computedVignette, facingMode, mirrored, preset]);
+  }, [aspectRatio, cameraActive, computedCssFilter, computedVignette, facingMode, mirrored, preset, revokeBlobUrl]);
 
   useEffect(() => {
     captureFrameRef.current = captureFrameNow;
@@ -965,17 +1112,25 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
     reader.onload = () => {
       const result = typeof reader.result === "string" ? reader.result : "";
       if (!result) return;
-      setPhotos((prev) => [
-        {
-          id: `up-${Date.now()}`,
-          dataUrl: result,
-          preset,
-          width: 1024,
-          height: 1024,
-          createdAt: new Date().toISOString(),
-        },
-        ...prev,
-      ].slice(0, 12));
+      setPhotos((prev) => {
+        const next: CapturedPhoto[] = [
+          {
+            id: `up-${Date.now()}`,
+            dataUrl: result,
+            preset,
+            width: 1024,
+            height: 1024,
+            createdAt: new Date().toISOString(),
+          },
+          ...prev,
+        ];
+        if (next.length > 12) {
+          for (const evicted of next.slice(12)) {
+            revokeBlobUrl(evicted.dataUrl);
+          }
+        }
+        return next.slice(0, 12);
+      });
     };
     reader.readAsDataURL(file);
     e.target.value = "";
@@ -1105,6 +1260,13 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
                   <div key={idx} className="border border-white/20" />
                 ))}
               </div>
+            )}
+            {shutterFlash && (
+              <div
+                aria-hidden="true"
+                data-testid="camera-shutter-flash"
+                className="pointer-events-none absolute inset-0 z-30 bg-white/35"
+              />
             )}
             {countdown !== null && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/65">
@@ -1543,6 +1705,7 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
                 <img
                   src={photo.dataUrl}
                   alt={`Nano Banana ${photo.preset}`}
+                  decoding="async"
                   className="h-24 w-full object-cover"
                 />
                 <div className="flex items-center justify-between gap-1 bg-black/75 px-2.5 py-1 text-[10px]">
@@ -1558,9 +1721,10 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
                   <button
                     type="button"
                     aria-label={copy.removeLabel}
-                    onClick={() =>
-                      setPhotos((prev) => prev.filter((item) => item.id !== photo.id))
-                    }
+                    onClick={() => {
+                      revokeBlobUrl(photo.dataUrl);
+                      setPhotos((prev) => prev.filter((item) => item.id !== photo.id));
+                    }}
                     className="rounded p-0.5 text-white/55 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-300"
                   >
                     <Trash2 className="h-3 w-3" aria-hidden="true" />

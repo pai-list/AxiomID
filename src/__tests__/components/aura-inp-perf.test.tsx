@@ -7,7 +7,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import React, { Profiler } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AiCameraStudioPanel } from "@/components/os/AiCameraStudioPanel";
 import { AuraWindowProvider } from "@/components/os/AuraWindowProvider";
 import { DesktopCanvas } from "@/components/os/DesktopCanvas";
 import { DesktopIcons } from "@/components/os/DesktopIcons";
@@ -210,5 +211,90 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
     // Right after first paint (rAF -> macrotask), iframe mounts cleanly behind the splash
     const iframe = await screen.findByTestId("live-app-iframe-gspace");
     expect(iframe).toHaveAttribute("src", "https://gspace.axiomid.app?embed=aura");
+  });
+
+  it("defers camera-capture-btn drawImage & uses off-thread canvas.toBlob instead of synchronous toDataURL inside click", async () => {
+    const drawImage = jest.fn();
+    const toDataURL = jest.fn(() => "data:image/png;base64,SYNC_FALLBACK");
+    const toBlob = jest.fn((cb: BlobCallback) => {
+      cb(new Blob(["png"], { type: "image/png" }));
+    });
+    const createObjectURL = jest.fn(() => "blob:https://axiomid.app/mock-capture-1");
+    const revokeObjectURL = jest.fn();
+
+    const origPlay = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "play");
+    const origGetCtx = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext");
+    const origToBlob = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "toBlob");
+    const origToDataURL = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "toDataURL");
+    const origMediaDevices = navigator.mediaDevices;
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+
+    Object.defineProperty(HTMLMediaElement.prototype, "play", {
+      configurable: true,
+      value: jest.fn().mockResolvedValue(undefined),
+    });
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      configurable: true,
+      value: () => ({ filter: "", translate: jest.fn(), scale: jest.fn(), drawImage }),
+    });
+    Object.defineProperty(HTMLCanvasElement.prototype, "toBlob", {
+      configurable: true,
+      value: toBlob,
+    });
+    Object.defineProperty(HTMLCanvasElement.prototype, "toDataURL", {
+      configurable: true,
+      value: toDataURL,
+    });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: jest.fn().mockResolvedValue({
+          getTracks: () => [{ stop: jest.fn(), kind: "video" }],
+        }),
+      },
+    });
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+
+    try {
+      const view = render(<AiCameraStudioPanel lang="en" />);
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("camera-enable-btn"));
+      });
+
+      const captureBtn = screen.getByTestId("camera-capture-btn");
+      fireEvent.click(captureBtn);
+
+      // Click handler must NOT synchronously invoke drawImage, toBlob, or toDataURL
+      expect(drawImage).not.toHaveBeenCalled();
+      expect(toBlob).not.toHaveBeenCalled();
+      expect(toDataURL).not.toHaveBeenCalled();
+      expect(screen.getByTestId("camera-shutter-flash")).toBeInTheDocument();
+
+      // After first paint (rAF -> macrotask), capture encodes via async toBlob (never synchronous toDataURL)
+      await waitFor(() => {
+        expect(screen.getByTestId("camera-gallery")).toHaveTextContent(
+          "Nano Banana Captures (1)",
+        );
+      });
+      expect(drawImage).toHaveBeenCalledTimes(1);
+      expect(toBlob).toHaveBeenCalledTimes(1);
+      expect(toDataURL).not.toHaveBeenCalled();
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+
+      // Unmount revokes created object URL (zero blob memory leak)
+      view.unmount();
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:https://axiomid.app/mock-capture-1");
+    } finally {
+      if (origPlay) Object.defineProperty(HTMLMediaElement.prototype, "play", origPlay);
+      if (origGetCtx) Object.defineProperty(HTMLCanvasElement.prototype, "getContext", origGetCtx);
+      if (origToBlob) Object.defineProperty(HTMLCanvasElement.prototype, "toBlob", origToBlob);
+      else delete (HTMLCanvasElement.prototype as unknown as Record<string, unknown>).toBlob;
+      if (origToDataURL) Object.defineProperty(HTMLCanvasElement.prototype, "toDataURL", origToDataURL);
+      Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: origMediaDevices });
+      URL.createObjectURL = origCreateObjectURL;
+      URL.revokeObjectURL = origRevokeObjectURL;
+    }
   });
 });

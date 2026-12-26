@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AiCameraStudioPanel } from "@/components/os/AiCameraStudioPanel";
 import { SubdomainIcon } from "@/components/os/SubdomainIcons";
 
@@ -150,12 +150,15 @@ describe("AiCameraStudioPanel — Nano Banana Cam + WebRTC + Permission Guidance
       "Camera Granted",
     );
 
-    // Select Cyber Aura preset & capture frame
+    // Select Cyber Aura preset & capture frame (off-main-thread after shutter flash)
     fireEvent.click(screen.getByTestId("camera-preset-cyber-aura"));
     fireEvent.click(screen.getByTestId("camera-capture-btn"));
-    expect(screen.getByTestId("camera-gallery")).toHaveTextContent(
-      "Nano Banana Captures (1)",
-    );
+    expect(screen.getByTestId("camera-shutter-flash")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId("camera-gallery")).toHaveTextContent(
+        "Nano Banana Captures (1)",
+      );
+    });
 
     // Invoke MCP Vision trigger
     fireEvent.click(screen.getByTestId("camera-mcp-vision-btn"));
