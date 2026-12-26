@@ -202,6 +202,7 @@ export default async function RootLayout({
           <SovereignSplash />
           <FontLoader />
           <ErrorBoundary>{children}</ErrorBoundary>
+          <InstallPWA />
         </Providers>
         <Analytics />
         <SpeedInsights />
@@ -220,7 +221,6 @@ export default async function RootLayout({
              },
            }}
          />
-          <InstallPWA />
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{
