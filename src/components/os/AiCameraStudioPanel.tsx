@@ -29,6 +29,7 @@ import {
   NEUTRAL_TUNE,
   buildCssFilter,
   type CameraFilterCategory,
+  type CameraFilterPreset,
   type ManualTune,
   type NanoBananaPresetId,
 } from "./camera-filters";
@@ -584,6 +585,143 @@ function getEnvCapabilitiesSnapshot(): string {
 
 const MAX_CAPTURE_DIM = 1280;
 
+const STATIC_VIGNETTE_BG = "radial-gradient(circle at center, transparent 38%, #000 100%)";
+
+const CAMERA_FILTER_PRESETS_BY_ID = new Map<NanoBananaPresetId, CameraFilterPreset>(
+  CAMERA_FILTER_PRESETS.map((item) => [item.id, item]),
+);
+
+const PRESET_SWATCH_STYLES = new Map<NanoBananaPresetId, React.CSSProperties>(
+  CAMERA_FILTER_PRESETS.map((item) => [item.id, { background: item.swatch }]),
+);
+
+interface CameraPresetChipProps {
+  item: CameraFilterPreset;
+  label: string;
+  selected: boolean;
+  pinned: boolean;
+  pinLabel: string;
+  unpinLabel: string;
+  onSelect: (id: NanoBananaPresetId) => void;
+  onToggleFavorite: (id: NanoBananaPresetId) => void;
+}
+
+const CameraPresetChip = memo(function CameraPresetChip({
+  item,
+  label,
+  selected,
+  pinned,
+  pinLabel,
+  unpinLabel,
+  onSelect,
+  onToggleFavorite,
+}: CameraPresetChipProps) {
+  return (
+    <div className="group/chip relative shrink-0">
+      <button
+        type="button"
+        data-testid={`camera-preset-${item.id}`}
+        aria-pressed={selected}
+        onClick={() => onSelect(item.id)}
+        className={`flex w-[86px] flex-col items-center gap-1 rounded-xl border p-1.5 font-sans text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+          selected
+            ? `${item.badgeColor} ring-1 ring-inset ring-white/35`
+            : "border-white/10 bg-white/[0.04] text-white/70 hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className="h-8 w-full rounded-lg border border-white/15 shadow-inner"
+          style={PRESET_SWATCH_STYLES.get(item.id)}
+        />
+        <span className="line-clamp-1 w-full text-center leading-tight">
+          {label}
+        </span>
+      </button>
+      <button
+        type="button"
+        aria-label={pinned ? unpinLabel : pinLabel}
+        title={pinned ? unpinLabel : pinLabel}
+        onClick={() => onToggleFavorite(item.id)}
+        className={`absolute top-2 right-2 flex h-4 w-4 items-center justify-center rounded-full bg-black/65 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+          pinned
+            ? "opacity-100 text-amber-300"
+            : "opacity-0 group-hover/chip:opacity-100 text-white/70 hover:text-amber-200"
+        }`}
+      >
+        <Star className={`h-2.5 w-2.5 ${pinned ? "fill-amber-300" : ""}`} aria-hidden="true" />
+      </button>
+    </div>
+  );
+});
+
+interface CameraGalleryProps {
+  photos: CapturedPhoto[];
+  galleryTitle: string;
+  galleryEmpty: string;
+  downloadLabel: string;
+  removeLabel: string;
+  onRemovePhoto: (photo: CapturedPhoto) => void;
+}
+
+const CameraGallery = memo(function CameraGallery({
+  photos,
+  galleryTitle,
+  galleryEmpty,
+  downloadLabel,
+  removeLabel,
+  onRemovePhoto,
+}: CameraGalleryProps) {
+  return (
+    <div data-testid="camera-gallery" className="space-y-2 [contain:layout_style_paint]">
+      <div className="px-1 font-mono text-[10px] uppercase tracking-wider text-white/55">
+        {galleryTitle} ({photos.length})
+      </div>
+      {photos.length === 0 ? (
+        <div className="rounded-2xl border border-white/10 bg-black/45 p-3 text-center font-sans text-[11px] text-white/50">
+          {galleryEmpty}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {photos.map((photo) => (
+            <div
+              key={photo.id}
+              className="group relative overflow-hidden rounded-2xl border border-white/15 bg-black/70"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={photo.dataUrl}
+                alt={`Nano Banana ${photo.preset}`}
+                decoding="async"
+                className="h-24 w-full object-cover"
+              />
+              <div className="flex items-center justify-between gap-1 bg-black/75 px-2.5 py-1 text-[10px]">
+                <a
+                  href={photo.dataUrl}
+                  download={`aura-${photo.preset}-${photo.id}.png`}
+                  aria-label={downloadLabel}
+                  className="inline-flex items-center gap-1 font-mono text-cyan-300 hover:text-cyan-200"
+                >
+                  <Download className="h-3 w-3" aria-hidden="true" />
+                  PNG
+                </a>
+                <button
+                  type="button"
+                  aria-label={removeLabel}
+                  onClick={() => onRemovePhoto(photo)}
+                  className="rounded p-0.5 text-white/55 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-300"
+                >
+                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});
+
 function encodeCanvasAsync(
   canvas: HTMLCanvasElement,
   onEncoded: (url: string, isObjectUrl: boolean) => void,
@@ -929,7 +1067,7 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
   );
 
   const activePreset = useMemo(
-    () => CAMERA_FILTER_PRESETS.find((p) => p.id === preset) ?? CAMERA_FILTER_PRESETS[1],
+    () => CAMERA_FILTER_PRESETS_BY_ID.get(preset) ?? CAMERA_FILTER_PRESETS[1],
     [preset],
   );
   const { cssFilter: computedCssFilter, vignette: computedVignette } = useMemo(
@@ -939,14 +1077,44 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
   const effectiveCssFilter = comparingOriginal ? "none" : computedCssFilter;
   const effectiveVignette = comparingOriginal ? 0 : computedVignette;
 
+  // Defer live <video> CSS filter pipeline switches past the click's first paint so
+  // preset button selection paints in <10ms without blocking INP on Skia/GPU shader rebuilds.
+  const [appliedVideoFilter, setAppliedVideoFilter] = useState<string>(effectiveCssFilter);
+  const appliedVideoFilterRef = useRef<string>(effectiveCssFilter);
+
+  useEffect(() => {
+    if (effectiveCssFilter === appliedVideoFilterRef.current) return;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    const rafId = requestAnimationFrame(() => {
+      timerId = setTimeout(() => {
+        appliedVideoFilterRef.current = effectiveCssFilter;
+        setAppliedVideoFilter(effectiveCssFilter);
+      }, 0);
+    });
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, [effectiveCssFilter]);
+
+  const favoritesSet = useMemo(() => new Set(favorites), [favorites]);
+
   const visiblePresets = useMemo(
     () =>
       CAMERA_FILTER_PRESETS.filter((item) => {
         if (filterCategory === "all") return true;
-        if (filterCategory === "favorites") return favorites.includes(item.id);
+        if (filterCategory === "favorites") return favoritesSet.has(item.id);
         return item.category === filterCategory;
       }),
-    [favorites, filterCategory],
+    [favoritesSet, filterCategory],
+  );
+
+  const handleRemovePhoto = useCallback(
+    (photo: CapturedPhoto) => {
+      revokeBlobUrl(photo.dataUrl);
+      setPhotos((prev) => prev.filter((item) => item.id !== photo.id));
+    },
+    [revokeBlobUrl],
   );
 
   const captureFrameNow = useCallback(() => {
@@ -1158,7 +1326,7 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
       />
 
       {/* Nano Banana Cam Liquid-Glass Full-Bleed Viewfinder */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-black shadow-[0_24px_64px_rgba(0,0,0,0.75)] select-none">
+      <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-black shadow-xl select-none [contain:layout_style_paint]">
         {/* Top Floating Liquid-Glass Overlay Bar */}
         <div className="pointer-events-auto absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-black/75 via-black/35 to-transparent p-3.5 sm:p-4">
           <div className="flex items-center gap-2">
@@ -1235,21 +1403,21 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
               playsInline
               muted
               data-testid="ai-camera-video"
-              className="h-full w-full object-cover transition-[filter] duration-150"
+              className="h-full w-full object-cover"
               style={{
-                filter: effectiveCssFilter,
-                transform: mirrored && facingMode === "user" ? "scaleX(-1)" : undefined,
+                filter: appliedVideoFilter,
+                transform: mirrored && facingMode === "user" ? "scaleX(-1) translateZ(0)" : "translateZ(0)",
               }}
             />
-            {effectiveVignette > 0.01 && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background: `radial-gradient(circle at center, transparent 38%, rgba(0,0,0,${effectiveVignette.toFixed(2)}) 100%)`,
-                }}
-              />
-            )}
+            <div
+              aria-hidden="true"
+              data-testid="camera-vignette-overlay"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background: STATIC_VIGNETTE_BG,
+                opacity: effectiveVignette > 0.01 ? effectiveVignette : 0,
+              }}
+            />
             {showGrid && (
               <div
                 aria-hidden="true"
@@ -1483,7 +1651,7 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
       )}
 
       {/* 24 Pro Nano Banana Filters Studio (Categories + Swatches + Intensity + Fine-Tune + MCP Vision) */}
-      <div className="space-y-2.5 rounded-2xl border border-white/12 bg-[#0a0d16]/95 p-3 shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
+      <div className="space-y-2.5 rounded-2xl border border-white/12 bg-[#0a0d16]/95 p-3 shadow-lg [contain:layout_style_paint]">
         {/* Category Tabs + Tune / Reset / Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1 overflow-x-auto pb-0.5" role="tablist" aria-label={copy.presetsLabel}>
@@ -1567,71 +1735,46 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
           <p className="py-2 text-center font-sans text-[11px] text-white/50">{studio.noPinned}</p>
         ) : (
           <div className="-mx-1 flex items-stretch gap-2 overflow-x-auto px-1 pb-1">
-            {visiblePresets.map((item) => {
-              const selected = preset === item.id;
-              const pinned = favorites.includes(item.id);
-              return (
-                <div key={item.id} className="group/chip relative shrink-0">
-                  <button
-                    type="button"
-                    data-testid={`camera-preset-${item.id}`}
-                    aria-pressed={selected}
-                    onClick={() => setPreset(item.id)}
-                    className={`flex w-[86px] flex-col items-center gap-1 rounded-xl border p-1.5 font-sans text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
-                      selected
-                        ? `${item.badgeColor} ring-1 ring-inset ring-white/35 shadow-[0_6px_18px_rgba(0,0,0,0.4)]`
-                        : "border-white/10 bg-white/[0.04] text-white/70 hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="h-8 w-full rounded-lg border border-white/15 shadow-inner"
-                      style={{ background: item.swatch }}
-                    />
-                    <span className="line-clamp-1 w-full text-center leading-tight">
-                      {item.label[lang]}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={pinned ? studio.unpin : studio.pin}
-                    title={pinned ? studio.unpin : studio.pin}
-                    onClick={() => toggleFavorite(item.id)}
-                    className={`absolute top-2 right-2 flex h-4 w-4 items-center justify-center rounded-full bg-black/65 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
-                      pinned
-                        ? "opacity-100 text-amber-300"
-                        : "opacity-0 group-hover/chip:opacity-100 text-white/70 hover:text-amber-200"
-                    }`}
-                  >
-                    <Star className={`h-2.5 w-2.5 ${pinned ? "fill-amber-300" : ""}`} aria-hidden="true" />
-                  </button>
-                </div>
-              );
-            })}
+            {visiblePresets.map((item) => (
+              <CameraPresetChip
+                key={item.id}
+                item={item}
+                label={item.label[lang]}
+                selected={preset === item.id}
+                pinned={favoritesSet.has(item.id)}
+                pinLabel={studio.pin}
+                unpinLabel={studio.unpin}
+                onSelect={setPreset}
+                onToggleFavorite={toggleFavorite}
+              />
+            ))}
           </div>
         )}
 
-        {/* Filter Intensity Slider */}
-        {preset !== "original" && (
-          <div className="flex items-center gap-3 px-1">
-            <label htmlFor="camera-intensity-range" className="shrink-0 font-mono text-[10px] text-white/65">
-              {studio.intensity}
-            </label>
-            <input
-              id="camera-intensity-range"
-              data-testid="camera-intensity-slider"
-              type="range"
-              min={0}
-              max={100}
-              value={intensity}
-              onChange={(e) => setIntensity(Number(e.target.value))}
-              className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-white/15 accent-amber-400"
-            />
-            <span className="w-8 text-right font-mono text-[10px] tabular-nums text-amber-200">
-              {intensity}%
-            </span>
-          </div>
-        )}
+        {/* Filter Intensity Slider (always mounted to prevent layout shift when toggling Original) */}
+        <div
+          className={`flex items-center gap-3 px-1 transition-opacity ${
+            preset === "original" ? "opacity-40" : "opacity-100"
+          }`}
+        >
+          <label htmlFor="camera-intensity-range" className="shrink-0 font-mono text-[10px] text-white/65">
+            {studio.intensity}
+          </label>
+          <input
+            id="camera-intensity-range"
+            data-testid="camera-intensity-slider"
+            type="range"
+            min={0}
+            max={100}
+            disabled={preset === "original"}
+            value={preset === "original" ? 0 : intensity}
+            onChange={(e) => setIntensity(Number(e.target.value))}
+            className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-white/15 accent-amber-400 disabled:cursor-not-allowed"
+          />
+          <span className="w-8 text-right font-mono text-[10px] tabular-nums text-amber-200">
+            {preset === "original" ? "0%" : `${intensity}%`}
+          </span>
+        </div>
 
         {/* Expandable Fine-Tune Adjustments Panel */}
         {tuneOpen && (
@@ -1686,55 +1829,14 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
       </div>
 
       {/* Captured Photo Gallery */}
-      <div data-testid="camera-gallery" className="space-y-2">
-        <div className="px-1 font-mono text-[10px] uppercase tracking-wider text-white/55">
-          {copy.galleryTitle} ({photos.length})
-        </div>
-        {photos.length === 0 ? (
-          <div className="rounded-2xl border border-white/10 bg-black/45 p-3 text-center font-sans text-[11px] text-white/50">
-            {copy.galleryEmpty}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {photos.map((photo) => (
-              <div
-                key={photo.id}
-                className="group relative overflow-hidden rounded-2xl border border-white/15 bg-black/70"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={photo.dataUrl}
-                  alt={`Nano Banana ${photo.preset}`}
-                  decoding="async"
-                  className="h-24 w-full object-cover"
-                />
-                <div className="flex items-center justify-between gap-1 bg-black/75 px-2.5 py-1 text-[10px]">
-                  <a
-                    href={photo.dataUrl}
-                    download={`aura-${photo.preset}-${photo.id}.png`}
-                    aria-label={copy.downloadLabel}
-                    className="inline-flex items-center gap-1 font-mono text-cyan-300 hover:text-cyan-200"
-                  >
-                    <Download className="h-3 w-3" aria-hidden="true" />
-                    PNG
-                  </a>
-                  <button
-                    type="button"
-                    aria-label={copy.removeLabel}
-                    onClick={() => {
-                      revokeBlobUrl(photo.dataUrl);
-                      setPhotos((prev) => prev.filter((item) => item.id !== photo.id));
-                    }}
-                    className="rounded p-0.5 text-white/55 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-300"
-                  >
-                    <Trash2 className="h-3 w-3" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <CameraGallery
+        photos={photos}
+        galleryTitle={copy.galleryTitle}
+        galleryEmpty={copy.galleryEmpty}
+        downloadLabel={copy.downloadLabel}
+        removeLabel={copy.removeLabel}
+        onRemovePhoto={handleRemovePhoto}
+      />
     </div>
   );
 });
