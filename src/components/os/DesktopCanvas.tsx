@@ -189,7 +189,7 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
   return (
     <div
       suppressHydrationWarning
-      className="pointer-events-none absolute inset-0 z-0 overflow-hidden [contain:strict] transition-colors duration-700"
+      className="ph-no-capture pointer-events-none absolute inset-0 z-0 overflow-hidden [contain:strict] transition-colors duration-700"
       style={{ backgroundColor: palette.bg }}
     >
       <canvas ref={ref} className="absolute inset-0 h-full w-full" aria-hidden="true" />
