@@ -458,4 +458,174 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
     fireEvent.load(iframe);
     expect(screen.queryByTestId("eve-iframe-loading-skeleton")).not.toBeInTheDocument();
   });
+
+  it("disables PostHog rrweb session recording, dead-clicks, heatmaps, and Sentry replay config in instrumentation-client.ts", () => {
+    const source = fs.readFileSync(
+      path.join(__dirname, "../../instrumentation-client.ts"),
+      "utf-8",
+    );
+    expect(source).toContain("disable_session_recording: true");
+    expect(source).toContain("capture_dead_clicks: false");
+    expect(source).toContain("capture_heatmaps: false");
+    expect(source).toContain("disable_surveys: true");
+    expect(source).toContain("disable_conversations: true");
+    expect(source).toContain("disable_product_tours: true");
+    expect(source).not.toContain("replaysSessionSampleRate");
+    expect(source).not.toContain("replaysOnErrorSampleRate");
+    expect(source).toContain(
+      "export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;",
+    );
+  });
+
+  it("isolates CameraFiltersStudio, defers localStorage.setItem on ★ pin, preserves all 24 mounted chips across category tabs, and adds ph-no-capture", async () => {
+    const origGetItem = Storage.prototype.getItem;
+    const origSetItem = Storage.prototype.setItem;
+    const origPermissions = navigator.permissions;
+    const origMediaDevices = navigator.mediaDevices;
+    const setItemSpy = jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => {});
+    const getItemSpy = jest.spyOn(Storage.prototype, "getItem").mockReturnValue(null);
+
+    Object.defineProperty(navigator, "permissions", {
+      configurable: true,
+      value: { query: jest.fn().mockResolvedValue({ state: "prompt", onchange: null }) },
+    });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: jest.fn() },
+    });
+
+    let viewfinderMutations = 0;
+    let galleryMutations = 0;
+    let observer: MutationObserver | null = null;
+
+    try {
+      const { container, unmount } = render(
+        <AuraWindowProvider>
+          <DesktopCanvas />
+          <AiCameraStudioPanel lang="en" />
+        </AuraWindowProvider>,
+      );
+
+      // Defense-in-depth ph-no-capture on DesktopCanvas root & AiCameraStudioPanel root
+      const canvasEl = container.querySelector("canvas[aria-hidden='true']");
+      expect(canvasEl?.parentElement?.className).toContain("ph-no-capture");
+      const studioRoot = screen.getByTestId("ai-camera-studio");
+      expect(studioRoot.className).toContain("ph-no-capture");
+
+      // Wait for post-paint studioReady mount & permissions probe to settle
+      expect(await screen.findByTestId("camera-filters-studio")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByTestId("camera-permission-status")).toHaveTextContent(
+          "Permission Prompt Ready",
+        );
+      });
+
+      const viewfinderEl = studioRoot.querySelector(":scope > div:first-of-type")!;
+      const galleryEl = screen.getByTestId("camera-gallery");
+      observer = new MutationObserver((records) => {
+        for (const rec of records) {
+          if (viewfinderEl.contains(rec.target)) viewfinderMutations += 1;
+          if (galleryEl.contains(rec.target)) galleryMutations += 1;
+        }
+      });
+      observer.observe(viewfinderEl, { attributes: true, childList: true, subtree: true });
+      observer.observe(galleryEl, { attributes: true, childList: true, subtree: true });
+
+      // Capture exact DOM node references for all 24 preset chips before switching tabs
+      const allPresetButtons = Array.from(
+        screen
+          .getByTestId("camera-filters-studio")
+          .querySelectorAll('button[data-testid^="camera-preset-"]:not([data-testid^="camera-preset-pin-"])'),
+      );
+      expect(allPresetButtons).toHaveLength(24);
+      const originalBtnRef = screen.getByTestId("camera-preset-original");
+      const tealOrangeBtnRef = screen.getByTestId("camera-preset-teal-orange");
+
+      // Click ★ Pin on "original" (button:nth-of-type(2) inside chip)
+      const originalChipPin = screen.getByTestId("camera-preset-pin-original");
+      expect(originalChipPin.parentElement?.querySelector("button:nth-of-type(2)")).toBe(
+        originalChipPin,
+      );
+      setItemSpy.mockClear();
+      fireEvent.click(originalChipPin);
+
+      // State updates immediately inside CameraFiltersStudio without mutating viewfinder or gallery
+      expect(screen.getByTestId("camera-filter-cat-favorites")).toHaveTextContent("Pinned (3)");
+      // Synchronous localStorage.setItem must NOT run inside click frame
+      expect(setItemSpy).not.toHaveBeenCalled();
+
+      // Persistence flushes asynchronously on the next macrotask
+      await waitFor(() => {
+        expect(setItemSpy).toHaveBeenCalledWith(
+          "aura.camera.favorites",
+          JSON.stringify(["nano-banana", "cyber-aura", "original"]),
+        );
+      });
+
+      // Switch to "Cinematic" tab — all 24 chips remain mounted in DOM
+      const cinemaTab = screen.getByTestId("camera-filter-cat-cinema");
+      fireEvent.click(cinemaTab);
+      expect(cinemaTab).toHaveAttribute("aria-selected", "true");
+
+      const cinemaPresetButtons = Array.from(
+        screen
+          .getByTestId("camera-filters-studio")
+          .querySelectorAll('button[data-testid^="camera-preset-"]:not([data-testid^="camera-preset-pin-"])'),
+      );
+      expect(cinemaPresetButtons).toHaveLength(24);
+      expect(originalBtnRef.parentElement).toHaveAttribute("hidden");
+      expect(originalBtnRef.parentElement?.className).toContain("hidden");
+      expect(tealOrangeBtnRef.parentElement).not.toHaveAttribute("hidden");
+
+      // Switch back to "All" — exact same DOM button node instances are reused (no destroy/recreate)
+      fireEvent.click(screen.getByTestId("camera-filter-cat-all"));
+      expect(screen.getByTestId("camera-preset-original")).toBe(originalBtnRef);
+      expect(screen.getByTestId("camera-preset-teal-orange")).toBe(tealOrangeBtnRef);
+      expect(originalBtnRef.parentElement).not.toHaveAttribute("hidden");
+
+      // Unpin all favorites and open Pinned tab -> empty message renders while keeping all 24 chips mounted hidden
+      fireEvent.click(screen.getByTestId("camera-preset-pin-nano-banana"));
+      fireEvent.click(screen.getByTestId("camera-preset-pin-cyber-aura"));
+      fireEvent.click(screen.getByTestId("camera-preset-pin-original"));
+      fireEvent.click(screen.getByTestId("camera-filter-cat-favorites"));
+      expect(screen.getByTestId("camera-filter-cat-favorites")).toHaveTextContent("Pinned (0)");
+      expect(
+        screen.getByText("Tap ★ on any filter to pin your favorites here."),
+      ).toBeInTheDocument();
+      expect(originalBtnRef.parentElement).toHaveAttribute("hidden");
+
+      // Drain any queued MutationObserver records and verify zero mutations outside CameraFiltersStudio
+      const trailing = observer.takeRecords();
+      for (const rec of trailing) {
+        if (viewfinderEl.contains(rec.target)) viewfinderMutations += 1;
+        if (galleryEl.contains(rec.target)) galleryMutations += 1;
+      }
+      expect(viewfinderMutations).toBe(0);
+      expect(galleryMutations).toBe(0);
+
+      // Pinning and immediately unmounting flushes the pending favorites write cleanly
+      setItemSpy.mockClear();
+      fireEvent.click(screen.getByTestId("camera-preset-pin-original"));
+      expect(setItemSpy).not.toHaveBeenCalled();
+      unmount();
+      expect(setItemSpy).toHaveBeenCalledWith(
+        "aura.camera.favorites",
+        JSON.stringify(["original"]),
+      );
+    } finally {
+      observer?.disconnect();
+      setItemSpy.mockRestore();
+      getItemSpy.mockRestore();
+      Storage.prototype.getItem = origGetItem;
+      Storage.prototype.setItem = origSetItem;
+      Object.defineProperty(navigator, "permissions", {
+        configurable: true,
+        value: origPermissions,
+      });
+      Object.defineProperty(navigator, "mediaDevices", {
+        configurable: true,
+        value: origMediaDevices,
+      });
+    }
+  });
 });
