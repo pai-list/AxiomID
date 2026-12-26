@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 export type GradientPair = readonly [string, string];
 
@@ -333,7 +333,7 @@ function renderVectorPaths(id: string, gradRef: string): ReactNode {
   }
 }
 
-export function SubdomainIcon({
+export const SubdomainIcon = memo(function SubdomainIcon({
   id,
   scope,
   className = "h-9 w-9",
@@ -355,7 +355,7 @@ export function SubdomainIcon({
         viewBox="0 0 128 128"
         fill="none"
         data-testid={scope === "desktop" ? "pai-agent-icon-svg" : undefined}
-        className={`${className} drop-shadow-[0_6px_18px_rgba(14,165,233,0.48)]`}
+        className={`${className}`}
         aria-hidden="true"
       >
         <defs>
@@ -396,7 +396,7 @@ export function SubdomainIcon({
         viewBox="0 0 32 32"
         fill="none"
         data-testid={scope === "desktop" ? "pai-skills-icon-svg" : undefined}
-        className={`${className} drop-shadow-[0_6px_16px_rgba(16,185,129,0.45)]`}
+        className={`${className}`}
         aria-hidden="true"
       >
         <defs>
@@ -444,7 +444,7 @@ export function SubdomainIcon({
         viewBox="0 0 32 32"
         fill="none"
         data-testid={scope === "desktop" ? "pai-mcp-icon-svg" : undefined}
-        className={`${className} drop-shadow-[0_6px_16px_rgba(139,92,246,0.48)]`}
+        className={`${className}`}
         aria-hidden="true"
       >
         <defs>
@@ -485,7 +485,7 @@ export function SubdomainIcon({
         viewBox="0 0 32 32"
         fill="none"
         data-testid={scope === "desktop" ? "ai-camera-icon-svg" : undefined}
-        className={`${className} drop-shadow-[0_6px_16px_rgba(245,158,11,0.48)]`}
+        className={`${className}`}
         aria-hidden="true"
       >
         <defs>
@@ -532,7 +532,7 @@ export function SubdomainIcon({
         viewBox="0 0 32 32"
         fill="none"
         data-testid={scope === "desktop" && cleanId === "trading" ? "ai-trading-icon-svg" : undefined}
-        className={`${className} drop-shadow-[0_6px_16px_rgba(16,185,129,0.45)]`}
+        className={`${className}`}
         aria-hidden="true"
       >
         <defs>
@@ -564,7 +564,7 @@ export function SubdomainIcon({
         viewBox="0 0 32 32"
         fill="none"
         data-testid={scope === "desktop" ? "ai-agency-icon-svg" : undefined}
-        className={`${className} drop-shadow-[0_6px_16px_rgba(236,72,153,0.45)]`}
+        className={`${className}`}
         aria-hidden="true"
       >
         <defs>
@@ -596,7 +596,7 @@ export function SubdomainIcon({
         viewBox="0 0 32 32"
         fill="none"
         data-testid={scope === "desktop" ? "axiom-reset-icon-svg" : undefined}
-        className={`${className} drop-shadow-[0_2px_12px_rgba(10,132,255,0.38)]`}
+        className={`${className}`}
         aria-hidden="true"
       >
         <defs>
@@ -645,7 +645,7 @@ export function SubdomainIcon({
       viewBox="0 0 32 32"
       fill="none"
       data-testid={scope === "desktop" ? `aura-icon-svg-${cleanId}` : undefined}
-      className={`${className} drop-shadow-[0_6px_16px_rgba(15,23,42,0.45)]`}
+      className={`${className}`}
       aria-hidden="true"
     >
       <defs>
@@ -666,4 +666,4 @@ export function SubdomainIcon({
       </g>
     </svg>
   );
-}
+});

@@ -44,7 +44,18 @@ export interface AuraWindowContextValue {
   registerIframe: (id: DesktopAppId, el: HTMLIFrameElement | null) => void;
 }
 
+export interface AuraWindowSummary {
+  hasVisibleWindow: boolean;
+  hasMaximizedWindow: boolean;
+}
+
+const DEFAULT_WINDOW_SUMMARY: AuraWindowSummary = {
+  hasVisibleWindow: false,
+  hasMaximizedWindow: false,
+};
+
 const AuraWindowContext = createContext<AuraWindowContextValue | null>(null);
+const AuraWindowSummaryContext = createContext<AuraWindowSummary>(DEFAULT_WINDOW_SUMMARY);
 
 const TRUSTED_HOST_SUFFIX = ".axiomid.app";
 
@@ -71,6 +82,16 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
   const [activeWindowId, setActiveWindowId] = useState<DesktopAppId | null>(null);
   const zCounterRef = useRef(20);
   const iframeMapRef = useRef<Map<DesktopAppId, HTMLIFrameElement>>(new Map());
+  const windowsRef = useRef<AuraWindowState[]>(windows);
+  const activeWindowIdRef = useRef<DesktopAppId | null>(activeWindowId);
+
+  useEffect(() => {
+    windowsRef.current = windows;
+  }, [windows]);
+
+  useEffect(() => {
+    activeWindowIdRef.current = activeWindowId;
+  }, [activeWindowId]);
 
   const nextZ = useCallback(() => {
     zCounterRef.current += 1;
@@ -168,20 +189,20 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
 
   const toggleWindowFromTaskbar = useCallback(
     (id: DesktopAppId) => {
-      const target = windows.find((w) => w.id === id);
+      const target = windowsRef.current.find((w) => w.id === id);
       if (!target) {
         openWindow(id);
         return;
       }
       if (target.minimized) {
         restoreWindow(id);
-      } else if (activeWindowId === id) {
+      } else if (activeWindowIdRef.current === id) {
         minimizeWindow(id);
       } else {
         focusWindow(id);
       }
     },
-    [activeWindowId, focusWindow, minimizeWindow, openWindow, restoreWindow, windows],
+    [focusWindow, minimizeWindow, openWindow, restoreWindow],
   );
 
   const toggleMaximize = useCallback(
@@ -378,11 +399,28 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
     ],
   );
 
+  const hasVisibleWindow = windows.some((w) => !w.minimized);
+  const hasMaximizedWindow = windows.some((w) => !w.minimized && w.mode === "maximized");
+  const summary = useMemo<AuraWindowSummary>(
+    () => ({ hasVisibleWindow, hasMaximizedWindow }),
+    [hasVisibleWindow, hasMaximizedWindow],
+  );
+
   return (
     <AuraWindowContext.Provider value={value}>
-      {children}
+      <AuraWindowSummaryContext.Provider value={summary}>
+        {children}
+      </AuraWindowSummaryContext.Provider>
     </AuraWindowContext.Provider>
   );
+}
+
+/**
+ * Lightweight boolean-only window summary subscription so background canvas
+ * and chrome components avoid re-rendering on window focus/drag/open churn.
+ */
+export function useAuraWindowSummary(): AuraWindowSummary {
+  return useContext(AuraWindowSummaryContext);
 }
 
 /**

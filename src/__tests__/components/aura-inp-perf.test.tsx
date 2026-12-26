@@ -1,0 +1,145 @@
+/**
+ * Regression tests for AuraOS desktop icon INP optimizations:
+ * - Target 1: svg[data-testid="aura-icon-svg-gspace"] > rect:nth-of-type(1)
+ * - Target 2: svg[data-testid="pai-mcp-icon-svg"] > rect:nth-of-type(1)
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import React, { Profiler } from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { AuraWindowProvider } from "@/components/os/AuraWindowProvider";
+import { DesktopCanvas } from "@/components/os/DesktopCanvas";
+import { DesktopIcons } from "@/components/os/DesktopIcons";
+import { DesktopTaskbar } from "@/components/os/DesktopTaskbar";
+import { DesktopWindowManager } from "@/components/os/DesktopWindowManager";
+import { SecurityCenter } from "@/components/os/SecurityCenter";
+import { BUS_EVENTS, emit } from "@/components/os/agent-bus";
+import { useLanguage } from "@/app/context/language-context";
+import { getTranslation } from "@/i18n";
+
+jest.mock("@/app/context/language-context", () => ({
+  useLanguage: jest.fn(),
+}));
+
+describe("AuraOS Desktop INP Render Optimizations", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (useLanguage as jest.Mock).mockReturnValue({
+      language: "en",
+      setLanguage: jest.fn(),
+      t: (key: string) => getTranslation("en", key),
+      allConfigs: { en: {}, ar: {}, zh: {}, hi: {} },
+    });
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ globalWorkspace: { attention: 99, consciousness: "ACTIVE", activeAgents: 6 } }),
+    }) as unknown as typeof fetch;
+  });
+
+  it("removes blur() filter animation from aura-macos-window-in in globals.css", () => {
+    const css = fs.readFileSync(path.join(__dirname, "../../app/globals.css"), "utf-8");
+    const match = css.match(/@keyframes\s+aura-macos-window-in\s*\{[\s\S]*?\n\}/);
+    expect(match).not.toBeNull();
+    expect(match![0]).not.toMatch(/filter\s*:\s*blur/i);
+    expect(css).toContain("animation: aura-macos-window-in 160ms");
+  });
+
+  it("removes SVG drop-shadow filters and DesktopCanvas orb blur-3xl while adding CSS containment", () => {
+    const { container } = render(
+      <AuraWindowProvider>
+        <DesktopCanvas />
+        <DesktopIcons labels={{ gspace: "PAI Gspace", mcp: "MCP Gateway" }} />
+        <DesktopWindowManager />
+        <DesktopTaskbar />
+        <SecurityCenter />
+      </AuraWindowProvider>,
+    );
+
+    const gspaceIcon = screen.getByTestId("aura-icon-svg-gspace");
+    const mcpIcon = screen.getByTestId("pai-mcp-icon-svg");
+    expect(gspaceIcon.getAttribute("class") || "").not.toContain("drop-shadow-");
+    expect(mcpIcon.getAttribute("class") || "").not.toContain("drop-shadow-");
+
+    // Canvas container uses strict containment and ambient orbs avoid blur-3xl
+    const canvasEl = container.querySelector("canvas[aria-hidden='true']");
+    expect(canvasEl?.parentElement?.className).toContain("[contain:strict]");
+    expect(canvasEl?.parentElement?.querySelector(".blur-3xl")).toBeNull();
+
+    // Icon grid uses layout+style containment
+    expect(screen.getByTestId("desktop-icon-grid").className).toContain("[contain:layout_style]");
+  });
+
+  it("avoids duplicate desktop icon testids, removes backdrop-blur-3xl, and isolates SecurityCenter / DesktopTaskbar commits", async () => {
+    let securityCommits = 0;
+    let taskbarCommits = 0;
+
+    render(
+      <AuraWindowProvider>
+        <DesktopIcons labels={{ gspace: "PAI Gspace", mcp: "MCP Gateway" }} />
+        <DesktopWindowManager />
+        <Profiler
+          id="taskbar"
+          onRender={() => {
+            taskbarCommits += 1;
+          }}
+        >
+          <DesktopTaskbar />
+        </Profiler>
+        <Profiler
+          id="security"
+          onRender={() => {
+            securityCommits += 1;
+          }}
+        >
+          <SecurityCenter />
+        </Profiler>
+      </AuraWindowProvider>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Click gspace icon rect
+    const gspaceRect = screen
+      .getByTestId("aura-icon-svg-gspace")
+      .querySelector("rect");
+    expect(gspaceRect).not.toBeNull();
+    fireEvent.click(gspaceRect!);
+
+    // Exactly 1 desktop-scoped gspace icon (iframe skeleton uses scope="preview")
+    expect(screen.getAllByTestId("aura-icon-svg-gspace")).toHaveLength(1);
+
+    const gspaceWindow = screen.getByTestId("desktop-window-gspace");
+    expect(gspaceWindow.className).not.toContain("backdrop-blur-3xl");
+    expect(gspaceWindow.className).toContain("[contain:layout_style_paint]");
+
+    const securityCommitsAfterFirstOpen = securityCommits;
+    const taskbarCommitsAfterFirstOpen = taskbarCommits;
+
+    // Opening a 2nd window (mcp) must NOT re-render SecurityCenter (boolean summary stayed true/false)
+    const mcpRect = screen.getByTestId("pai-mcp-icon-svg").querySelector("rect");
+    expect(mcpRect).not.toBeNull();
+    fireEvent.click(mcpRect!);
+
+    expect(screen.getAllByTestId("pai-mcp-icon-svg")).toHaveLength(1);
+    const mcpWindow = screen.getByTestId("desktop-window-mcp");
+    expect(mcpWindow.className).not.toContain("backdrop-blur-3xl");
+    expect(mcpWindow.className).toContain("[contain:layout_style_paint]");
+    expect(securityCommits).toBe(securityCommitsAfterFirstOpen);
+
+    // Emitting legacy BUS_EVENTS.windowState must NOT trigger a duplicate DesktopTaskbar commit inside AuraWindowProvider
+    const beforeBusEmit = taskbarCommits;
+    act(() => {
+      emit(BUS_EVENTS.windowState, {
+        openApps: ["gspace", "mcp"],
+        activeApp: "mcp",
+        minimizedApps: [],
+      });
+    });
+    expect(taskbarCommits).toBe(beforeBusEmit);
+    expect(taskbarCommitsAfterFirstOpen).toBeGreaterThan(0);
+  });
+});
