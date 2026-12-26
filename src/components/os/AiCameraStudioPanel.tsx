@@ -785,21 +785,33 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
   const [showGrid, setShowGrid] = useState(false);
   const [comparingOriginal, setComparingOriginal] = useState(false);
   const [favorites, setFavorites] = useState<NanoBananaPresetId[]>(["nano-banana", "cyber-aura"]);
+  const [studioReady, setStudioReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
-      if (!saved) return;
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) {
-        const next = parsed.filter((id): id is NanoBananaPresetId =>
-          CAMERA_FILTER_PRESETS.some((p) => p.id === id),
-        );
-        queueMicrotask(() => setFavorites(next));
-      }
-    } catch {
-      // Ignore storage access errors
-    }
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    const rafId = requestAnimationFrame(() => {
+      timerId = setTimeout(() => {
+        try {
+          const saved = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) {
+              const next = parsed.filter((id): id is NanoBananaPresetId =>
+                CAMERA_FILTER_PRESETS_BY_ID.has(id as NanoBananaPresetId),
+              );
+              setFavorites(next);
+            }
+          }
+        } catch {
+          // Ignore storage access errors
+        }
+        setStudioReady(true);
+      }, 0);
+    });
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (timerId !== null) clearTimeout(timerId);
+    };
   }, []);
   const [cameraActive, setCameraActive] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -885,9 +897,9 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
     setCameraActive(false);
   }, [clearShutterTimer, stopHardwareStream]);
 
-  // Probe Permissions API asynchronously when browser supports secure getUserMedia
+  // Probe Permissions API asynchronously after first paint when browser supports secure getUserMedia
   useEffect(() => {
-    if (capState !== "ok") return;
+    if (capState !== "ok" || !studioReady) return;
     let cancelled = false;
     let permStatus: PermissionStatus | null = null;
 
@@ -896,19 +908,21 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
         if (navigator.permissions?.query) {
           const queryDescriptor = { name: "camera" } as unknown as PermissionDescriptor;
           permStatus = await navigator.permissions.query(queryDescriptor);
-          if (cancelled || userTriggeredRef.current) return;
-          if (
-            permStatus.state === "granted" ||
-            permStatus.state === "denied" ||
-            permStatus.state === "prompt"
-          ) {
-            setPermState(permStatus.state);
-            if (permStatus.state === "denied") {
-              setErrorKind("denied");
-              setGuideOpen(true);
+          if (cancelled) return;
+          if (!userTriggeredRef.current) {
+            if (
+              permStatus.state === "granted" ||
+              permStatus.state === "denied" ||
+              permStatus.state === "prompt"
+            ) {
+              setPermState(permStatus.state);
+              if (permStatus.state === "denied") {
+                setErrorKind("denied");
+                setGuideOpen(true);
+              }
+            } else {
+              setPermState("prompt");
             }
-          } else {
-            setPermState("prompt");
           }
           permStatus.onchange = () => {
             if (!permStatus || cancelled) return;
@@ -937,7 +951,7 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
         permStatus.onchange = null;
       }
     };
-  }, [capState]);
+  }, [capState, studioReady]);
 
   // Release camera tracks immediately when window minimizes or unmounts (privacy LED off)
   useEffect(() => {
@@ -1568,8 +1582,8 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
             </div>
           </div>
         ) : (
-          <div className="relative flex min-h-[340px] flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_50%_40%,rgba(255,255,255,0.08),transparent_58%)] px-5 pt-20 pb-10 text-center sm:min-h-[380px]">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full border border-white/25 bg-white/[0.14] text-white shadow-[0_12px_36px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.35)]">
+          <div className="relative flex min-h-[340px] flex-col items-center justify-center gap-4 bg-[#070a12] px-5 pt-20 pb-10 text-center sm:min-h-[380px]">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full border border-white/25 bg-white/[0.14] text-white shadow-md">
               {starting ? (
                 <RefreshCw className="h-8 w-8 animate-spin text-amber-200" aria-hidden="true" />
               ) : (
@@ -1650,6 +1664,9 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
         </div>
       )}
 
+      {/* Defer below-the-fold Filters Studio + Gallery past first paint so opening Camera stays well under 200ms INP */}
+      {studioReady ? (
+        <>
       {/* 24 Pro Nano Banana Filters Studio (Categories + Swatches + Intensity + Fine-Tune + MCP Vision) */}
       <div className="space-y-2.5 rounded-2xl border border-white/12 bg-[#0a0d16]/95 p-3 shadow-lg [contain:layout_style_paint]">
         {/* Category Tabs + Tune / Reset / Actions */}
@@ -1837,6 +1854,14 @@ export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
         removeLabel={copy.removeLabel}
         onRemovePhoto={handleRemovePhoto}
       />
+        </>
+      ) : (
+        <div
+          data-testid="camera-studio-skeleton"
+          aria-hidden="true"
+          className="min-h-[210px] rounded-2xl border border-white/10 bg-[#0a0d16]/80 [contain:layout_style_paint]"
+        />
+      )}
     </div>
   );
 });

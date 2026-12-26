@@ -15,6 +15,7 @@ import { DesktopIcons } from "@/components/os/DesktopIcons";
 import { DesktopTaskbar } from "@/components/os/DesktopTaskbar";
 import { DesktopWindowManager } from "@/components/os/DesktopWindowManager";
 import { SecurityCenter } from "@/components/os/SecurityCenter";
+import { StatusBar } from "@/components/os/StatusBar";
 import { BUS_EVENTS, emit } from "@/components/os/agent-bus";
 import { useLanguage } from "@/app/context/language-context";
 import { getTranslation } from "@/i18n";
@@ -331,7 +332,7 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
       expect(initialFilter).not.toContain("hue-rotate(-8deg)");
 
       // Click the exact swatch span inside button[data-testid="camera-preset-golden-hour"]
-      const goldenBtn = screen.getByTestId("camera-preset-golden-hour");
+      const goldenBtn = await screen.findByTestId("camera-preset-golden-hour");
       const goldenSwatch = goldenBtn.querySelector("span");
       expect(goldenSwatch).not.toBeNull();
 
@@ -358,6 +359,72 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
     } finally {
       if (origPlay) Object.defineProperty(HTMLMediaElement.prototype, "play", origPlay);
       Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: origMediaDevices });
+    }
+  });
+
+  it("defers camera studio & permissions query past Frame 0 when clicking ai-camera-icon-svg path[1] and strips backdrop-blur from desktop chrome", async () => {
+    const origPermissions = navigator.permissions;
+    const origMediaDevices = navigator.mediaDevices;
+    const permQuery = jest.fn().mockResolvedValue({ state: "prompt", onchange: null });
+    Object.defineProperty(navigator, "permissions", {
+      configurable: true,
+      value: { query: permQuery },
+    });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: jest.fn() },
+    });
+
+    try {
+      const { container } = render(
+        <AuraWindowProvider>
+          <StatusBar />
+          <DesktopIcons labels={{ camera: "AI Camera" }} />
+          <DesktopWindowManager />
+          <DesktopTaskbar />
+          <SecurityCenter />
+        </AuraWindowProvider>,
+      );
+
+      // Persistent desktop chrome layers must NOT use backdrop-blur- (avoids compositor readback stalls)
+      expect(screen.getByTestId("desktop-filter-strip").className).not.toContain("backdrop-blur-");
+      expect(screen.getByTestId("desktop-taskbar-bar").className).not.toContain("backdrop-blur-");
+      const statusBarSurface = container.querySelector("header[role='banner'] > div");
+      expect(statusBarSurface).not.toBeNull();
+      expect(statusBarSurface!.className).not.toContain("backdrop-blur-");
+      const securityBtn = screen.getByRole("button", { name: "AuraOS Cyber Defense & Notifications" });
+      expect(securityBtn.className).not.toContain("backdrop-blur-");
+
+      // Click the exact target: svg[data-testid="ai-camera-icon-svg"] > path:nth-of-type(2)
+      const cameraPaths = screen.getByTestId("ai-camera-icon-svg").querySelectorAll("path");
+      expect(cameraPaths.length).toBeGreaterThanOrEqual(2);
+      fireEvent.click(cameraPaths[1]);
+
+      // Frame 0: window + viewfinder + skeleton mount immediately; heavy preset strip, gallery, and permissions probe are deferred
+      expect(screen.getByTestId("desktop-window-camera")).toBeInTheDocument();
+      expect(screen.getByTestId("ai-camera-studio")).toBeInTheDocument();
+      expect(screen.getByTestId("camera-enable-btn")).toBeInTheDocument();
+      expect(screen.getByTestId("camera-studio-skeleton")).toBeInTheDocument();
+      expect(screen.queryByTestId("camera-preset-golden-hour")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("camera-gallery")).not.toBeInTheDocument();
+      expect(permQuery).not.toHaveBeenCalled();
+
+      // Post-paint (rAF -> macrotask): studio mounts cleanly and permissions probe executes once
+      expect(await screen.findByTestId("camera-preset-golden-hour")).toBeInTheDocument();
+      expect(screen.getByTestId("camera-gallery")).toBeInTheDocument();
+      expect(screen.queryByTestId("camera-studio-skeleton")).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(permQuery).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      Object.defineProperty(navigator, "permissions", {
+        configurable: true,
+        value: origPermissions,
+      });
+      Object.defineProperty(navigator, "mediaDevices", {
+        configurable: true,
+        value: origMediaDevices,
+      });
     }
   });
 });
