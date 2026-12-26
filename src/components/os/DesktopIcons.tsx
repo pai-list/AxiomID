@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import { BUS_EVENTS, emit } from "./agent-bus";
 import { useOptionalAuraWindows } from "./AuraWindowProvider";
@@ -151,7 +151,6 @@ interface DesktopIconTileProps {
   providerAccentText: string;
   isOpen: boolean;
   isActive: boolean;
-  isLaunching: boolean;
   showTooltip: boolean;
   onLaunch: (id: DesktopAppId, e: React.MouseEvent<HTMLAnchorElement>) => void;
 }
@@ -172,7 +171,6 @@ const DesktopIconTile = memo(function DesktopIconTile({
   providerAccentText,
   isOpen,
   isActive,
-  isLaunching,
   showTooltip,
   onLaunch,
 }: DesktopIconTileProps) {
@@ -200,8 +198,6 @@ const DesktopIconTile = memo(function DesktopIconTile({
       >
         <div
           className={`relative flex h-14 w-14 sm:h-[62px] sm:w-[62px] items-center justify-center rounded-[16px] sm:rounded-[18px] transition-transform duration-200 ${
-            isLaunching ? "aura-macos-icon-bounce" : ""
-          } ${
             isActive
               ? "shadow-lg shadow-cyan-500/20 ring-2 ring-cyan-300/55 ring-offset-2 ring-offset-[#0a101f]/60"
               : featured
@@ -285,24 +281,11 @@ export const DesktopIcons = memo(function DesktopIcons({ labels }: Props) {
   const hasOpenWindow = Boolean(auraWindows?.windows.some((w) => !w.minimized));
   const lang: Language = language === "ar" || language === "zh" || language === "hi" ? language : "en";
   const [filterCategory, setFilterCategory] = useState<DesktopFilterCategory>("all");
-  const [launchingId, setLaunchingId] = useState<DesktopAppId | null>(null);
-  const launchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (launchTimerRef.current) clearTimeout(launchTimerRef.current);
-    };
-  }, []);
 
   const handleLaunch = useCallback(
     (id: DesktopAppId, e: React.MouseEvent<HTMLAnchorElement>) => {
       if (WINDOW_APPS.has(id) && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
         e.preventDefault();
-        setLaunchingId(id);
-        if (launchTimerRef.current) clearTimeout(launchTimerRef.current);
-        launchTimerRef.current = setTimeout(() => {
-          setLaunchingId((curr) => (curr === id ? null : curr));
-        }, 420);
         if (openWindow) {
           openWindow(id);
         } else {
@@ -419,7 +402,6 @@ export const DesktopIcons = memo(function DesktopIcons({ labels }: Props) {
               providerAccentText={provider.accentText}
               isOpen={isOpen}
               isActive={isActive}
-              isLaunching={launchingId === id}
               showTooltip={!hasOpenWindow}
               onLaunch={handleLaunch}
             />

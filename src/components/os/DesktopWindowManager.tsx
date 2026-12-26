@@ -854,6 +854,165 @@ const LiveIframePane = memo(function LiveIframePane({
   );
 });
 
+interface EveLiveIframePaneProps {
+  src: string;
+  title: string;
+  badge: string;
+  reloadLabel: string;
+  openFullAppLabel: string;
+  openingLabel: string;
+  readyHint: string;
+  onReload: () => void;
+  registerIframe?: (id: DesktopAppId, el: HTMLIFrameElement | null) => void;
+}
+
+const EveLiveIframePane = memo(function EveLiveIframePane({
+  src,
+  title,
+  badge,
+  reloadLabel,
+  openFullAppLabel,
+  openingLabel,
+  readyHint,
+  onReload,
+  registerIframe,
+}: EveLiveIframePaneProps) {
+  const iframeReady = useAfterPaint();
+  const [loaded, setLoaded] = useState(false);
+
+  const handleRef = useCallback(
+    (el: HTMLIFrameElement | null) => {
+      registerIframe?.("assistant", el);
+    },
+    [registerIframe],
+  );
+
+  const handleLoad = useCallback(() => {
+    setLoaded(true);
+  }, []);
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-amber-400/30 bg-black/75 shadow-lg [contain:layout_style_paint]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-3 py-2 font-mono text-[10px]">
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+          <span className="font-semibold text-amber-200">{badge}</span>
+          <span className="text-white/50">pai.axiomid.app</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onReload}
+            className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-white/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          >
+            <RefreshCw className="h-3 w-3" />
+            {reloadLabel}
+          </button>
+          <a
+            href={src}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-amber-200 transition-colors hover:bg-amber-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+          >
+            {openFullAppLabel}
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
+      </div>
+      <div className="relative h-[360px] w-full bg-[#050811] [contain:strict]">
+        {!loaded && (
+          <div
+            data-testid="eve-iframe-loading-skeleton"
+            aria-busy="true"
+            aria-label={`${openingLabel} ${badge}`}
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#090d18] p-5 text-center"
+          >
+            <SubdomainIcon id="assistant" scope="preview" className="h-10 w-10" />
+            <p className="font-sans text-xs font-semibold text-white">
+              {openingLabel} {badge}
+            </p>
+            <div className="h-1.5 w-44 overflow-hidden rounded-full border border-white/10 bg-white/[0.08]">
+              <div className="aura-loading-shimmer h-full w-2/5 rounded-full bg-gradient-to-r from-sky-400 via-indigo-400 to-emerald-400" />
+            </div>
+            <span className="font-mono text-[10px] text-white/50">{readyHint}</span>
+          </div>
+        )}
+        {iframeReady && (
+          <iframe
+            ref={handleRef}
+            src={src}
+            title={title}
+            data-testid="eve-live-iframe"
+            loading="lazy"
+            onLoad={handleLoad}
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+            className="h-[360px] w-full border-0 bg-[#050811]"
+          />
+        )}
+      </div>
+    </div>
+  );
+});
+
+interface DeferredSubdomainIframeProps {
+  subdomainId: string;
+  src: string;
+  title: string;
+  allow?: string;
+  openingLabel: string;
+  readyHint: string;
+}
+
+const DeferredSubdomainIframe = memo(function DeferredSubdomainIframe({
+  subdomainId,
+  src,
+  title,
+  allow,
+  openingLabel,
+  readyHint,
+}: DeferredSubdomainIframeProps) {
+  const iframeReady = useAfterPaint();
+  const [loaded, setLoaded] = useState(false);
+
+  const handleLoad = useCallback(() => {
+    setLoaded(true);
+  }, []);
+
+  return (
+    <div className="relative h-[400px] w-full overflow-hidden rounded-xl border border-cyan-400/30 bg-[#050811] shadow-lg [contain:strict]">
+      {!loaded && (
+        <div
+          data-testid={`subdomain-iframe-loading-${subdomainId}`}
+          aria-busy="true"
+          aria-label={`${openingLabel} ${title}`}
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#090d18] p-5 text-center"
+        >
+          <SubdomainIcon id={subdomainId} scope="preview" className="h-10 w-10" />
+          <p className="font-sans text-xs font-semibold text-white">
+            {openingLabel} {title}
+          </p>
+          <div className="h-1.5 w-44 overflow-hidden rounded-full border border-white/10 bg-white/[0.08]">
+            <div className="aura-loading-shimmer h-full w-2/5 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500" />
+          </div>
+          <span className="font-mono text-[10px] text-white/50">{readyHint}</span>
+        </div>
+      )}
+      {iframeReady && (
+        <iframe
+          src={src}
+          title={title}
+          data-testid={`live-app-iframe-${subdomainId}`}
+          loading="lazy"
+          allow={allow}
+          onLoad={handleLoad}
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
+          className="h-[400px] w-full border-0 bg-[#050811]"
+        />
+      )}
+    </div>
+  );
+});
+
 interface AuraWindowSlotProps
   extends Omit<
     AuraAppWindowProps,
@@ -1118,6 +1277,10 @@ function DesktopWindowManagerInner({
   const bumpFrameKey = useCallback((key: string) => {
     setIframeReloadKeys((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));
   }, []);
+
+  const handleReloadAssistant = useCallback(() => {
+    bumpFrameKey("assistant");
+  }, [bumpFrameKey]);
 
   const handleSwitchToMcpTab = useCallback((id: DesktopAppId) => {
     setAppTabs((prev) => ({ ...prev, [id]: "mcp" }));
@@ -2303,18 +2466,15 @@ function DesktopWindowManagerInner({
           selectedSubdomain ? (
             <div data-testid={`subdomain-live-view-${selectedSubdomain.id}`} className="space-y-3">
               {selectedSubdomain.embeddable ? (
-                <div className="overflow-hidden rounded-xl border border-cyan-400/30 bg-black/80 shadow-[0_14px_45px_rgba(0,0,0,0.65)]">
-                  <iframe
-                    key={iframeReloadKeys[selectedSubdomain.id] ?? 0}
-                    src={resolveSubdomainHref(selectedSubdomain.id)}
-                    title={selectedSubdomain.locales[lang].name}
-                    data-testid={`live-app-iframe-${selectedSubdomain.id}`}
-                    loading="lazy"
-                    allow={selectedSubdomain.id === "camera" ? "camera; microphone; clipboard-write" : undefined}
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
-                    className="h-[400px] w-full border-0 bg-[#050811]"
-                  />
-                </div>
+                <DeferredSubdomainIframe
+                  key={iframeReloadKeys[selectedSubdomain.id] ?? 0}
+                  subdomainId={selectedSubdomain.id}
+                  src={resolveSubdomainHref(selectedSubdomain.id)}
+                  title={selectedSubdomain.locales[lang].name}
+                  allow={selectedSubdomain.id === "camera" ? "camera; microphone; clipboard-write" : undefined}
+                  openingLabel={SPLASH_COPY[lang].opening}
+                  readyHint={SPLASH_COPY[lang].readyHint}
+                />
               ) : (
                 renderSecureLaunchCard({
                   testId: `secure-launch-panel-${selectedSubdomain.id}`,
@@ -2905,44 +3065,18 @@ function DesktopWindowManagerInner({
               </div>
             )}
 
-            <div className="overflow-hidden rounded-xl border border-amber-400/30 bg-black/75 shadow-[0_12px_40px_rgba(0,0,0,0.6)]">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-3 py-2 font-mono text-[10px]">
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" aria-hidden="true" />
-                  <span className="font-semibold text-amber-200">{copy.eve.badge}</span>
-                  <span className="text-white/50">pai.axiomid.app</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => bumpFrameKey("assistant")}
-                    className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-white/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                  >
-                    <RefreshCw className="h-3 w-3" />
-                    {copy.eve.reload}
-                  </button>
-                  <a
-                    href={EVE_ASSISTANT_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-amber-200 transition-colors hover:bg-amber-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                  >
-                    {copy.eve.openFullApp}
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-              </div>
-              <iframe
-                ref={(el) => auraCtx?.registerIframe("assistant", el)}
-                key={`${win.reloadKey}-${iframeReloadKeys.assistant ?? 0}`}
-                src={EVE_ASSISTANT_URL}
-                title={copy.eve.iframeTitle}
-                data-testid="eve-live-iframe"
-                loading="lazy"
-                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                className="h-[360px] w-full border-0 bg-[#050811]"
-              />
-            </div>
+            <EveLiveIframePane
+              key={`${win.reloadKey}-${iframeReloadKeys.assistant ?? 0}`}
+              src={EVE_ASSISTANT_URL}
+              title={copy.eve.iframeTitle}
+              badge={copy.eve.badge}
+              reloadLabel={copy.eve.reload}
+              openFullAppLabel={copy.eve.openFullApp}
+              openingLabel={SPLASH_COPY[lang].opening}
+              readyHint={SPLASH_COPY[lang].readyHint}
+              onReload={handleReloadAssistant}
+              registerIframe={auraCtx?.registerIframe}
+            />
 
             <form
               data-testid="mcp-assistant-form"
