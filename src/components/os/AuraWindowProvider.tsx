@@ -44,7 +44,18 @@ export interface AuraWindowContextValue {
   registerIframe: (id: DesktopAppId, el: HTMLIFrameElement | null) => void;
 }
 
+export interface AuraWindowSummary {
+  hasVisibleWindow: boolean;
+  hasMaximizedWindow: boolean;
+}
+
+const DEFAULT_WINDOW_SUMMARY: AuraWindowSummary = {
+  hasVisibleWindow: false,
+  hasMaximizedWindow: false,
+};
+
 const AuraWindowContext = createContext<AuraWindowContextValue | null>(null);
+const AuraWindowSummaryContext = createContext<AuraWindowSummary>(DEFAULT_WINDOW_SUMMARY);
 
 const TRUSTED_HOST_SUFFIX = ".axiomid.app";
 
@@ -71,198 +82,289 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
   const [activeWindowId, setActiveWindowId] = useState<DesktopAppId | null>(null);
   const zCounterRef = useRef(20);
   const iframeMapRef = useRef<Map<DesktopAppId, HTMLIFrameElement>>(new Map());
+  const windowsRef = useRef<AuraWindowState[]>(windows);
+  const activeWindowIdRef = useRef<DesktopAppId | null>(activeWindowId);
+
+  useEffect(() => {
+    windowsRef.current = windows;
+  }, [windows]);
+
+  useEffect(() => {
+    activeWindowIdRef.current = activeWindowId;
+  }, [activeWindowId]);
 
   const nextZ = useCallback(() => {
     zCounterRef.current += 1;
     return zCounterRef.current;
   }, []);
 
-  const openWindow = useCallback(
-    (id: DesktopAppId, mode?: AuraWindowMode) => {
-      const z = nextZ();
-      setWindows((prev) => {
-        const existing = prev.find((w) => w.id === id);
-        if (existing) {
-          return prev.map((w) =>
-            w.id === id
-              ? {
-                  ...w,
-                  minimized: false,
-                  zIndex: z,
-                  mode: mode ?? w.mode,
-                }
-              : w,
-          );
-        }
-        const offset = (prev.length % 5) * 24;
-        return [
-          ...prev,
-          {
-            id,
-            mode: mode ?? "normal",
-            minimized: false,
-            zIndex: z,
-            reloadKey: 0,
-            position: { x: offset, y: offset },
-          },
-        ];
-      });
-      setActiveWindowId(id);
+  const commitWindows = useCallback(
+    (
+      updater: (
+        prevWindows: AuraWindowState[],
+        prevActive: DesktopAppId | null,
+      ) => { windows: AuraWindowState[]; activeWindowId: DesktopAppId | null } | null,
+    ) => {
+      const next = updater(windowsRef.current, activeWindowIdRef.current);
+      if (!next) return;
+      const windowsChanged = next.windows !== windowsRef.current;
+      const activeChanged = next.activeWindowId !== activeWindowIdRef.current;
+      windowsRef.current = next.windows;
+      activeWindowIdRef.current = next.activeWindowId;
+      if (windowsChanged) setWindows(next.windows);
+      if (activeChanged) setActiveWindowId(next.activeWindowId);
     },
-    [nextZ],
+    [],
   );
 
-  const closeWindow = useCallback((id: DesktopAppId) => {
-    iframeMapRef.current.delete(id);
-    setWindows((prev) => {
-      const remaining = prev.filter((w) => w.id !== id);
-      const topVisible = [...remaining]
-        .filter((w) => !w.minimized)
-        .sort((a, b) => b.zIndex - a.zIndex)[0];
-      setActiveWindowId((current) =>
-        current === id ? (topVisible?.id ?? null) : current,
-      );
-      return remaining;
-    });
-  }, []);
+  const openWindow = useCallback(
+    (id: DesktopAppId, mode?: AuraWindowMode) => {
+      commitWindows((prev) => {
+        const z = nextZ();
+        const existing = prev.find((w) => w.id === id);
+        if (existing) {
+          return {
+            windows: prev.map((w) =>
+              w.id === id
+                ? {
+                    ...w,
+                    minimized: false,
+                    zIndex: z,
+                    mode: mode ?? w.mode,
+                  }
+                : w,
+            ),
+            activeWindowId: id,
+          };
+        }
+        const offset = (prev.length % 5) * 24;
+        return {
+          windows: [
+            ...prev,
+            {
+              id,
+              mode: mode ?? "normal",
+              minimized: false,
+              zIndex: z,
+              reloadKey: 0,
+              position: { x: offset, y: offset },
+            },
+          ],
+          activeWindowId: id,
+        };
+      });
+    },
+    [commitWindows, nextZ],
+  );
 
-  const minimizeWindow = useCallback((id: DesktopAppId) => {
-    setWindows((prev) => {
-      const next = prev.map((w) => (w.id === id ? { ...w, minimized: true } : w));
-      const topVisible = [...next]
-        .filter((w) => !w.minimized)
-        .sort((a, b) => b.zIndex - a.zIndex)[0];
-      setActiveWindowId((current) =>
-        current === id ? (topVisible?.id ?? null) : current,
-      );
-      return next;
-    });
-  }, []);
+  const closeWindow = useCallback(
+    (id: DesktopAppId) => {
+      iframeMapRef.current.delete(id);
+      commitWindows((prev, currentActive) => {
+        const remaining = prev.filter((w) => w.id !== id);
+        if (remaining.length === prev.length && currentActive !== id) return null;
+        const topVisible = [...remaining]
+          .filter((w) => !w.minimized)
+          .sort((a, b) => b.zIndex - a.zIndex)[0];
+        return {
+          windows: remaining,
+          activeWindowId: currentActive === id ? (topVisible?.id ?? null) : currentActive,
+        };
+      });
+    },
+    [commitWindows],
+  );
+
+  const minimizeWindow = useCallback(
+    (id: DesktopAppId) => {
+      commitWindows((prev, currentActive) => {
+        const target = prev.find((w) => w.id === id);
+        if (!target || target.minimized) return null;
+        const next = prev.map((w) => (w.id === id ? { ...w, minimized: true } : w));
+        const topVisible = [...next]
+          .filter((w) => !w.minimized)
+          .sort((a, b) => b.zIndex - a.zIndex)[0];
+        return {
+          windows: next,
+          activeWindowId: currentActive === id ? (topVisible?.id ?? null) : currentActive,
+        };
+      });
+    },
+    [commitWindows],
+  );
 
   const minimizeAllWindows = useCallback(() => {
-    setWindows((prev) => prev.map((w) => ({ ...w, minimized: true })));
-    setActiveWindowId(null);
-  }, []);
+    commitWindows((prev) => {
+      if (prev.every((w) => w.minimized)) return null;
+      return {
+        windows: prev.map((w) => (w.minimized ? w : { ...w, minimized: true })),
+        activeWindowId: null,
+      };
+    });
+  }, [commitWindows]);
 
   const restoreWindow = useCallback(
     (id: DesktopAppId) => {
-      const z = nextZ();
-      setWindows((prev) =>
-        prev.map((w) => (w.id === id ? { ...w, minimized: false, zIndex: z } : w)),
-      );
-      setActiveWindowId(id);
+      commitWindows((prev) => {
+        if (!prev.some((w) => w.id === id)) return null;
+        const z = nextZ();
+        return {
+          windows: prev.map((w) => (w.id === id ? { ...w, minimized: false, zIndex: z } : w)),
+          activeWindowId: id,
+        };
+      });
     },
-    [nextZ],
+    [commitWindows, nextZ],
   );
 
   const focusWindow = useCallback(
     (id: DesktopAppId) => {
-      const z = nextZ();
-      setWindows((prev) =>
-        prev.map((w) => (w.id === id ? { ...w, minimized: false, zIndex: z } : w)),
-      );
-      setActiveWindowId(id);
+      commitWindows((prev, currentActive) => {
+        const target = prev.find((w) => w.id === id);
+        if (!target) return null;
+        const maxZ = prev.reduce((acc, w) => (w.zIndex > acc ? w.zIndex : acc), target.zIndex);
+        if (!target.minimized && currentActive === id && target.zIndex >= maxZ) {
+          return null;
+        }
+        const z = nextZ();
+        return {
+          windows: prev.map((w) => (w.id === id ? { ...w, minimized: false, zIndex: z } : w)),
+          activeWindowId: id,
+        };
+      });
     },
-    [nextZ],
+    [commitWindows, nextZ],
   );
 
   const toggleWindowFromTaskbar = useCallback(
     (id: DesktopAppId) => {
-      const target = windows.find((w) => w.id === id);
+      const target = windowsRef.current.find((w) => w.id === id);
       if (!target) {
         openWindow(id);
         return;
       }
       if (target.minimized) {
         restoreWindow(id);
-      } else if (activeWindowId === id) {
+      } else if (activeWindowIdRef.current === id) {
         minimizeWindow(id);
       } else {
         focusWindow(id);
       }
     },
-    [activeWindowId, focusWindow, minimizeWindow, openWindow, restoreWindow, windows],
+    [focusWindow, minimizeWindow, openWindow, restoreWindow],
   );
 
   const toggleMaximize = useCallback(
     (id: DesktopAppId) => {
-      const z = nextZ();
-      setWindows((prev) =>
-        prev.map((w) =>
-          w.id === id
-            ? {
-                ...w,
-                minimized: false,
-                zIndex: z,
-                mode: w.mode === "maximized" ? "normal" : "maximized",
-              }
-            : w,
-        ),
-      );
-      setActiveWindowId(id);
+      commitWindows((prev) => {
+        if (!prev.some((w) => w.id === id)) return null;
+        const z = nextZ();
+        return {
+          windows: prev.map((w) =>
+            w.id === id
+              ? {
+                  ...w,
+                  minimized: false,
+                  zIndex: z,
+                  mode: w.mode === "maximized" ? "normal" : "maximized",
+                }
+              : w,
+          ),
+          activeWindowId: id,
+        };
+      });
     },
-    [nextZ],
+    [commitWindows, nextZ],
   );
 
   const snapWindow = useCallback(
     (id: DesktopAppId, side: "split-left" | "split-right") => {
-      const z = nextZ();
-      setWindows((prev) =>
-        prev.map((w) =>
-          w.id === id
-            ? {
-                ...w,
-                minimized: false,
-                zIndex: z,
-                mode: w.mode === side ? "normal" : side,
-              }
-            : w,
-        ),
-      );
-      setActiveWindowId(id);
+      commitWindows((prev) => {
+        if (!prev.some((w) => w.id === id)) return null;
+        const z = nextZ();
+        return {
+          windows: prev.map((w) =>
+            w.id === id
+              ? {
+                  ...w,
+                  minimized: false,
+                  zIndex: z,
+                  mode: w.mode === side ? "normal" : side,
+                }
+              : w,
+          ),
+          activeWindowId: id,
+        };
+      });
     },
-    [nextZ],
+    [commitWindows, nextZ],
   );
 
   const centerWindow = useCallback(
     (id: DesktopAppId) => {
-      const z = nextZ();
-      setWindows((prev) =>
-        prev.map((w) =>
-          w.id === id
-            ? {
-                ...w,
-                minimized: false,
-                zIndex: z,
-                mode: "normal",
-                position: { x: 0, y: 0 },
-                size: undefined,
-              }
-            : w,
-        ),
-      );
-      setActiveWindowId(id);
+      commitWindows((prev) => {
+        if (!prev.some((w) => w.id === id)) return null;
+        const z = nextZ();
+        return {
+          windows: prev.map((w) =>
+            w.id === id
+              ? {
+                  ...w,
+                  minimized: false,
+                  zIndex: z,
+                  mode: "normal",
+                  position: { x: 0, y: 0 },
+                  size: undefined,
+                }
+              : w,
+          ),
+          activeWindowId: id,
+        };
+      });
     },
-    [nextZ],
+    [commitWindows, nextZ],
   );
 
-  const reloadWindow = useCallback((id: DesktopAppId) => {
-    setWindows((prev) =>
-      prev.map((w) => (w.id === id ? { ...w, reloadKey: w.reloadKey + 1 } : w)),
-    );
-  }, []);
+  const reloadWindow = useCallback(
+    (id: DesktopAppId) => {
+      commitWindows((prev, currentActive) => {
+        if (!prev.some((w) => w.id === id)) return null;
+        return {
+          windows: prev.map((w) => (w.id === id ? { ...w, reloadKey: w.reloadKey + 1 } : w)),
+          activeWindowId: currentActive,
+        };
+      });
+    },
+    [commitWindows],
+  );
 
-  const updateWindowPosition = useCallback((id: DesktopAppId, x: number, y: number) => {
-    setWindows((prev) =>
-      prev.map((w) => (w.id === id ? { ...w, position: { x, y } } : w)),
-    );
-  }, []);
+  const updateWindowPosition = useCallback(
+    (id: DesktopAppId, x: number, y: number) => {
+      commitWindows((prev, currentActive) => {
+        const target = prev.find((w) => w.id === id);
+        if (!target || (target.position.x === x && target.position.y === y)) return null;
+        return {
+          windows: prev.map((w) => (w.id === id ? { ...w, position: { x, y } } : w)),
+          activeWindowId: currentActive,
+        };
+      });
+    },
+    [commitWindows],
+  );
 
-  const updateWindowSize = useCallback((id: DesktopAppId, width: number, height: number) => {
-    setWindows((prev) =>
-      prev.map((w) => (w.id === id ? { ...w, size: { width, height } } : w)),
-    );
-  }, []);
+  const updateWindowSize = useCallback(
+    (id: DesktopAppId, width: number, height: number) => {
+      commitWindows((prev, currentActive) => {
+        const target = prev.find((w) => w.id === id);
+        if (!target || (target.size?.width === width && target.size?.height === height)) return null;
+        return {
+          windows: prev.map((w) => (w.id === id ? { ...w, size: { width, height } } : w)),
+          activeWindowId: currentActive,
+        };
+      });
+    },
+    [commitWindows],
+  );
 
   const registerIframe = useCallback(
     (id: DesktopAppId, el: HTMLIFrameElement | null) => {
@@ -378,11 +480,28 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
     ],
   );
 
+  const hasVisibleWindow = windows.some((w) => !w.minimized);
+  const hasMaximizedWindow = windows.some((w) => !w.minimized && w.mode === "maximized");
+  const summary = useMemo<AuraWindowSummary>(
+    () => ({ hasVisibleWindow, hasMaximizedWindow }),
+    [hasVisibleWindow, hasMaximizedWindow],
+  );
+
   return (
     <AuraWindowContext.Provider value={value}>
-      {children}
+      <AuraWindowSummaryContext.Provider value={summary}>
+        {children}
+      </AuraWindowSummaryContext.Provider>
     </AuraWindowContext.Provider>
   );
+}
+
+/**
+ * Lightweight boolean-only window summary subscription so background canvas
+ * and chrome components avoid re-rendering on window focus/drag/open churn.
+ */
+export function useAuraWindowSummary(): AuraWindowSummary {
+  return useContext(AuraWindowSummaryContext);
 }
 
 /**

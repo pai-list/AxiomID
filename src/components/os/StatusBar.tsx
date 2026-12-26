@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useState, useSyncExternalStore } from "react";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import { WALLPAPER_STORAGE_KEY, getWallpaper } from "@/lib/wallpapers";
 
@@ -35,7 +35,7 @@ function getServerWallpaperSnapshot(): string | null {
   return null;
 }
 
-export function StatusBar() {
+export const StatusBar = memo(function StatusBar() {
   const { t, language, setLanguage } = useLanguage();
   const [health, setHealth] = useState<Health>("checking");
   const savedWallpaperId = useSyncExternalStore(
@@ -87,7 +87,7 @@ export function StatusBar() {
       role="banner"
       aria-label={t("aura_os")}
     >
-      <div className="mx-auto w-full max-w-6xl min-w-0 flex items-center justify-between gap-1.5 sm:gap-2 rounded-full border border-white/[0.12] bg-[#0b1020]/65 px-2 sm:px-3.5 py-1 shadow-[0_8px_28px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-white/[0.06] backdrop-blur-2xl pointer-events-auto">
+      <div className="mx-auto w-full max-w-6xl min-w-0 flex items-center justify-between gap-1.5 sm:gap-2 rounded-full border border-white/[0.12] bg-[#0b1020]/75 px-2 sm:px-3.5 py-1 shadow-[0_8px_28px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-white/[0.06] backdrop-blur-md pointer-events-auto">
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400/30 to-indigo-500/25 ring-1 ring-inset ring-white/20 text-cyan-200 text-[10px] font-mono font-bold shadow-[0_0_12px_rgba(34,211,238,0.25)]">
             ◉
@@ -114,7 +114,7 @@ export function StatusBar() {
             data-testid="theme-switcher-btn"
             aria-label="Change AuraOS background theme"
             onClick={() => window.dispatchEvent(new CustomEvent("aura:wallpaper-menu-toggle"))}
-            className="flex min-h-[28px] items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-2 sm:px-2.5 py-1 text-[10px] font-sans font-medium text-white/85 backdrop-blur-md transition-all hover:border-white/25 hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="flex min-h-[28px] items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-2 sm:px-2.5 py-1 text-[10px] font-sans font-medium text-white/85 transition-colors hover:border-white/25 hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           >
             <span
               suppressHydrationWarning
@@ -128,7 +128,7 @@ export function StatusBar() {
             <span suppressHydrationWarning className="hidden sm:inline">{theme.name}</span>
           </button>
           <div
-            className="flex items-center gap-0.5 rounded-full border border-white/12 bg-white/[0.05] p-0.5 backdrop-blur-md"
+            className="flex items-center gap-0.5 rounded-full border border-white/12 bg-white/[0.05] p-0.5"
             role="group"
             aria-label="Language selector"
           >
@@ -158,4 +158,4 @@ export function StatusBar() {
       </div>
     </header>
   );
-}
+});

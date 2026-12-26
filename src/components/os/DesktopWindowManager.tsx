@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -41,12 +41,13 @@ import {
 import { APP_GRADIENTS, SubdomainIcon } from "./SubdomainIcons";
 import { AURA_APPS, buildAuraEmbedUrl, isCoreAuraAppId } from "./aura-apps";
 import { AiCameraStudioPanel } from "./AiCameraStudioPanel";
-import { AuraAppWindow } from "./AuraAppWindow";
+import { AuraAppWindow, type AuraAppWindowProps } from "./AuraAppWindow";
 import { ConnectUserAIModal } from "./ConnectUserAIModal";
 import { SkillsMcpStudioPanel } from "./SkillsMcpStudioPanel";
 import {
   AuraWindowProvider,
   useOptionalAuraWindows,
+  type AuraWindowContextValue,
   type AuraWindowState,
 } from "./AuraWindowProvider";
 import {
@@ -686,6 +687,227 @@ function isKnownDesktopAppId(value: unknown): value is DesktopAppId {
   return typeof value === "string" && isDesktopAppId(value);
 }
 
+interface LiveIframePaneProps {
+  appId: DesktopAppId;
+  embedIframeUrl: string;
+  title: string;
+  appName: string;
+  appSubtitle: string;
+  openingLabel: string;
+  readyHint: string;
+  openNewTabLabel: string;
+  activeTargetUrl: string | null;
+  showMcpButton: boolean;
+  onSwitchToMcp: (appId: DesktopAppId) => void;
+  registerIframe?: AuraWindowContextValue["registerIframe"];
+}
+
+const LiveIframePane = memo(function LiveIframePane({
+  appId,
+  embedIframeUrl,
+  title,
+  appName,
+  appSubtitle,
+  openingLabel,
+  readyHint,
+  openNewTabLabel,
+  activeTargetUrl,
+  showMcpButton,
+  onSwitchToMcp,
+  registerIframe,
+}: LiveIframePaneProps) {
+  const [loaded, setLoaded] = useState(false);
+  const [splashStart, splashEnd] = APP_GRADIENTS[appId] ?? ["#06b6d4", "#3b82f6"];
+
+  const handleRef = useCallback(
+    (el: HTMLIFrameElement | null) => {
+      registerIframe?.(appId, el);
+    },
+    [appId, registerIframe],
+  );
+
+  const handleLoad = useCallback(() => {
+    setLoaded(true);
+  }, []);
+
+  const handleSwitchMcp = useCallback(() => {
+    onSwitchToMcp(appId);
+  }, [appId, onSwitchToMcp]);
+
+  return (
+    <div className="relative flex flex-1 min-h-0 flex-col overflow-hidden rounded-xl border border-white/[0.1] bg-[#090d18] shadow-[0_14px_45px_rgba(0,0,0,0.55)] [contain:strict]">
+      {!loaded && (
+        <div
+          data-testid={`iframe-loading-skeleton-${appId}`}
+          aria-busy="true"
+          aria-label={`${openingLabel} ${appName}`}
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 overflow-hidden bg-gradient-to-b from-[#0c1222] via-[#090d18] to-[#060912] p-6 text-center"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute h-56 w-56 rounded-full opacity-25"
+            style={{
+              background: `radial-gradient(circle, ${splashStart}, ${splashEnd} 60%, transparent 100%)`,
+            }}
+          />
+          <div className="relative">
+            <div
+              aria-hidden="true"
+              className="absolute -inset-2 rounded-[26px] border opacity-35 animate-pulse"
+              style={{ borderColor: splashStart }}
+            />
+            <div
+              className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/25 shadow-[0_16px_42px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-white/25"
+              style={{
+                background: `linear-gradient(135deg, ${splashStart}42 0%, ${splashEnd}28 100%)`,
+              }}
+            >
+              <SubdomainIcon id={appId} scope="preview" className="h-9 w-9" />
+            </div>
+          </div>
+          <div className="relative max-w-sm space-y-1">
+            <p className="font-sans text-sm font-semibold text-white">
+              {openingLabel} {appName}
+            </p>
+            <p className="font-sans text-xs text-white/60">
+              {appSubtitle}
+            </p>
+          </div>
+          <div className="relative flex flex-col items-center gap-2">
+            <div className="h-1.5 w-48 overflow-hidden rounded-full border border-white/10 bg-white/[0.08]">
+              <div
+                className="aura-loading-shimmer h-full w-2/5 rounded-full"
+                style={{
+                  background: `linear-gradient(90deg, ${splashStart}, ${splashEnd})`,
+                }}
+              />
+            </div>
+            <span className="font-mono text-[10px] text-white/50">
+              {readyHint}
+            </span>
+          </div>
+          <div className="relative flex flex-wrap items-center justify-center gap-2">
+            {showMcpButton && (
+              <button
+                type="button"
+                data-testid={`splash-switch-mcp-${appId}`}
+                onClick={handleSwitchMcp}
+                className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                <Terminal className="h-3 w-3" />
+                MCP Studio
+              </button>
+            )}
+            {activeTargetUrl && (
+              <a
+                href={activeTargetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 font-sans text-[11px] font-medium text-white/80 transition-colors hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                {openNewTabLabel}
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+      <iframe
+        ref={handleRef}
+        src={embedIframeUrl}
+        title={title}
+        data-testid={`live-app-iframe-${appId}`}
+        loading="lazy"
+        onLoad={handleLoad}
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
+        className="w-full h-full flex-1 border-0 bg-[#050811]"
+      />
+    </div>
+  );
+});
+
+interface AuraWindowSlotProps
+  extends Omit<
+    AuraAppWindowProps,
+    | "appId"
+    | "onFocus"
+    | "onClose"
+    | "onMinimize"
+    | "onToggleMaximize"
+    | "onSplitLeft"
+    | "onSplitRight"
+    | "onCenter"
+    | "onReload"
+    | "onPositionChange"
+    | "onSizeChange"
+  > {
+  appId: DesktopAppId;
+  reloadKeyTarget: string;
+  onFocusApp: (id: DesktopAppId) => void;
+  onCloseApp: (id: DesktopAppId) => void;
+  onMinimizeApp: (id: DesktopAppId) => void;
+  onToggleMaximizeApp: (id: DesktopAppId) => void;
+  onSnapApp: (id: DesktopAppId, side: "split-left" | "split-right") => void;
+  onCenterApp: (id: DesktopAppId) => void;
+  onReloadApp?: (id: DesktopAppId, targetKey: string) => void;
+  onPositionApp: (id: DesktopAppId, x: number, y: number) => void;
+  onSizeApp: (id: DesktopAppId, width: number, height: number) => void;
+}
+
+const AuraWindowSlot = memo(function AuraWindowSlot({
+  appId,
+  reloadKeyTarget,
+  onFocusApp,
+  onCloseApp,
+  onMinimizeApp,
+  onToggleMaximizeApp,
+  onSnapApp,
+  onCenterApp,
+  onReloadApp,
+  onPositionApp,
+  onSizeApp,
+  ...rest
+}: AuraWindowSlotProps) {
+  const handleFocus = useCallback(() => onFocusApp(appId), [appId, onFocusApp]);
+  const handleClose = useCallback(() => onCloseApp(appId), [appId, onCloseApp]);
+  const handleMinimize = useCallback(() => onMinimizeApp(appId), [appId, onMinimizeApp]);
+  const handleToggleMaximize = useCallback(
+    () => onToggleMaximizeApp(appId),
+    [appId, onToggleMaximizeApp],
+  );
+  const handleSplitLeft = useCallback(() => onSnapApp(appId, "split-left"), [appId, onSnapApp]);
+  const handleSplitRight = useCallback(() => onSnapApp(appId, "split-right"), [appId, onSnapApp]);
+  const handleCenter = useCallback(() => onCenterApp(appId), [appId, onCenterApp]);
+  const handleReload = useCallback(() => {
+    onReloadApp?.(appId, reloadKeyTarget);
+  }, [appId, onReloadApp, reloadKeyTarget]);
+  const handlePositionChange = useCallback(
+    (x: number, y: number) => onPositionApp(appId, x, y),
+    [appId, onPositionApp],
+  );
+  const handleSizeChange = useCallback(
+    (w: number, h: number) => onSizeApp(appId, w, h),
+    [appId, onSizeApp],
+  );
+
+  return (
+    <AuraAppWindow
+      {...rest}
+      appId={appId}
+      onFocus={handleFocus}
+      onClose={handleClose}
+      onMinimize={handleMinimize}
+      onToggleMaximize={handleToggleMaximize}
+      onSplitLeft={handleSplitLeft}
+      onSplitRight={handleSplitRight}
+      onCenter={handleCenter}
+      onReload={onReloadApp ? handleReload : undefined}
+      onPositionChange={handlePositionChange}
+      onSizeChange={handleSizeChange}
+    />
+  );
+});
+
 export function DesktopWindowManager(props: {
   initialApp?: DesktopAppId | null;
   standalone?: boolean;
@@ -750,7 +972,6 @@ function DesktopWindowManagerInner({
   // Edge health & directory probe state (scoped per appId)
   const [probingHealth, setProbingHealth] = useState(false);
   const [healthProbesByApp, setHealthProbesByApp] = useState<Partial<Record<DesktopAppId, ProbeEntry[]>>>({});
-  const [loadedIframes, setLoadedIframes] = useState<Record<string, boolean>>({});
 
   // Gspace GWT telemetry state (zero mock defaults)
   const [syncingGspace, setSyncingGspace] = useState(false);
@@ -868,8 +1089,61 @@ function DesktopWindowManagerInner({
 
   const bumpFrameKey = useCallback((key: string) => {
     setIframeReloadKeys((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));
-    setLoadedIframes((prev) => ({ ...prev, [key]: false }));
   }, []);
+
+  const handleSwitchToMcpTab = useCallback((id: DesktopAppId) => {
+    setAppTabs((prev) => ({ ...prev, [id]: "mcp" }));
+  }, []);
+
+  const handleFocusWindow = useCallback(
+    (id: DesktopAppId) => {
+      auraCtx?.focusWindow(id);
+    },
+    [auraCtx],
+  );
+  const handleMinimizeWindow = useCallback(
+    (id: DesktopAppId) => {
+      auraCtx?.minimizeWindow(id);
+    },
+    [auraCtx],
+  );
+  const handleToggleMaximizeWindow = useCallback(
+    (id: DesktopAppId) => {
+      auraCtx?.toggleMaximize(id);
+    },
+    [auraCtx],
+  );
+  const handleSnapWindow = useCallback(
+    (id: DesktopAppId, side: "split-left" | "split-right") => {
+      auraCtx?.snapWindow(id, side);
+    },
+    [auraCtx],
+  );
+  const handleCenterWindow = useCallback(
+    (id: DesktopAppId) => {
+      auraCtx?.centerWindow(id);
+    },
+    [auraCtx],
+  );
+  const handleReloadWindow = useCallback(
+    (id: DesktopAppId, targetKey: string) => {
+      auraCtx?.reloadWindow(id);
+      bumpFrameKey(targetKey);
+    },
+    [auraCtx, bumpFrameKey],
+  );
+  const handlePositionWindow = useCallback(
+    (id: DesktopAppId, x: number, y: number) => {
+      auraCtx?.updateWindowPosition(id, x, y);
+    },
+    [auraCtx],
+  );
+  const handleSizeWindow = useCallback(
+    (id: DesktopAppId, width: number, height: number) => {
+      auraCtx?.updateWindowSize(id, width, height);
+    },
+    [auraCtx],
+  );
 
   const handleCopyUrl = useCallback(async (url: string) => {
     try {
@@ -1086,7 +1360,12 @@ function DesktopWindowManagerInner({
       .filter((entry) => entry.score > 0);
   }, [notes, noteQuery]);
 
+  const hasNotesWindow = standalone
+    ? standaloneApp === "notes"
+    : Boolean(auraCtx?.windows.some((w) => w.id === "notes" && !w.minimized));
+
   useEffect(() => {
+    if (!hasNotesWindow) return;
     let alive = true;
     fetch("/api/notes", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
@@ -1110,7 +1389,7 @@ function DesktopWindowManagerInner({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [hasNotesWindow]);
 
   const handleAddNote = useCallback(
     async (e: React.FormEvent) => {
@@ -1236,10 +1515,10 @@ function DesktopWindowManagerInner({
 
   useEffect(() => {
     if (!hasVisibleGspaceWindow || process.env.NODE_ENV === "test") return;
-    const id = requestAnimationFrame(() => {
+    const id = setTimeout(() => {
       void syncGspaceTelemetry();
-    });
-    return () => cancelAnimationFrame(id);
+    }, 180);
+    return () => clearTimeout(id);
   }, [hasVisibleGspaceWindow, syncGspaceTelemetry]);
 
   const invokeMcpTool = useCallback(
@@ -1348,6 +1627,13 @@ function DesktopWindowManagerInner({
       }
     },
     [],
+  );
+
+  const handleRunCameraVisionMcp = useCallback(
+    (args: Record<string, string | number | boolean>) => {
+      void invokeMcpTool("camera", "camera_vision_capture", "/mcp.json", args);
+    },
+    [invokeMcpTool],
   );
 
   const windowsToRender: AuraWindowState[] = standalone
@@ -1541,7 +1827,6 @@ function DesktopWindowManagerInner({
 
     const healthProbes = healthProbesByApp[activeApp] ?? [];
     const iframeKey = `${activeApp}-${win.reloadKey}-${iframeReloadKeys[activeApp] ?? 0}`;
-    const iframeLoaded = Boolean(loadedIframes[iframeKey]);
 
     const windowBody = (
       <>
@@ -1550,7 +1835,7 @@ function DesktopWindowManagerInner({
       {(activeTargetUrl || showModeTabs) && (
         <div
           data-testid="window-address-bar"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101422]/75 px-3 sm:px-4 py-1.5 backdrop-blur-md"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101422]/95 px-3 sm:px-4 py-1.5"
         >
           {activeTargetUrl && (
             <div className="flex flex-1 min-w-0 sm:min-w-[210px] items-center gap-2 rounded-full border border-white/[0.1] bg-black/35 px-3 py-1 transition-colors hover:border-white/20">
@@ -2217,9 +2502,7 @@ function DesktopWindowManagerInner({
           <AiCameraStudioPanel
             lang={lang}
             isMinimized={win.minimized}
-            onRunVisionMcp={(args) =>
-              void invokeMcpTool("camera", "camera_vision_capture", "/mcp.json", args)
-            }
+            onRunVisionMcp={handleRunCameraVisionMcp}
           />
         )}
 
@@ -2250,102 +2533,21 @@ function DesktopWindowManagerInner({
                   </button>
                 </div>
               )}
-              <div className="relative flex flex-1 min-h-0 flex-col overflow-hidden rounded-xl border border-white/[0.1] bg-[#090d18] shadow-[0_14px_45px_rgba(0,0,0,0.55)]">
-                {!iframeLoaded && (() => {
-                  const [splashStart, splashEnd] = APP_GRADIENTS[activeApp] ?? ["#06b6d4", "#3b82f6"];
-                  return (
-                    <div
-                      data-testid={`iframe-loading-skeleton-${activeApp}`}
-                      aria-busy="true"
-                      aria-label={`${SPLASH_COPY[lang].opening} ${appSpec.locales[lang].name}`}
-                      className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 overflow-hidden bg-gradient-to-b from-[#0c1222] via-[#090d18] to-[#060912] p-6 text-center"
-                    >
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute h-56 w-56 rounded-full blur-3xl opacity-25"
-                        style={{
-                          background: `radial-gradient(circle, ${splashStart}, ${splashEnd} 60%, transparent 100%)`,
-                        }}
-                      />
-                      <div className="relative">
-                        <div
-                          aria-hidden="true"
-                          className="absolute -inset-2 rounded-[26px] border opacity-35 animate-pulse"
-                          style={{ borderColor: splashStart }}
-                        />
-                        <div
-                          className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/25 shadow-[0_16px_42px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-white/25 backdrop-blur-xl"
-                          style={{
-                            background: `linear-gradient(135deg, ${splashStart}42 0%, ${splashEnd}28 100%)`,
-                          }}
-                        >
-                          <SubdomainIcon id={activeApp} scope="desktop" className="h-9 w-9" />
-                        </div>
-                      </div>
-                      <div className="relative max-w-sm space-y-1">
-                        <p className="font-sans text-sm font-semibold text-white">
-                          {SPLASH_COPY[lang].opening} {appSpec.locales[lang].name}
-                        </p>
-                        <p className="font-sans text-xs text-white/60">
-                          {appSpec.locales[lang].subtitle}
-                        </p>
-                      </div>
-                      <div className="relative flex flex-col items-center gap-2">
-                        <div className="h-1.5 w-48 overflow-hidden rounded-full border border-white/10 bg-white/[0.08]">
-                          <div
-                            className="aura-loading-shimmer h-full w-2/5 rounded-full"
-                            style={{
-                              background: `linear-gradient(90deg, ${splashStart}, ${splashEnd})`,
-                            }}
-                          />
-                        </div>
-                        <span className="font-mono text-[10px] text-white/50">
-                          {SPLASH_COPY[lang].readyHint}
-                        </span>
-                      </div>
-                      <div className="relative flex flex-wrap items-center justify-center gap-2">
-                        {!isCustomCoreApp && (
-                          <button
-                            type="button"
-                            data-testid={`splash-switch-mcp-${activeApp}`}
-                            onClick={() =>
-                              setAppTabs((prev) => ({ ...prev, [activeApp]: "mcp" }))
-                            }
-                            className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                          >
-                            <Terminal className="h-3 w-3" />
-                            MCP Studio
-                          </button>
-                        )}
-                        {activeTargetUrl && (
-                          <a
-                            href={activeTargetUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 font-sans text-[11px] font-medium text-white/80 transition-colors hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                          >
-                            {SPLASH_COPY[lang].openNewTab}
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
-                <iframe
-                  ref={(el) => auraCtx?.registerIframe(activeApp, el)}
-                  key={iframeKey}
-                  src={embedIframeUrl}
-                  title={appSpec.locales[lang].windowTitle}
-                  data-testid={`live-app-iframe-${activeApp}`}
-                  loading="lazy"
-                  onLoad={() =>
-                    setLoadedIframes((prev) => ({ ...prev, [iframeKey]: true }))
-                  }
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
-                  className="w-full h-full flex-1 border-0 bg-[#050811]"
-                />
-              </div>
+              <LiveIframePane
+                key={iframeKey}
+                appId={activeApp}
+                embedIframeUrl={embedIframeUrl}
+                title={appSpec.locales[lang].windowTitle}
+                appName={appSpec.locales[lang].name}
+                appSubtitle={appSpec.locales[lang].subtitle}
+                openingLabel={SPLASH_COPY[lang].opening}
+                readyHint={SPLASH_COPY[lang].readyHint}
+                openNewTabLabel={SPLASH_COPY[lang].openNewTab}
+                activeTargetUrl={activeTargetUrl}
+                showMcpButton={!isCustomCoreApp}
+                onSwitchToMcp={handleSwitchToMcpTab}
+                registerIframe={auraCtx?.registerIframe}
+              />
             </div>
           ) : (
             renderSecureLaunchCard({
@@ -2870,9 +3072,10 @@ function DesktopWindowManagerInner({
     }
 
     return (
-      <AuraAppWindow
+      <AuraWindowSlot
         key={activeApp}
         appId={activeApp}
+        reloadKeyTarget={inSubdomainPreview ? selectedSubdomain.id : activeApp}
         iconId={titleIconId}
         title={title}
         subtitle={subtitle}
@@ -2888,26 +3091,18 @@ function DesktopWindowManagerInner({
         hasIframe={hasIframe}
         headerLeftExtra={headerLeftExtra}
         headerRightExtra={headerRightExtra}
-        onFocus={() => auraCtx?.focusWindow(activeApp)}
-        onClose={() => closeApp(activeApp)}
-        onMinimize={() => auraCtx?.minimizeWindow(activeApp)}
-        onToggleMaximize={() => auraCtx?.toggleMaximize(activeApp)}
-        onSplitLeft={() => auraCtx?.snapWindow(activeApp, "split-left")}
-        onSplitRight={() => auraCtx?.snapWindow(activeApp, "split-right")}
-        onCenter={() => auraCtx?.centerWindow(activeApp)}
-        onReload={
-          hasIframe
-            ? () => {
-                auraCtx?.reloadWindow(activeApp);
-                bumpFrameKey(inSubdomainPreview ? selectedSubdomain.id : activeApp);
-              }
-            : undefined
-        }
-        onPositionChange={(x, y) => auraCtx?.updateWindowPosition(activeApp, x, y)}
-        onSizeChange={(w, h) => auraCtx?.updateWindowSize(activeApp, w, h)}
+        onFocusApp={handleFocusWindow}
+        onCloseApp={closeApp}
+        onMinimizeApp={handleMinimizeWindow}
+        onToggleMaximizeApp={handleToggleMaximizeWindow}
+        onSnapApp={handleSnapWindow}
+        onCenterApp={handleCenterWindow}
+        onReloadApp={hasIframe ? handleReloadWindow : undefined}
+        onPositionApp={handlePositionWindow}
+        onSizeApp={handleSizeWindow}
       >
         {windowBody}
-      </AuraAppWindow>
+      </AuraWindowSlot>
     );
   };
 
@@ -2919,19 +3114,21 @@ function DesktopWindowManagerInner({
     <>
       <div
         data-testid="aura-window-stage"
-        className="fixed inset-x-0 top-11 bottom-[calc(4rem+env(safe-area-inset-bottom))] pointer-events-none z-30"
+        className="fixed inset-x-0 top-11 bottom-[calc(4rem+env(safe-area-inset-bottom))] pointer-events-none z-30 [contain:layout_style]"
       >
         {windowsToRender.map((win) => renderWindow(win))}
       </div>
-      <ConnectUserAIModal
-        open={connectAiOpen}
-        onClose={() => setConnectAiOpen(false)}
-        onConnected={(cfg) => {
-          setUserAiConfig(cfg);
-          setEveRateLimited(null);
-          if (cfg) setConnectAiOpen(false);
-        }}
-      />
+      {connectAiOpen && (
+        <ConnectUserAIModal
+          open={connectAiOpen}
+          onClose={() => setConnectAiOpen(false)}
+          onConnected={(cfg) => {
+            setUserAiConfig(cfg);
+            setEveRateLimited(null);
+            if (cfg) setConnectAiOpen(false);
+          }}
+        />
+      )}
     </>
   );
 }

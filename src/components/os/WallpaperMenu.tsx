@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { WALLPAPERS, WALLPAPER_STORAGE_KEY, getWallpaper, Wallpaper } from "@/lib/wallpapers";
 
 const MENU_W = 240;
@@ -18,7 +18,7 @@ function readSelection(): string {
   }
 }
 
-export function WallpaperMenu() {
+export const WallpaperMenu = memo(function WallpaperMenu() {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [selected, setSelected] = useState<string>(WALLPAPERS[0].id);
@@ -108,7 +108,7 @@ export function WallpaperMenu() {
   }, []);
 
   const thumbs = useMemo(() => {
-    if (typeof document === "undefined") return WALLPAPERS.map(() => "");
+    if (!open || typeof document === "undefined") return [];
     return WALLPAPERS.map((w: Wallpaper) => {
       const c = document.createElement("canvas");
       c.width = 96;
@@ -123,7 +123,7 @@ export function WallpaperMenu() {
       }
       return c.toDataURL();
     });
-  }, [seed]);
+  }, [open, seed]);
 
   if (!open) return null;
 
@@ -180,4 +180,4 @@ export function WallpaperMenu() {
       ))}
     </div>
   );
-}
+});

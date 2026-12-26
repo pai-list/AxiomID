@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { memo, useEffect, useState, useRef } from "react";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import {
   Building2,
@@ -119,7 +119,7 @@ const DATE_LOCALES: Record<Language, string> = {
   hi: "hi-IN",
 };
 
-export function DesktopTaskbar() {
+export const DesktopTaskbar = memo(function DesktopTaskbar() {
   const { t, language, setLanguage } = useLanguage();
   const auraWindows = useOptionalAuraWindows();
   const [now, setNow] = useState("");
@@ -137,6 +137,7 @@ export function DesktopTaskbar() {
   const launcherRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (auraWindows) return;
     return on<{ openApps?: string[]; activeApp?: string | null; minimizedApps?: string[] }>(
       BUS_EVENTS.windowState,
       (payload) => {
@@ -148,7 +149,7 @@ export function DesktopTaskbar() {
         });
       },
     );
-  }, []);
+  }, [auraWindows]);
 
   useEffect(() => {
     const locale = DATE_LOCALES[language] ?? "en-US";
@@ -227,7 +228,7 @@ export function DesktopTaskbar() {
       {/* macOS Launchpad App Launcher popup */}
       {launcherOpen && (
         <div
-          className="absolute bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:bottom-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100vw-1rem)] sm:w-[min(92vw,580px)] max-h-[65dvh] overflow-y-auto space-y-3 p-3.5 sm:p-4 rounded-[22px] bg-[#101422]/92 backdrop-blur-2xl border border-white/15 ring-1 ring-inset ring-white/[0.08] shadow-[0_24px_70px_rgba(0,0,0,0.75)] animate-in fade-in zoom-in-95 duration-150"
+          className="absolute bottom-[calc(4.25rem+env(safe-area-inset-bottom))] sm:bottom-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100vw-1rem)] sm:w-[min(92vw,580px)] max-h-[65dvh] overflow-y-auto space-y-3 p-3.5 sm:p-4 rounded-[22px] bg-[#101422]/95 backdrop-blur-md border border-white/15 ring-1 ring-inset ring-white/[0.08] shadow-[0_24px_70px_rgba(0,0,0,0.75)] animate-in fade-in zoom-in-95 duration-150"
           role="menu"
           aria-label="PAI Ecosystem Launchers"
         >
@@ -316,7 +317,7 @@ export function DesktopTaskbar() {
       {/* macOS Frosted Glass Dock — responsive mobile dock without horizontal overflow */}
       <div
         data-testid="desktop-taskbar-bar"
-        className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1.5 sm:gap-2.5 rounded-[22px] sm:rounded-[26px] border border-white/15 bg-[#101422]/85 ring-1 ring-inset ring-white/[0.08] px-2 sm:px-3.5 py-1.5 sm:py-2 shadow-[0_20px_60px_rgba(0,0,0,0.75)] backdrop-blur-2xl"
+        className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1.5 sm:gap-2.5 rounded-[22px] sm:rounded-[26px] border border-white/15 bg-[#101422]/92 ring-1 ring-inset ring-white/[0.08] px-2 sm:px-3.5 py-1.5 sm:py-2 shadow-[0_20px_60px_rgba(0,0,0,0.75)] backdrop-blur-md"
         role="navigation"
         aria-label={t("aura_os")}
       >
@@ -504,4 +505,4 @@ export function DesktopTaskbar() {
       </div>
     </div>
   );
-}
+});

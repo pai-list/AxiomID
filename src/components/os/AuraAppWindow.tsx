@@ -120,7 +120,7 @@ export interface AuraAppWindowProps {
  *   never overlap the top bar or bottom Dock; full-screen safe area on mobile.
  * - Renders a transparent shield over iframes while `!isActive || isDragging || isResizing`.
  */
-export function AuraAppWindow({
+export const AuraAppWindow = React.memo(function AuraAppWindow({
   appId,
   iconId,
   title,
@@ -264,6 +264,14 @@ export function AuraAppWindow({
     };
   }, [isResizing, onSizeChange]);
 
+  const handleSectionMouseDown = useCallback(() => {
+    if (!isActive) onFocus();
+  }, [isActive, onFocus]);
+
+  const handleControlMouseDown = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+  }, []);
+
   const layoutClass =
     mode === "maximized"
       ? "inset-1 sm:inset-2"
@@ -295,12 +303,12 @@ export function AuraAppWindow({
       data-window-mode={mode}
       data-window-minimized={minimized ? "true" : "false"}
       data-window-active={isActive ? "true" : "false"}
-      onMouseDown={onFocus}
+      onMouseDown={handleSectionMouseDown}
       style={inlineStyle}
-      className={`aura-macos-window-enter pointer-events-auto absolute flex flex-col overflow-hidden rounded-[20px] border backdrop-blur-3xl transition-[box-shadow,border-color,background-color] duration-200 max-md:!inset-0 max-md:!w-full max-md:!h-full max-md:!transform-none max-md:rounded-none ${layoutClass} ${
+      className={`aura-macos-window-enter pointer-events-auto absolute flex flex-col overflow-hidden rounded-[20px] border [contain:layout_style_paint] transition-[border-color,background-color] duration-200 max-md:!inset-0 max-md:!w-full max-md:!h-full max-md:!transform-none max-md:rounded-none ${layoutClass} ${
         isActive
-          ? "border-white/20 bg-[#111522]/92 ring-1 ring-inset ring-white/[0.1] shadow-[0_28px_90px_rgba(0,0,0,0.86),0_0_36px_rgba(56,189,248,0.12)]"
-          : "border-white/[0.1] bg-[#0c0f1a]/88 ring-1 ring-inset ring-white/[0.04] shadow-[0_14px_45px_rgba(0,0,0,0.68)]"
+          ? "border-white/20 bg-[#111522]/[0.96] ring-1 ring-inset ring-white/[0.1] shadow-[0_20px_54px_rgba(0,0,0,0.78)]"
+          : "border-white/[0.1] bg-[#0c0f1a]/[0.94] ring-1 ring-inset ring-white/[0.04] shadow-[0_12px_36px_rgba(0,0,0,0.62)]"
       } ${minimized ? "hidden" : ""}`}
     >
       {/* Subtle macOS Top Specular Highlight */}
@@ -335,6 +343,7 @@ export function AuraAppWindow({
             <button
               type="button"
               data-testid={`window-close-btn-${appId}`}
+              onMouseDown={handleControlMouseDown}
               onClick={onClose}
               aria-label="Close window"
               title={labels.close}
@@ -363,6 +372,7 @@ export function AuraAppWindow({
             <button
               type="button"
               data-testid="window-minimize-btn"
+              onMouseDown={handleControlMouseDown}
               onClick={onMinimize}
               aria-label="Minimize window"
               title={labels.minimize}
@@ -435,7 +445,7 @@ export function AuraAppWindow({
                   data-testid={`window-tile-menu-${appId}`}
                   onMouseEnter={clearTileTimer}
                   onMouseLeave={() => setTileMenuOpen(false)}
-                  className="absolute left-0 top-6 z-50 w-44 rounded-xl border border-white/15 bg-[#151a2b]/95 p-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.75)] backdrop-blur-2xl"
+                  className="absolute left-0 top-6 z-50 w-44 rounded-xl border border-white/15 bg-[#151a2b]/95 p-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.75)] backdrop-blur-md"
                 >
                   <div className="px-2 py-1 font-sans text-[10px] font-medium text-white/45">
                     {labels.tileMenuTitle}
@@ -627,4 +637,4 @@ export function AuraAppWindow({
       )}
     </section>
   );
-}
+});
