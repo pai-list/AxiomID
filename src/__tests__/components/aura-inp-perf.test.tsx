@@ -182,4 +182,33 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
     fireEvent.click(closeBtn);
     expect(screen.queryByTestId("desktop-window-camera")).not.toBeInTheDocument();
   });
+
+  it("defers cross-origin iframe OOPIF mount until after first paint and uses text-shadow instead of CSS drop-shadow on icon labels", async () => {
+    render(
+      <AuraWindowProvider>
+        <DesktopIcons labels={{ gspace: "PAI Gspace" }} />
+        <DesktopWindowManager />
+      </AuraWindowProvider>,
+    );
+
+    // Desktop icon labels use text-shadow instead of filter: drop-shadow(...)
+    const gspaceTile = screen.getByTestId("desktop-icon-gspace");
+    expect(gspaceTile.querySelector("[class*='drop-shadow-']")).toBeNull();
+    expect(gspaceTile.innerHTML).toContain("[text-shadow:");
+
+    // Clicking the ellipse inside gspace SVG paints window + splash immediately WITHOUT synchronous iframe mount
+    const ellipse = screen
+      .getByTestId("aura-icon-svg-gspace")
+      .querySelector("ellipse");
+    expect(ellipse).not.toBeNull();
+    fireEvent.click(ellipse!);
+
+    expect(screen.getByTestId("desktop-window-gspace")).toBeInTheDocument();
+    expect(screen.getByTestId("iframe-loading-skeleton-gspace")).toBeInTheDocument();
+    expect(screen.queryByTestId("live-app-iframe-gspace")).not.toBeInTheDocument();
+
+    // Right after first paint (rAF -> macrotask), iframe mounts cleanly behind the splash
+    const iframe = await screen.findByTestId("live-app-iframe-gspace");
+    expect(iframe).toHaveAttribute("src", "https://gspace.axiomid.app?embed=aura");
+  });
 });

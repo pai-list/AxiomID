@@ -108,7 +108,7 @@ describe("AuraAppWindow — macOS traffic lights, Split View, safe bounds & task
     expect(skillsWin).toBeInTheDocument();
     expect(skillsWin).not.toHaveClass("hidden");
 
-    const iframeBefore = screen.getByTestId("live-app-iframe-skills");
+    const iframeBefore = await screen.findByTestId("live-app-iframe-skills");
     expect(iframeBefore).toHaveAttribute("src", "https://skills.axiomid.app?embed=aura");
 
     // Taskbar replaces "No active apps" with clickable window pill
@@ -148,7 +148,7 @@ describe("AuraAppWindow — macOS traffic lights, Split View, safe bounds & task
     const settingsWin = screen.getByTestId("desktop-window-settings");
 
     // Settings iframe uses /dashboard/settings?embed=aura
-    expect(screen.getByTestId("live-app-iframe-settings")).toHaveAttribute(
+    expect(await screen.findByTestId("live-app-iframe-settings")).toHaveAttribute(
       "src",
       "/dashboard/settings?embed=aura",
     );
@@ -207,7 +207,7 @@ describe("AuraAppWindow — macOS traffic lights, Split View, safe bounds & task
     fireEvent.click(screen.getByRole("link", { name: "PAI Skills" }));
     expect(screen.queryByTestId("desktop-tooltip-skills")).not.toBeInTheDocument();
 
-    const iframe = screen.getByTestId("live-app-iframe-skills");
+    const iframe = await screen.findByTestId("live-app-iframe-skills");
     expect(iframe.className).toContain("w-full");
     expect(iframe.className).toContain("h-full");
     expect(iframe.className).toContain("flex-1");
@@ -249,7 +249,7 @@ describe("AuraAppWindow — macOS traffic lights, Split View, safe bounds & task
     });
 
     expect(screen.getByTestId("desktop-window-skills")).toBeInTheDocument();
-    expect(screen.getByTestId("live-app-iframe-skills")).toHaveAttribute(
+    expect(await screen.findByTestId("live-app-iframe-skills")).toHaveAttribute(
       "src",
       "https://skills.axiomid.app?embed=aura",
     );
