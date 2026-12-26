@@ -264,6 +264,14 @@ export const AuraAppWindow = React.memo(function AuraAppWindow({
     };
   }, [isResizing, onSizeChange]);
 
+  const handleSectionMouseDown = useCallback(() => {
+    if (!isActive) onFocus();
+  }, [isActive, onFocus]);
+
+  const handleControlMouseDown = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+  }, []);
+
   const layoutClass =
     mode === "maximized"
       ? "inset-1 sm:inset-2"
@@ -295,7 +303,7 @@ export const AuraAppWindow = React.memo(function AuraAppWindow({
       data-window-mode={mode}
       data-window-minimized={minimized ? "true" : "false"}
       data-window-active={isActive ? "true" : "false"}
-      onMouseDown={onFocus}
+      onMouseDown={handleSectionMouseDown}
       style={inlineStyle}
       className={`aura-macos-window-enter pointer-events-auto absolute flex flex-col overflow-hidden rounded-[20px] border [contain:layout_style_paint] transition-[border-color,background-color] duration-200 max-md:!inset-0 max-md:!w-full max-md:!h-full max-md:!transform-none max-md:rounded-none ${layoutClass} ${
         isActive
@@ -335,6 +343,7 @@ export const AuraAppWindow = React.memo(function AuraAppWindow({
             <button
               type="button"
               data-testid={`window-close-btn-${appId}`}
+              onMouseDown={handleControlMouseDown}
               onClick={onClose}
               aria-label="Close window"
               title={labels.close}
@@ -363,6 +372,7 @@ export const AuraAppWindow = React.memo(function AuraAppWindow({
             <button
               type="button"
               data-testid="window-minimize-btn"
+              onMouseDown={handleControlMouseDown}
               onClick={onMinimize}
               aria-label="Minimize window"
               title={labels.minimize}

@@ -1629,6 +1629,13 @@ function DesktopWindowManagerInner({
     [],
   );
 
+  const handleRunCameraVisionMcp = useCallback(
+    (args: Record<string, string | number | boolean>) => {
+      void invokeMcpTool("camera", "camera_vision_capture", "/mcp.json", args);
+    },
+    [invokeMcpTool],
+  );
+
   const windowsToRender: AuraWindowState[] = standalone
     ? standaloneApp
       ? [
@@ -2495,9 +2502,7 @@ function DesktopWindowManagerInner({
           <AiCameraStudioPanel
             lang={lang}
             isMinimized={win.minimized}
-            onRunVisionMcp={(args) =>
-              void invokeMcpTool("camera", "camera_vision_capture", "/mcp.json", args)
-            }
+            onRunVisionMcp={handleRunCameraVisionMcp}
           />
         )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Camera,
   Download,
@@ -582,7 +582,7 @@ function getEnvCapabilitiesSnapshot(): string {
   return `${cap}:${platform}`;
 }
 
-export function AiCameraStudioPanel({
+export const AiCameraStudioPanel = memo(function AiCameraStudioPanel({
   lang,
   isMinimized = false,
   onRunVisionMcp,
@@ -841,21 +841,26 @@ export function AiCameraStudioPanel({
     [attachStream, facingMode, releaseStream],
   );
 
-  const activePreset =
-    CAMERA_FILTER_PRESETS.find((p) => p.id === preset) ?? CAMERA_FILTER_PRESETS[1];
-  const { cssFilter: computedCssFilter, vignette: computedVignette } = buildCssFilter(
-    activePreset,
-    intensity,
-    tune,
+  const activePreset = useMemo(
+    () => CAMERA_FILTER_PRESETS.find((p) => p.id === preset) ?? CAMERA_FILTER_PRESETS[1],
+    [preset],
+  );
+  const { cssFilter: computedCssFilter, vignette: computedVignette } = useMemo(
+    () => buildCssFilter(activePreset, intensity, tune),
+    [activePreset, intensity, tune],
   );
   const effectiveCssFilter = comparingOriginal ? "none" : computedCssFilter;
   const effectiveVignette = comparingOriginal ? 0 : computedVignette;
 
-  const visiblePresets = CAMERA_FILTER_PRESETS.filter((item) => {
-    if (filterCategory === "all") return true;
-    if (filterCategory === "favorites") return favorites.includes(item.id);
-    return item.category === filterCategory;
-  });
+  const visiblePresets = useMemo(
+    () =>
+      CAMERA_FILTER_PRESETS.filter((item) => {
+        if (filterCategory === "all") return true;
+        if (filterCategory === "favorites") return favorites.includes(item.id);
+        return item.category === filterCategory;
+      }),
+    [favorites, filterCategory],
+  );
 
   const captureFrameNow = useCallback(() => {
     const videoEl = videoRef.current;
@@ -986,7 +991,7 @@ export function AiCameraStudioPanel({
           : "border-cyan-400/35 bg-cyan-500/15 text-cyan-200";
 
   return (
-    <div data-testid="ai-camera-studio" className="space-y-3">
+    <div data-testid="ai-camera-studio" className="space-y-3 [contain:layout_style]">
       {/* Hidden File Input Fallback (gallery picker independent of live camera) */}
       <input
         ref={fileInputRef}
@@ -1002,7 +1007,7 @@ export function AiCameraStudioPanel({
         {/* Top Floating Liquid-Glass Overlay Bar */}
         <div className="pointer-events-auto absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-black/75 via-black/35 to-transparent p-3.5 sm:p-4">
           <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-amber-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] backdrop-blur-xl">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#101422]/92 text-amber-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
               <Camera className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="leading-tight">
@@ -1011,7 +1016,7 @@ export function AiCameraStudioPanel({
               </span>
               <span
                 data-testid="camera-permission-status"
-                className={`mt-0.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold backdrop-blur-md ${statusTone}`}
+                className={`mt-0.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold ${statusTone}`}
               >
                 {effectivePermState === "granted" ? (
                   <ShieldCheck className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
@@ -1031,7 +1036,7 @@ export function AiCameraStudioPanel({
               aria-label={copy.uploadBtn}
               title={copy.uploadBtn}
               onClick={() => fileInputRef.current?.click()}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-xl transition-all hover:bg-white/20 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/[0.14] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition-colors hover:bg-white/20 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
               <ImagePlus className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -1042,7 +1047,7 @@ export function AiCameraStudioPanel({
                 aria-label={copy.flipBtn}
                 title={copy.flipBtn}
                 onClick={handleFlipCamera}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-xl transition-all hover:bg-white/20 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/[0.14] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition-colors hover:bg-white/20 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
               >
                 <SwitchCamera className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1053,10 +1058,10 @@ export function AiCameraStudioPanel({
               aria-label={copy.guideToggleBtn}
               title={copy.guideToggleBtn}
               onClick={() => setGuideOpen((open) => !open)}
-              className={`flex h-10 w-10 items-center justify-center rounded-full border text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-xl transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+              className={`flex h-10 w-10 items-center justify-center rounded-full border text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
                 guideOpen
                   ? "border-amber-300/60 bg-amber-400/25 text-amber-100"
-                  : "border-white/20 bg-white/10 hover:bg-white/20"
+                  : "border-white/20 bg-white/[0.14] hover:bg-white/20"
               }`}
             >
               <HelpCircle className="h-4 w-4" aria-hidden="true" />
@@ -1102,15 +1107,15 @@ export function AiCameraStudioPanel({
               </div>
             )}
             {countdown !== null && (
-              <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/45 backdrop-blur-[2px]">
-                <span className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-white/80 bg-white/15 font-mono text-4xl font-bold text-white shadow-2xl backdrop-blur-xl">
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/65">
+                <span className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-white/80 bg-[#101422]/92 font-mono text-4xl font-bold text-white shadow-2xl">
                   {countdown}
                 </span>
               </div>
             )}
 
             {/* Top-center Live Aspect & Grid Overlay */}
-            <div className="pointer-events-auto absolute top-14 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-black/45 p-1 backdrop-blur-xl">
+            <div className="pointer-events-auto absolute top-14 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-black/65 p-1">
               {(["16:9", "4:3", "1:1", "9:16"] as const).map((ratio) => (
                 <button
                   key={ratio}
@@ -1178,10 +1183,10 @@ export function AiCameraStudioPanel({
                   aria-pressed={mirrored}
                   aria-label={copy.mirrorBtn}
                   title={copy.mirrorBtn}
-                  className={`flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-xl transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                  className={`flex h-11 w-11 items-center justify-center rounded-full border transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
                     mirrored
                       ? "border-cyan-300/60 bg-cyan-400/20 text-cyan-100"
-                      : "border-white/20 bg-white/10 text-white/80 hover:bg-white/20"
+                      : "border-white/20 bg-white/[0.14] text-white/80 hover:bg-white/20"
                   }`}
                 >
                   <FlipHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -1195,7 +1200,7 @@ export function AiCameraStudioPanel({
                   title={copy.captureBtn}
                   disabled={countdown !== null}
                   onClick={handleCaptureClick}
-                  className="group flex h-[72px] w-[72px] items-center justify-center rounded-full border-2 border-white/70 bg-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.45)] backdrop-blur-2xl transition-all hover:scale-105 hover:bg-white/25 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/50 disabled:opacity-50 sm:h-20 sm:w-20"
+                  className="group flex h-[72px] w-[72px] items-center justify-center rounded-full border-2 border-white/70 bg-white/[0.16] shadow-[0_12px_36px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.45)] transition-transform hover:scale-105 hover:bg-white/25 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/50 disabled:opacity-50 sm:h-20 sm:w-20"
                 >
                   <span className="h-12 w-12 rounded-full bg-white shadow-md transition-transform group-active:scale-90 sm:h-14 sm:w-14" />
                 </button>
@@ -1206,10 +1211,10 @@ export function AiCameraStudioPanel({
                   aria-pressed={timerSeconds === 3}
                   aria-label={`${copy.timerBtn}: ${timerSeconds}s`}
                   title={`${copy.timerBtn}: ${timerSeconds}s`}
-                  className={`flex h-11 w-11 flex-col items-center justify-center rounded-full border font-mono text-[9px] font-bold backdrop-blur-xl transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                  className={`flex h-11 w-11 flex-col items-center justify-center rounded-full border font-mono text-[9px] font-bold transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
                     timerSeconds === 3
                       ? "border-amber-300/60 bg-amber-400/25 text-amber-100"
-                      : "border-white/20 bg-white/10 text-white/80 hover:bg-white/20"
+                      : "border-white/20 bg-white/[0.14] text-white/80 hover:bg-white/20"
                   }`}
                 >
                   <Timer className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1222,7 +1227,7 @@ export function AiCameraStudioPanel({
                   aria-label={copy.stopBtn}
                   title={copy.stopBtn}
                   onClick={releaseStream}
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-rose-400/45 bg-rose-500/20 text-rose-100 backdrop-blur-xl transition-all hover:bg-rose-500/35 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/70"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-rose-400/45 bg-rose-500/20 text-rose-100 transition-colors hover:bg-rose-500/35 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/70"
                 >
                   <VideoOff className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -1234,7 +1239,7 @@ export function AiCameraStudioPanel({
           </div>
         ) : (
           <div className="relative flex min-h-[340px] flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_50%_40%,rgba(255,255,255,0.08),transparent_58%)] px-5 pt-20 pb-10 text-center sm:min-h-[380px]">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white shadow-[0_12px_36px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.35)] backdrop-blur-2xl">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full border border-white/25 bg-white/[0.14] text-white shadow-[0_12px_36px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.35)]">
               {starting ? (
                 <RefreshCw className="h-8 w-8 animate-spin text-amber-200" aria-hidden="true" />
               ) : (
@@ -1255,7 +1260,7 @@ export function AiCameraStudioPanel({
                 disabled={starting}
                 data-testid="camera-enable-btn"
                 onClick={() => void startCamera(facingMode)}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/35 bg-white/15 px-6 py-2.5 font-sans text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] backdrop-blur-xl transition-all hover:bg-white/25 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-50"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/35 bg-white/[0.16] px-6 py-2.5 font-sans text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] transition-colors hover:bg-white/25 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-50"
               >
                 {starting ? (
                   <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -1268,7 +1273,7 @@ export function AiCameraStudioPanel({
                 type="button"
                 data-testid="camera-upload-trigger"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.08] px-5 py-2.5 font-sans text-sm font-medium text-white/85 backdrop-blur-xl transition-colors hover:bg-white/[0.16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.12] px-5 py-2.5 font-sans text-sm font-medium text-white/85 transition-colors hover:bg-white/[0.18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
                 <ImagePlus className="h-4 w-4" aria-hidden="true" />
                 {copy.uploadBtn}
@@ -1282,7 +1287,7 @@ export function AiCameraStudioPanel({
       {(guideOpen || errorKind !== null || effectivePermState === "denied") && (
         <div
           data-testid="camera-permission-guide"
-          className="rounded-2xl border border-white/15 bg-white/[0.05] p-3.5 space-y-2.5 backdrop-blur-xl"
+          className="rounded-2xl border border-white/15 bg-[#101422]/92 p-3.5 space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 font-sans text-xs font-semibold text-white">
@@ -1316,7 +1321,7 @@ export function AiCameraStudioPanel({
       )}
 
       {/* 24 Pro Nano Banana Filters Studio (Categories + Swatches + Intensity + Fine-Tune + MCP Vision) */}
-      <div className="space-y-2.5 rounded-2xl border border-white/12 bg-black/60 p-3 backdrop-blur-2xl shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
+      <div className="space-y-2.5 rounded-2xl border border-white/12 bg-[#0a0d16]/95 p-3 shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
         {/* Category Tabs + Tune / Reset / Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1 overflow-x-auto pb-0.5" role="tablist" aria-label={copy.presetsLabel}>
@@ -1330,7 +1335,7 @@ export function AiCameraStudioPanel({
                   aria-selected={active}
                   data-testid={`camera-filter-cat-${cat}`}
                   onClick={() => setFilterCategory(cat)}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 font-sans text-[10.5px] font-medium transition-all ${
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 font-sans text-[10.5px] font-medium transition-colors ${
                     active
                       ? "border-amber-300/50 bg-amber-400/20 text-amber-100"
                       : "border-white/10 bg-white/[0.04] text-white/70 hover:bg-white/10 hover:text-white"
@@ -1410,7 +1415,7 @@ export function AiCameraStudioPanel({
                     data-testid={`camera-preset-${item.id}`}
                     aria-pressed={selected}
                     onClick={() => setPreset(item.id)}
-                    className={`flex w-[86px] flex-col items-center gap-1 rounded-xl border p-1.5 font-sans text-[10px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+                    className={`flex w-[86px] flex-col items-center gap-1 rounded-xl border p-1.5 font-sans text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
                       selected
                         ? `${item.badgeColor} ring-1 ring-inset ring-white/35 shadow-[0_6px_18px_rgba(0,0,0,0.4)]`
                         : "border-white/10 bg-white/[0.04] text-white/70 hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
@@ -1430,7 +1435,7 @@ export function AiCameraStudioPanel({
                     aria-label={pinned ? studio.unpin : studio.pin}
                     title={pinned ? studio.unpin : studio.pin}
                     onClick={() => toggleFavorite(item.id)}
-                    className={`absolute top-2 right-2 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 backdrop-blur-md transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                    className={`absolute top-2 right-2 flex h-4 w-4 items-center justify-center rounded-full bg-black/65 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                       pinned
                         ? "opacity-100 text-amber-300"
                         : "opacity-0 group-hover/chip:opacity-100 text-white/70 hover:text-amber-200"
@@ -1568,4 +1573,4 @@ export function AiCameraStudioPanel({
       </div>
     </div>
   );
-}
+});

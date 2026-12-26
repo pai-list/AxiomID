@@ -142,4 +142,44 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
     expect(taskbarCommits).toBe(beforeBusEmit);
     expect(taskbarCommitsAfterFirstOpen).toBeGreaterThan(0);
   });
+
+  it("strips nested backdrop-blur inside AiCameraStudioPanel and stops mousedown focus churn on window-close-btn-camera", async () => {
+    let windowManagerCommits = 0;
+
+    render(
+      <AuraWindowProvider>
+        <DesktopIcons labels={{ camera: "AI Camera" }} />
+        <Profiler
+          id="window-manager"
+          onRender={() => {
+            windowManagerCommits += 1;
+          }}
+        >
+          <DesktopWindowManager />
+        </Profiler>
+      </AuraWindowProvider>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    fireEvent.click(screen.getByTestId("ai-camera-icon-svg"));
+
+    const cameraStudio = screen.getByTestId("ai-camera-studio");
+    expect(cameraStudio.className).toContain("[contain:layout_style]");
+    expect(cameraStudio.querySelector("[class*='backdrop-blur-']")).toBeNull();
+    expect(cameraStudio.className).not.toContain("backdrop-blur-");
+
+    const closeBtn = screen.getByTestId("window-close-btn-camera");
+    const commitsBeforeMouseDown = windowManagerCommits;
+
+    // Pressing Close must NOT bubble mousedown to section onMouseDown -> focusWindow
+    fireEvent.mouseDown(closeBtn);
+    expect(windowManagerCommits).toBe(commitsBeforeMouseDown);
+
+    // Clicking Close unmounts the camera window cleanly in a single batched update
+    fireEvent.click(closeBtn);
+    expect(screen.queryByTestId("desktop-window-camera")).not.toBeInTheDocument();
+  });
 });
