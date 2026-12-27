@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from "react";
 import { getTranslation } from "@/i18n";
 
 export type Language = "en" | "ar" | "zh" | "hi";
@@ -144,19 +144,35 @@ export function LanguageProvider({
   const didCheckLegacyRef = useRef(false);
 
   const applyLanguageDOM = useCallback((lang: Language) => {
-    localStorage.setItem("axiomid-language", lang);
-    document.cookie = `axiomid-language=${lang}; path=/; max-age=31536000; SameSite=Lax`;
+    const config = LANGUAGE_CONFIGS[lang] ?? LANGUAGE_CONFIGS.en;
+    try {
+      if (localStorage.getItem("axiomid-language") !== lang) {
+        localStorage.setItem("axiomid-language", lang);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    const cookieVal = `axiomid-language=${lang}`;
+    if (!document.cookie.split(";").some((c) => c.trim() === cookieVal)) {
+      document.cookie = `${cookieVal}; path=/; max-age=31536000; SameSite=Lax`;
+    }
+
+    const root = document.documentElement;
+    const isAlreadyApplied =
+      root.style.getPropertyValue("--language-code") === lang &&
+      root.dir === config.dir &&
+      root.lang === config.locale;
+    if (isAlreadyApplied) return;
 
     // Apply CSS variables to document root (agent-readable)
-    const config = LANGUAGE_CONFIGS[lang] ?? LANGUAGE_CONFIGS.en;
     const cssVars = generateCSSVariables(config);
     Object.entries(cssVars).forEach(([key, value]) => {
-      document.documentElement.style.setProperty(key, value);
+      root.style.setProperty(key, value);
     });
 
     // Set document direction
-    document.documentElement.dir = config.dir;
-    document.documentElement.lang = config.locale;
+    root.dir = config.dir;
+    root.lang = config.locale;
 
     // Dispatch custom event for agents listening
     window.dispatchEvent(new CustomEvent("axiomid:language-changed", {
@@ -215,16 +231,21 @@ export function LanguageProvider({
 
   const config = LANGUAGE_CONFIGS[language];
 
-  return (
-    <LanguageContext.Provider value={{
+  const contextValue = useMemo<LanguageContextValue>(
+    () => ({
       language,
       setLanguage,
       config,
       allConfigs: LANGUAGE_CONFIGS,
       t,
       isAgentMode: agentMode,
-      setAgentMode
-    }}>
+      setAgentMode,
+    }),
+    [language, setLanguage, config, t, agentMode],
+  );
+
+  return (
+    <LanguageContext.Provider value={contextValue}>
       {children}
     </LanguageContext.Provider>
   );

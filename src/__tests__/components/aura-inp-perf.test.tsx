@@ -16,10 +16,20 @@ import { DesktopTaskbar } from "@/components/os/DesktopTaskbar";
 import { DesktopWindowManager } from "@/components/os/DesktopWindowManager";
 import { SecurityCenter } from "@/components/os/SecurityCenter";
 import { StatusBar } from "@/components/os/StatusBar";
+import { FontLoader } from "@/components/FontLoader";
 import { BUS_EVENTS, emit } from "@/components/os/agent-bus";
 import { WALLPAPERS } from "@/lib/wallpapers";
 import { useLanguage } from "@/app/context/language-context";
 import { getTranslation } from "@/i18n";
+import { toast } from "sonner";
+
+jest.mock("sonner", () => ({
+  toast: {
+    success: jest.fn(),
+    error: jest.fn(),
+    info: jest.fn(),
+  },
+}));
 
 jest.mock("@/app/context/language-context", () => ({
   useLanguage: jest.fn(),
@@ -787,5 +797,164 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
 
     expect(countFills("aurora")).toBeLessThanOrEqual(12);
     expect(countFills("deep-space")).toBeLessThanOrEqual(8);
+  });
+
+  it("defers run-all-teams-btn work past Frame 0, coordinates aura:surface-active, avoids heavy shadows/blur, and defers FontLoader to idle", async () => {
+    const surfaceEvents: Array<{ id?: string; active?: boolean; opaque?: boolean }> = [];
+    const onSurfaceActive = (event: Event) => {
+      surfaceEvents.push(
+        (event as CustomEvent<{ id?: string; active?: boolean; opaque?: boolean }>).detail,
+      );
+    };
+    window.addEventListener("aura:surface-active", onSurfaceActive);
+
+    const fetchMock = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url === "/llms.txt" || url === "/agentic.txt") {
+        return new Response("ok", { status: 200 });
+      }
+      if (url === "/" && init?.method === "HEAD") {
+        return new Response(null, {
+          status: 200,
+          headers: {
+            "strict-transport-security": "max-age=63072000",
+            "x-content-type-options": "nosniff",
+            "content-security-policy": "default-src 'self'",
+            "referrer-policy": "strict-origin-when-cross-origin",
+          },
+        });
+      }
+      if (url === "/agent.json") {
+        return new Response(JSON.stringify({ name: "axiomid", discovery: ["/llms.txt"] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url === "/mcp.json") {
+        return new Response(JSON.stringify({ name: "hub", mcpServers: { pai: {} }, tools: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url === "/api/telemetry") {
+        return new Response(
+          JSON.stringify({ globalWorkspace: { attention: 95, consciousness: "ACTIVE", activeAgents: 4 }, skills: [] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.startsWith("/api/trade/market")) {
+        return new Response(
+          JSON.stringify({ tickers: [{ symbol: "BTCUSDT", lastPrice: "95000" }], warnings: [] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url === "/api/health") {
+        return new Response(
+          JSON.stringify({ status: "healthy", services: [{ name: "DB", status: "ONLINE", latencyMs: 12 }] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url === "/api/healthz") {
+        return new Response(JSON.stringify({ status: "ok" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    const getItemSpy = jest.spyOn(Storage.prototype, "getItem").mockReturnValue(null);
+    const origRIC = (window as Window & { requestIdleCallback?: unknown }).requestIdleCallback;
+    const origCIC = (window as Window & { cancelIdleCallback?: unknown }).cancelIdleCallback;
+    let idleCb: (() => void) | null = null;
+    (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback =
+      (cb: () => void) => {
+        idleCb = cb;
+        return 42;
+      };
+    (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback = jest.fn();
+
+    try {
+      // Root layout Toaster must avoid backdropFilter blur readbacks
+      const layoutSource = fs.readFileSync(
+        path.join(__dirname, "../../app/layout.tsx"),
+        "utf-8",
+      );
+      expect(layoutSource).not.toContain('backdropFilter: "blur(');
+
+      render(
+        <AuraWindowProvider>
+          <FontLoader />
+          <DesktopCanvas />
+          <SecurityCenter />
+        </AuraWindowProvider>,
+      );
+
+      // FontLoader must NOT execute fetch() synchronously on mount
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      // Open Cyber Defense Center dialog
+      const toggleBtn = screen.getByRole("button", { name: "AuraOS Cyber Defense & Notifications" });
+      fireEvent.click(toggleBtn);
+      expect(surfaceEvents).toContainEqual({ id: "security-center", active: true });
+
+      const dialog = screen.getByRole("dialog", { name: "AuraOS Cyber Defense Center" });
+      expect(dialog.className).toContain("ph-no-capture");
+      expect(dialog.className).toContain("[contain:layout_style_paint]");
+      expect(dialog.className).not.toContain("shadow-[0_0_50px_");
+      expect(toggleBtn.className).not.toContain("shadow-[0_0_24px_");
+
+      // Click run-all-teams-btn — Frame 0 updates button state ONLY with 0 sync fetches and 0 sync localStorage scans
+      const runAllBtn = screen.getByTestId("run-all-teams-btn");
+      expect(runAllBtn.className).toContain("focus-visible:ring-2");
+      fetchMock.mockClear();
+      getItemSpy.mockClear();
+
+      fireEvent.click(runAllBtn);
+
+      expect(runAllBtn).toBeDisabled();
+      expect(runAllBtn).toHaveTextContent("Probing live endpoints...");
+      expect(runAllBtn.querySelector("svg")?.getAttribute("class") || "").not.toContain("animate-pulse");
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(getItemSpy).not.toHaveBeenCalled();
+
+      // Post-paint: all 17 checks finish, probe rows use content-visibility containment, and toast fires cleanly
+      expect(await screen.findByText(/Live Audit Results \(17\)/)).toBeInTheDocument();
+      const rows = dialog.querySelectorAll("ul li");
+      expect(rows.length).toBeGreaterThanOrEqual(17);
+      expect(rows[0].className).toContain("[content-visibility:auto]");
+      expect(rows[0].className).toContain("[contain:layout_style_paint]");
+      await waitFor(() => {
+        expect(toast.success).toHaveBeenCalledTimes(1);
+      });
+
+      // Closing dialog notifies DesktopCanvas via aura:surface-active
+      fireEvent.click(screen.getByRole("button", { name: "Close Cyber Defense Center" }));
+      expect(surfaceEvents).toContainEqual({ id: "security-center", active: false });
+
+      // Triggering idle callback injects native <link rel="stylesheet"> tags without JS fetch()
+      fetchMock.mockClear();
+      expect(idleCb).not.toBeNull();
+      act(() => {
+        idleCb!();
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(document.head.querySelectorAll('link[rel="stylesheet"][data-font-family]').length).toBeGreaterThanOrEqual(2);
+    } finally {
+      window.removeEventListener("aura:surface-active", onSurfaceActive);
+      getItemSpy.mockRestore();
+      document.head.querySelectorAll('link[data-font-family]').forEach((el) => el.remove());
+      if (origRIC !== undefined) {
+        (window as Window & { requestIdleCallback?: unknown }).requestIdleCallback = origRIC;
+      } else {
+        delete (window as Window & { requestIdleCallback?: unknown }).requestIdleCallback;
+      }
+      if (origCIC !== undefined) {
+        (window as Window & { cancelIdleCallback?: unknown }).cancelIdleCallback = origCIC;
+      } else {
+        delete (window as Window & { cancelIdleCallback?: unknown }).cancelIdleCallback;
+      }
+    }
   });
 });

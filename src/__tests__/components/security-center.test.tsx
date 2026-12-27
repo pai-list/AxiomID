@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SecurityCenter } from "@/components/os/SecurityCenter";
 import { DesktopIcons } from "@/components/os/DesktopIcons";
 import { DesktopTaskbar } from "@/components/os/DesktopTaskbar";
@@ -126,17 +126,17 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     expect(screen.getByRole("dialog", { name: "AuraOS Cyber Defense Center" })).toBeInTheDocument();
 
     const runAllBtn = screen.getByTestId("run-all-teams-btn");
-    await act(async () => {
-      fireEvent.click(runAllBtn);
-    });
+    fireEvent.click(runAllBtn);
 
-    expect(screen.getByText(/Live Audit Results \(17\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Live Audit Results \(17\)/)).toBeInTheDocument();
     expect(screen.getAllByText(/PASS 200/).length).toBe(11);
     expect(screen.getAllByText(/BLOCKED 401/).length).toBe(6);
     expect(screen.getByText(/BTC \$95,000/)).toBeInTheDocument();
     expect(screen.getByText(/Enforced: HSTS, nosniff, CSP, Referrer-Policy/)).toBeInTheDocument();
-    expect(screen.getByTestId("security-notification-count")).toHaveTextContent("1");
-    expect(toast.success).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(screen.getByTestId("security-notification-count")).toHaveTextContent("1");
+      expect(toast.success).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("flags EXPOSED endpoints when Black Hat exploit receives HTTP 200", async () => {
@@ -151,13 +151,13 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     render(<SecurityCenter />);
     fireEvent.click(screen.getByRole("button", { name: "AuraOS Cyber Defense & Notifications" }));
 
-    await act(async () => {
-      fireEvent.click(screen.getByTestId("run-black-hat"));
-    });
+    fireEvent.click(screen.getByTestId("run-black-hat"));
 
-    expect(screen.getByText(/EXPOSED 200/)).toBeInTheDocument();
+    expect(await screen.findByText(/EXPOSED 200/)).toBeInTheDocument();
     expect(screen.getByText("ISSUES FOUND")).toBeInTheDocument();
-    expect(toast.error).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("detects raw key leakage in Red Hat audit and renders Arabic UI + clears notifications", async () => {
@@ -172,13 +172,14 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     render(<SecurityCenter />);
     fireEvent.click(screen.getByRole("button", { name: "AuraOS Cyber Defense & Notifications" }));
 
-    await act(async () => {
-      fireEvent.click(screen.getByTestId("run-red-hat"));
-    });
+    fireEvent.click(screen.getByTestId("run-red-hat"));
 
     expect(screen.getByText("مركز Cyber Ops الحي والفحص الأمني")).toBeInTheDocument();
-    expect(screen.getByText(/1 forbidden secret indicator/)).toBeInTheDocument();
-    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(/1 forbidden secret indicator/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("security-notification-count")).toHaveTextContent("1");
+    });
 
     act(() => {
       emit(BUS_EVENTS.shieldAlert, "External edge shield notice");

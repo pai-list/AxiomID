@@ -43,6 +43,7 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
   const activeWallpaper: Wallpaper = getWallpaper(savedWallpaperId);
   const wallpaperRef = useRef<Wallpaper>(activeWallpaper);
   const summaryRef = useRef({ hasVisibleWindow, hasMaximizedWindow });
+  const activeOverlaysRef = useRef<Map<string, boolean>>(new Map());
   const pauseUntilRef = useRef(0);
   const resumeRafRef = useRef<(() => void) | null>(null);
   const repaintStaticRef = useRef<(() => void) | null>(null);
@@ -89,8 +90,20 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
     let raf = 0;
     let lastDraw = 0;
     let pendingStaticRepaint = false;
+    const isOpaqueOverlayActive = () => {
+      for (const opaque of activeOverlaysRef.current.values()) {
+        if (opaque) return true;
+      }
+      return false;
+    };
+    const isAnyOverlayActive = () => activeOverlaysRef.current.size > 0;
     const scheduleNext = () => {
-      if (reducedMotion || document.hidden || summaryRef.current.hasMaximizedWindow) {
+      if (
+        reducedMotion ||
+        document.hidden ||
+        summaryRef.current.hasMaximizedWindow ||
+        isOpaqueOverlayActive()
+      ) {
         raf = 0;
         return;
       }
@@ -99,7 +112,11 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
 
     const tick = (force = false) => {
       if (!force) raf = 0;
-      if (document.hidden || summaryRef.current.hasMaximizedWindow) {
+      if (
+        document.hidden ||
+        summaryRef.current.hasMaximizedWindow ||
+        isOpaqueOverlayActive()
+      ) {
         if (force) pendingStaticRepaint = true;
         return;
       }
@@ -110,9 +127,10 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
           scheduleNext();
           return;
         }
-        const interval = summaryRef.current.hasVisibleWindow
-          ? FRAME_INTERVAL_WINDOW_MS
-          : FRAME_INTERVAL_IDLE_MS;
+        const interval =
+          summaryRef.current.hasVisibleWindow || isAnyOverlayActive()
+            ? FRAME_INTERVAL_WINDOW_MS
+            : FRAME_INTERVAL_IDLE_MS;
         if (lastDraw !== 0 && now - lastDraw < interval) {
           scheduleNext();
           return;
@@ -172,7 +190,13 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
     repaintStaticRef.current = requestStaticRepaint;
 
     const resumeIfStopped = () => {
-      if (document.hidden || summaryRef.current.hasMaximizedWindow) return;
+      if (
+        document.hidden ||
+        summaryRef.current.hasMaximizedWindow ||
+        isOpaqueOverlayActive()
+      ) {
+        return;
+      }
       if (reducedMotion) {
         if (pendingStaticRepaint) tick(true);
         return;
@@ -193,12 +217,37 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
         cancelAnimationFrame(raf);
         raf = 0;
       }
-      if (!document.hidden && !summaryRef.current.hasMaximizedWindow) {
+      if (
+        !document.hidden &&
+        !summaryRef.current.hasMaximizedWindow &&
+        !isOpaqueOverlayActive()
+      ) {
         if (reducedMotion) {
           if (pendingStaticRepaint) tick(true);
         } else {
           raf = requestAnimationFrame(() => tick(false));
         }
+      }
+    };
+    const onSurfaceActive = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ id?: string; active?: boolean; opaque?: boolean }>
+      ).detail;
+      const id = detail?.id;
+      if (!id) return;
+      pauseUntilRef.current = Math.max(
+        pauseUntilRef.current,
+        performance.now() + INTERACTION_YIELD_MS,
+      );
+      if (detail.active) {
+        activeOverlaysRef.current.set(id, Boolean(detail.opaque));
+        if (detail.opaque && raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      } else {
+        activeOverlaysRef.current.delete(id);
+        resumeIfStopped();
       }
     };
     const onPointerDown = () => {
@@ -214,12 +263,13 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
       );
     };
     window.addEventListener("resize", onResize);
+    window.addEventListener("aura:surface-active", onSurfaceActive);
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
     window.addEventListener("click", onClick, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
     if (reducedMotion) {
       tick(true);
-    } else {
+    } else if (!isOpaqueOverlayActive()) {
       raf = requestAnimationFrame(() => tick(false));
     }
 
@@ -228,6 +278,7 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
       repaintStaticRef.current = null;
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("aura:surface-active", onSurfaceActive);
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("click", onClick);
       document.removeEventListener("visibilitychange", onVisibilityChange);

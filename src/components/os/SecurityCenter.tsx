@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   Activity,
@@ -79,6 +79,40 @@ const TEAMS: readonly TeamMeta[] = [
     accentText: "text-emerald-400",
   },
 ];
+
+const TEAM_META_BY_ID: Record<CyberTeamId, TeamMeta> = TEAMS.reduce(
+  (acc, team) => {
+    acc[team.id] = team;
+    return acc;
+  },
+  {} as Record<CyberTeamId, TeamMeta>,
+);
+
+function yieldAfterPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => {
+        setTimeout(resolve, 0);
+      });
+    } else {
+      setTimeout(resolve, 0);
+    }
+  });
+}
+
+function yieldToMain(): Promise<void> {
+  const maybeScheduler = (
+    globalThis as typeof globalThis & {
+      scheduler?: { yield?: () => Promise<void> };
+    }
+  ).scheduler;
+  if (typeof maybeScheduler?.yield === "function") {
+    return maybeScheduler.yield();
+  }
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
 
 interface SecurityCopy {
   pillLabel: string;
@@ -617,10 +651,17 @@ async function executeTeamChecks(team: CyberTeamId, allConfigsCount: number): Pr
   const secretKeyPattern = /(private_key|secret_key|raw_api_key)/i;
   const secretValPattern = /(sk-[a-zA-Z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY)/;
   try {
-    for (const key of Object.keys(window.localStorage)) {
+    const keys = Object.keys(window.localStorage);
+    let sliceStart = nowMs();
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i];
       if (secretKeyPattern.test(key)) exposedKeyCount += 1;
       const val = window.localStorage.getItem(key);
       if (val && secretValPattern.test(val)) exposedValueCount += 1;
+      if ((i + 1) % 12 === 0 || nowMs() - sliceStart >= 8) {
+        await yieldToMain();
+        sliceStart = nowMs();
+      }
     }
   } catch {
     // Restricted storage keeps zero exposed secrets
@@ -754,6 +795,191 @@ function normalizeBusNotification(payload: unknown): SecurityNotification {
   };
 }
 
+const TeamButtonsGrid = memo(function TeamButtonsGrid({
+  isRunning,
+  teamsCopy,
+  onRunTeam,
+}: {
+  isRunning: boolean;
+  teamsCopy: SecurityCopy["teams"];
+  onRunTeam: (team: CyberTeamId) => void;
+}) {
+  return (
+    <div className="mb-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+      {TEAMS.map((team) => (
+        <button
+          key={team.id}
+          type="button"
+          data-testid={`run-${team.id}`}
+          disabled={isRunning}
+          onClick={() => onRunTeam(team.id)}
+          className={`flex flex-col items-start rounded-xl border p-2.5 text-start transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${team.buttonClass}`}
+        >
+          <span className={`text-xs font-mono font-bold ${team.accentText}`}>
+            {teamsCopy[team.id].name}
+          </span>
+          <span className="mt-0.5 text-[10px] leading-snug text-white/75">
+            {teamsCopy[team.id].role}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+});
+
+const ProbeResultRow = memo(function ProbeResultRow({ probe }: { probe: ProbeResult }) {
+  const meta = TEAM_META_BY_ID[probe.team];
+  const badgeStyle = !probe.ok
+    ? "bg-rose-500/20 text-rose-300"
+    : probe.verdict === "WARN"
+      ? "bg-amber-500/20 text-amber-300"
+      : "bg-emerald-500/20 text-emerald-300";
+  return (
+    <li className="flex items-start justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 text-[11px] [content-visibility:auto] [contain:layout_style_paint]">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`rounded border px-1.5 py-0.2 font-mono text-[9px] ${meta?.badgeClass ?? ""}`}>
+            {probe.method}
+          </span>
+          <span className="break-all font-mono text-white/90">{probe.endpoint}</span>
+        </div>
+        <div className="mt-1 break-words text-[10px] leading-relaxed text-slate-300">
+          {probe.detail}
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1 font-mono">
+        <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${badgeStyle}`}>
+          {probe.verdict} {probe.status}
+        </span>
+        <span className="text-[10px] text-slate-400">{probe.latencyMs}ms</span>
+      </div>
+    </li>
+  );
+});
+
+const ProbeResultsSection = memo(function ProbeResultsSection({
+  probes,
+  visibleProbes,
+  filterTeam,
+  onFilterTeam,
+  copy,
+}: {
+  probes: readonly ProbeResult[];
+  visibleProbes: readonly ProbeResult[];
+  filterTeam: CyberTeamId | "all";
+  onFilterTeam: (team: CyberTeamId | "all") => void;
+  copy: SecurityCopy;
+}) {
+  return (
+    <div className="mb-4">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400">
+          {copy.matrixTitle} ({visibleProbes.length})
+        </span>
+        {probes.length > 0 && (
+          <div className="flex flex-wrap gap-1" role="group" aria-label={copy.filterAriaLabel}>
+            <button
+              type="button"
+              onClick={() => onFilterTeam("all")}
+              className={`min-h-[32px] rounded-md px-2.5 py-1 font-mono text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                filterTeam === "all"
+                  ? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/40"
+                  : "bg-white/5 text-slate-300 border border-white/10 hover:text-white"
+              }`}
+            >
+              {copy.filterAll}
+            </button>
+            {TEAMS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => onFilterTeam(t.id)}
+                className={`min-h-[32px] rounded-md px-2.5 py-1 font-mono text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                  filterTeam === t.id
+                    ? `${t.badgeClass} border`
+                    : "bg-white/5 text-slate-300 border border-white/10 hover:text-white"
+                }`}
+              >
+                {copy.teams[t.id].name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {visibleProbes.length === 0 ? (
+        <p className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-[11px] text-slate-400">
+          {copy.noProbes}
+        </p>
+      ) : (
+        <ul className="space-y-1.5">
+          {visibleProbes.map((probe) => (
+            <ProbeResultRow key={probe.id} probe={probe} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+});
+
+const NotificationsSection = memo(function NotificationsSection({
+  notifications,
+  copy,
+  onClear,
+}: {
+  notifications: readonly SecurityNotification[];
+  copy: SecurityCopy;
+  onClear: () => void;
+}) {
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400">
+          {copy.notificationsTitle} ({notifications.length})
+        </span>
+        <button
+          type="button"
+          data-testid="clear-notifications-btn"
+          onClick={onClear}
+          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono text-slate-400 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        >
+          <Trash2 className="h-3 w-3" aria-hidden="true" />
+          <span>{copy.clear}</span>
+        </button>
+      </div>
+      {notifications.length === 0 ? (
+        <p className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-[11px] text-slate-400">
+          {copy.noNotifications}
+        </p>
+      ) : (
+        <ul className="space-y-1.5">
+          {notifications.map((note) => (
+            <li
+              key={note.id}
+              className="flex items-start gap-2 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 text-[11px] [content-visibility:auto] [contain:layout_style_paint]"
+            >
+              {note.severity === "success" ? (
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+              ) : (
+                <ShieldAlert
+                  className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                    note.severity === "warning" ? "text-amber-400" : "text-rose-400"
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="font-mono font-semibold text-white">{note.title}</div>
+                <div className="break-words text-[10px] text-slate-300">{note.message}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+});
+
 export const SecurityCenter = memo(function SecurityCenter() {
   const { language, allConfigs } = useLanguage();
   const pathname = usePathname();
@@ -776,6 +1002,34 @@ export const SecurityCenter = memo(function SecurityCenter() {
   const [lastRunAt, setLastRunAt] = useState<string | null>(null);
   const [copiedReport, setCopiedReport] = useState(false);
   const [notifications, setNotifications] = useState<SecurityNotification[]>([]);
+  const isMountedRef = useRef(true);
+  const didBroadcastOpenRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open && !didBroadcastOpenRef.current) return;
+    didBroadcastOpenRef.current = true;
+    window.dispatchEvent(
+      new CustomEvent("aura:surface-active", {
+        detail: { id: "security-center", active: open },
+      }),
+    );
+    return () => {
+      if (open) {
+        window.dispatchEvent(
+          new CustomEvent("aura:surface-active", {
+            detail: { id: "security-center", active: false },
+          }),
+        );
+      }
+    };
+  }, [open]);
 
   useEffect(() => {
     return on<unknown>(BUS_EVENTS.shieldAlert, (payload) => {
@@ -803,6 +1057,17 @@ export const SecurityCenter = memo(function SecurityCenter() {
     return { passCount, blockedCount, warnCount, failCount, avgMs };
   }, [probes]);
 
+  const formattedLastRun = useMemo(() => {
+    if (!lastRunAt) return null;
+    const locale =
+      lang === "ar" ? "ar-EG" : lang === "zh" ? "zh-CN" : lang === "hi" ? "hi-IN" : "en-US";
+    return new Date(lastRunAt).toLocaleTimeString(locale, {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  }, [lastRunAt, lang]);
+
   const visibleProbes = useMemo(
     () => (filterTeam === "all" ? probes : probes.filter((p) => p.team === filterTeam)),
     [filterTeam, probes],
@@ -812,12 +1077,21 @@ export const SecurityCenter = memo(function SecurityCenter() {
     async (team: CyberTeamId) => {
       setRunningTeam(team);
       try {
+        await yieldAfterPaint();
+        if (!isMountedRef.current) return;
+
         const teamResults = await executeTeamChecks(team, allConfigsCount);
+        if (!isMountedRef.current) return;
+
+        await yieldToMain();
+        if (!isMountedRef.current) return;
+
         setProbes((prev) => {
           const rest = prev.filter((item) => item.team !== team);
           return [...teamResults, ...rest];
         });
         setLastRunAt(new Date().toISOString());
+        setRunningTeam(null);
 
         const passed = teamResults.filter((r) => r.ok).length;
         const total = teamResults.length;
@@ -832,6 +1106,10 @@ export const SecurityCenter = memo(function SecurityCenter() {
           message: `${passed}/${total} live checks passed (${teamResults.map((r) => `${r.endpoint}:${r.status}`).join(", ")})`,
           at: new Date().toISOString(),
         };
+
+        await yieldToMain();
+        if (!isMountedRef.current) return;
+
         emit(BUS_EVENTS.shieldAlert, note);
         if (allOk) {
           toast.success(`${label}: ${passed}/${total}`);
@@ -839,21 +1117,53 @@ export const SecurityCenter = memo(function SecurityCenter() {
           toast.error(`${label}: ${total - passed} failed / exposed`);
         }
       } finally {
-        setRunningTeam(null);
+        if (isMountedRef.current) {
+          setRunningTeam(null);
+        }
       }
     },
     [allConfigsCount, copy.teams],
   );
 
+  const handleRunTeam = useCallback(
+    (team: CyberTeamId) => {
+      void runTeam(team);
+    },
+    [runTeam],
+  );
+
   const runAllTeams = useCallback(async () => {
     setRunningTeam("all");
     try {
-      const results = await Promise.all(
-        TEAMS.map((t) => executeTeamChecks(t.id, allConfigsCount)),
-      );
-      const flat = results.flat();
+      await yieldAfterPaint();
+      if (!isMountedRef.current) return;
+
+      const wave1Promise = Promise.all([
+        executeTeamChecks("blue-team", allConfigsCount),
+        executeTeamChecks("red-hat", allConfigsCount),
+      ]);
+      await yieldToMain();
+      if (!isMountedRef.current) return;
+
+      const wave2Promise = Promise.all([
+        executeTeamChecks("red-team", allConfigsCount),
+        executeTeamChecks("black-hat", allConfigsCount),
+      ]);
+
+      const [[blueResults, redHatResults], [redResults, blackResults]] = await Promise.all([
+        wave1Promise,
+        wave2Promise,
+      ]);
+      if (!isMountedRef.current) return;
+
+      const flat = [...redResults, ...blackResults, ...blueResults, ...redHatResults];
+
+      await yieldToMain();
+      if (!isMountedRef.current) return;
+
       setProbes(flat);
       setLastRunAt(new Date().toISOString());
+      setRunningTeam(null);
 
       const passed = flat.filter((r) => r.ok).length;
       const allOk = passed === flat.length;
@@ -866,6 +1176,10 @@ export const SecurityCenter = memo(function SecurityCenter() {
         message: `${passed}/${flat.length} live checks held across Red/Black/Blue/RedHat`,
         at: new Date().toISOString(),
       };
+
+      await yieldToMain();
+      if (!isMountedRef.current) return;
+
       emit(BUS_EVENTS.shieldAlert, note);
       if (allOk) {
         toast.success(`${hasWarn ? copy.shieldWarn : copy.shieldSealed} (${passed}/${flat.length})`);
@@ -873,9 +1187,15 @@ export const SecurityCenter = memo(function SecurityCenter() {
         toast.error(`${copy.shieldAlert} (${flat.length - passed} failed)`);
       }
     } finally {
-      setRunningTeam(null);
+      if (isMountedRef.current) {
+        setRunningTeam(null);
+      }
     }
   }, [allConfigsCount, copy.runAll, copy.shieldAlert, copy.shieldSealed, copy.shieldWarn]);
+
+  const handleClearNotifications = useCallback(() => {
+    setNotifications([]);
+  }, []);
 
   const handleCopyReport = useCallback(() => {
     if (probes.length === 0) return;
@@ -914,7 +1234,7 @@ export const SecurityCenter = memo(function SecurityCenter() {
       suppressHydrationWarning
       dir={dir}
       aria-label={copy.panelTitle}
-      className={`fixed end-2.5 top-11 sm:end-4 sm:top-12 z-50 flex flex-col items-end gap-2 ${
+      className={`ph-no-capture fixed end-2.5 top-11 sm:end-4 sm:top-12 z-50 flex flex-col items-end gap-2 [contain:layout_style] ${
         (hasVisibleWindow || isStandaloneFullBleed) && !open ? "max-md:hidden" : ""
       }`}
     >
@@ -923,7 +1243,7 @@ export const SecurityCenter = memo(function SecurityCenter() {
         onClick={() => setOpen((v) => !v)}
         aria-label="AuraOS Cyber Defense & Notifications"
         aria-expanded={open}
-        className="flex min-h-[36px] sm:min-h-[40px] items-center gap-1.5 sm:gap-2 rounded-full border border-cyan-400/30 bg-[#0d0d16]/96 px-3 py-1.5 text-[11px] sm:text-xs font-mono text-white shadow-[0_0_24px_rgba(0,240,255,0.18)] transition-colors hover:border-cyan-400/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        className="flex min-h-[36px] sm:min-h-[40px] items-center gap-1.5 sm:gap-2 rounded-full border border-cyan-400/30 bg-[#0d0d16]/96 px-3 py-1.5 text-[11px] sm:text-xs font-mono text-white shadow-lg transition-colors hover:border-cyan-400/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
       >
         {anyFailure ? (
           <ShieldAlert className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
@@ -963,7 +1283,7 @@ export const SecurityCenter = memo(function SecurityCenter() {
         <div
           role="dialog"
           aria-label="AuraOS Cyber Defense Center"
-          className="w-[calc(100vw-1.25rem)] sm:w-[min(94vw,34rem)] max-h-[75dvh] sm:max-h-[80vh] overflow-y-auto rounded-2xl border border-cyan-400/30 bg-[#0b0e18]/98 p-3.5 sm:p-4 text-white shadow-[0_0_50px_rgba(0,240,255,0.2)]"
+          className="ph-no-capture w-[calc(100vw-1.25rem)] sm:w-[min(94vw,34rem)] max-h-[75dvh] sm:max-h-[80vh] overflow-y-auto rounded-2xl border border-cyan-400/30 bg-[#0b0e18]/98 p-3.5 sm:p-4 text-white shadow-2xl [contain:layout_style_paint]"
         >
           <div className="mb-3 flex items-start justify-between gap-2 border-b border-white/10 pb-3">
             <div>
@@ -988,31 +1308,17 @@ export const SecurityCenter = memo(function SecurityCenter() {
             data-testid="run-all-teams-btn"
             disabled={runningTeam !== null}
             onClick={() => void runAllTeams()}
-            className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3 py-2.5 text-xs font-mono font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 disabled:opacity-50"
+            className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3 py-2.5 text-xs font-mono font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           >
-            <Activity className={`h-4 w-4 ${runningTeam !== null ? "animate-pulse" : ""}`} aria-hidden="true" />
+            <Activity className={`h-4 w-4 ${runningTeam !== null ? "opacity-75" : ""}`} aria-hidden="true" />
             <span>{runningTeam === "all" ? copy.running : copy.runAll}</span>
           </button>
 
-          <div className="mb-3 grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
-            {TEAMS.map((team) => (
-              <button
-                key={team.id}
-                type="button"
-                data-testid={`run-${team.id}`}
-                disabled={runningTeam !== null}
-                onClick={() => void runTeam(team.id)}
-                className={`flex flex-col items-start rounded-xl border p-2.5 text-start transition-colors disabled:opacity-50 ${team.buttonClass}`}
-              >
-                <span className={`text-xs font-mono font-bold ${team.accentText}`}>
-                  {copy.teams[team.id].name}
-                </span>
-                <span className="mt-0.5 text-[10px] leading-snug text-white/75">
-                  {copy.teams[team.id].role}
-                </span>
-              </button>
-            ))}
-          </div>
+          <TeamButtonsGrid
+            isRunning={runningTeam !== null}
+            teamsCopy={copy.teams}
+            onRunTeam={handleRunTeam}
+          />
 
           {probes.length > 0 && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 font-mono text-[10px]">
@@ -1030,13 +1336,9 @@ export const SecurityCenter = memo(function SecurityCenter() {
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                {lastRunAt && (
+                {formattedLastRun && (
                   <span className="text-slate-400">
-                    {copy.lastRunLabel}:{" "}
-                    {new Date(lastRunAt).toLocaleTimeString(
-                      lang === "ar" ? "ar-EG" : lang === "zh" ? "zh-CN" : lang === "hi" ? "hi-IN" : "en-US",
-                      { hour: "2-digit", minute: "2-digit", second: "2-digit" },
-                    )}
+                    {copy.lastRunLabel}: {formattedLastRun}
                   </span>
                 )}
                 <button
@@ -1052,129 +1354,19 @@ export const SecurityCenter = memo(function SecurityCenter() {
             </div>
           )}
 
-          <div className="mb-4">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400">
-                {copy.matrixTitle} ({visibleProbes.length})
-              </span>
-              {probes.length > 0 && (
-                <div className="flex flex-wrap gap-1" role="group" aria-label={copy.filterAriaLabel}>
-                  <button
-                    type="button"
-                    onClick={() => setFilterTeam("all")}
-                    className={`min-h-[32px] rounded-md px-2.5 py-1 font-mono text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                      filterTeam === "all"
-                        ? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/40"
-                        : "bg-white/5 text-slate-300 border border-white/10 hover:text-white"
-                    }`}
-                  >
-                    {copy.filterAll}
-                  </button>
-                  {TEAMS.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setFilterTeam(t.id)}
-                      className={`min-h-[32px] rounded-md px-2.5 py-1 font-mono text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                        filterTeam === t.id
-                          ? `${t.badgeClass} border`
-                          : "bg-white/5 text-slate-300 border border-white/10 hover:text-white"
-                      }`}
-                    >
-                      {copy.teams[t.id].name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+          <ProbeResultsSection
+            probes={probes}
+            visibleProbes={visibleProbes}
+            filterTeam={filterTeam}
+            onFilterTeam={setFilterTeam}
+            copy={copy}
+          />
 
-            {visibleProbes.length === 0 ? (
-              <p className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-[11px] text-slate-400">
-                {copy.noProbes}
-              </p>
-            ) : (
-              <ul className="space-y-1.5">
-                {visibleProbes.map((probe) => {
-                  const meta = TEAMS.find((t) => t.id === probe.team);
-                  const badgeStyle = !probe.ok
-                    ? "bg-rose-500/20 text-rose-300"
-                    : probe.verdict === "WARN"
-                      ? "bg-amber-500/20 text-amber-300"
-                      : "bg-emerald-500/20 text-emerald-300";
-                  return (
-                    <li
-                      key={probe.id}
-                      className="flex items-start justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 text-[11px]"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className={`rounded border px-1.5 py-0.2 font-mono text-[9px] ${meta?.badgeClass ?? ""}`}>
-                            {probe.method}
-                          </span>
-                          <span className="break-all font-mono text-white/90">{probe.endpoint}</span>
-                        </div>
-                        <div className="mt-1 break-words text-[10px] leading-relaxed text-slate-300">
-                          {probe.detail}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1 font-mono">
-                        <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${badgeStyle}`}>
-                          {probe.verdict} {probe.status}
-                        </span>
-                        <span className="text-[10px] text-slate-400">{probe.latencyMs}ms</span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400">
-                {copy.notificationsTitle} ({notifications.length})
-              </span>
-              <button
-                type="button"
-                data-testid="clear-notifications-btn"
-                onClick={() => setNotifications([])}
-                className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono text-slate-400 hover:bg-white/10 hover:text-white"
-              >
-                <Trash2 className="h-3 w-3" aria-hidden="true" />
-                <span>{copy.clear}</span>
-              </button>
-            </div>
-            {notifications.length === 0 ? (
-              <p className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-[11px] text-slate-400">
-                {copy.noNotifications}
-              </p>
-            ) : (
-              <ul className="space-y-1.5">
-                {notifications.map((note) => (
-                  <li
-                    key={note.id}
-                    className="flex items-start gap-2 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 text-[11px]"
-                  >
-                    {note.severity === "success" ? (
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-                    ) : (
-                      <ShieldAlert
-                        className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                          note.severity === "warning" ? "text-amber-400" : "text-rose-400"
-                        }`}
-                        aria-hidden="true"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="font-mono font-semibold text-white">{note.title}</div>
-                      <div className="break-words text-[10px] text-slate-300">{note.message}</div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <NotificationsSection
+            notifications={notifications}
+            copy={copy}
+            onClear={handleClearNotifications}
+          />
         </div>
       )}
     </aside>
