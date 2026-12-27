@@ -187,18 +187,20 @@ export const DesktopTaskbar = memo(function DesktopTaskbar() {
         const end = typeof performance !== "undefined" ? performance.now() : Date.now();
         const ms = Math.max(1, Math.round(end - start));
         if (alive) {
-          setCpu(`${ms}ms`);
+          const next = `${ms}ms`;
+          setCpu((prev) => (prev === next ? prev : next));
         }
       } catch {
         clearTimeout(timer);
-        if (alive) setCpu("OFFLINE");
+        if (alive) setCpu((prev) => (prev === "OFFLINE" ? prev : "OFFLINE"));
       }
     };
 
     void measureEdge();
     const intervalId = setInterval(() => {
+      if (document.hidden) return;
       void measureEdge();
-    }, 15000);
+    }, 45000);
 
     return () => {
       alive = false;

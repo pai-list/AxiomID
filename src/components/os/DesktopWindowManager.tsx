@@ -775,29 +775,15 @@ const LiveIframePane = memo(function LiveIframePane({
           data-testid={`iframe-loading-skeleton-${appId}`}
           aria-busy="true"
           aria-label={`${openingLabel} ${appName}`}
-          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 overflow-hidden bg-gradient-to-b from-[#0c1222] via-[#090d18] to-[#060912] p-6 text-center"
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 overflow-hidden bg-[#090d18] p-6 text-center"
         >
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute h-56 w-56 rounded-full opacity-25"
+            className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/25 ring-1 ring-inset ring-white/20"
             style={{
-              background: `radial-gradient(circle, ${splashStart}, ${splashEnd} 60%, transparent 100%)`,
+              background: `linear-gradient(135deg, ${splashStart}42 0%, ${splashEnd}28 100%)`,
             }}
-          />
-          <div className="relative">
-            <div
-              aria-hidden="true"
-              className="absolute -inset-2 rounded-[26px] border opacity-35"
-              style={{ borderColor: splashStart }}
-            />
-            <div
-              className="relative flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/25 ring-1 ring-inset ring-white/25"
-              style={{
-                background: `linear-gradient(135deg, ${splashStart}42 0%, ${splashEnd}28 100%)`,
-              }}
-            >
-              <SubdomainIcon id={appId} scope="preview" className="h-9 w-9" />
-            </div>
+          >
+            <SubdomainIcon id={appId} scope="preview" className="h-9 w-9" />
           </div>
           <div className="relative max-w-sm space-y-1">
             <p className="font-sans text-sm font-semibold text-white">

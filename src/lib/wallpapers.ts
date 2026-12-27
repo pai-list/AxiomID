@@ -74,15 +74,27 @@ function drawAurora(ctx: CanvasRenderingContext2D, w: number, h: number, t: numb
   ctx.fillStyle = crown;
   ctx.fillRect(0, 0, w, h);
 
-  // Delicate high-altitude starlight
-  ctx.fillStyle = "rgba(210, 245, 255, 0.65)";
+  // Delicate high-altitude starlight batched into 3 alpha buckets (3 fill calls vs 65)
+  const starBuckets: Array<Array<[number, number, number]>> = [[], [], []];
   for (let i = 0; i < 65; i++) {
     const sx = rand() * w;
     const sy = rand() * h * 0.65;
-    const twinkle = 0.25 + 0.65 * ((Math.sin(t * 1.1 + i * 1.7) + 1) / 2);
-    ctx.globalAlpha = twinkle * 0.5;
+    const sr = rand() * 1.1 + 0.3;
+    const twinkle = (Math.sin(t * 1.1 + i * 1.7) + 1) / 2;
+    const bucket = twinkle < 0.33 ? 0 : twinkle < 0.66 ? 1 : 2;
+    starBuckets[bucket].push([sx, sy, sr]);
+  }
+  const bucketAlphas = [0.22, 0.36, 0.5];
+  ctx.fillStyle = "rgba(210, 245, 255, 0.65)";
+  for (let b = 0; b < starBuckets.length; b++) {
+    const stars = starBuckets[b];
+    if (stars.length === 0) continue;
+    ctx.globalAlpha = bucketAlphas[b];
     ctx.beginPath();
-    ctx.arc(sx, sy, rand() * 1.1 + 0.3, 0, Math.PI * 2);
+    for (const [sx, sy, sr] of stars) {
+      ctx.moveTo(sx + sr, sy);
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    }
     ctx.fill();
   }
   ctx.globalAlpha = 1;
@@ -151,17 +163,26 @@ function drawDeepSpace(ctx: CanvasRenderingContext2D, w: number, h: number, t: n
   ctx.fillStyle = nebulaB;
   ctx.fillRect(0, 0, w, h);
 
-  // Multi-hue starfield
+  // Multi-hue starfield batched into 3 color buckets (3 fill calls vs 220)
   const colors = ["rgba(186, 230, 253, 0.95)", "rgba(199, 210, 254, 0.9)", "rgba(253, 230, 138, 0.75)"];
+  const colorBuckets: Array<Array<[number, number, number]>> = [[], [], []];
   for (let i = 0; i < 220; i++) {
     const x = rand() * w;
     const y = rand() * h;
     const r = rand() * 1.35 + 0.25;
-    const twinkle = (Math.sin(t * 1.5 + rand() * 9) + 1) / 2;
-    ctx.fillStyle = colors[i % colors.length];
-    ctx.globalAlpha = 0.22 + twinkle * 0.68;
+    rand(); // advance PRNG identically
+    colorBuckets[i % colors.length].push([x, y, r]);
+  }
+  ctx.globalAlpha = 0.68;
+  for (let b = 0; b < colors.length; b++) {
+    const stars = colorBuckets[b];
+    if (stars.length === 0) continue;
+    ctx.fillStyle = colors[b];
     ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
+    for (const [x, y, r] of stars) {
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+    }
     ctx.fill();
   }
   ctx.globalAlpha = 1;

@@ -4,9 +4,11 @@ import { memo, useEffect, useRef, useSyncExternalStore } from "react";
 import { WALLPAPERS, WALLPAPER_STORAGE_KEY, getWallpaper, Wallpaper } from "@/lib/wallpapers";
 import { useAuraWindowSummary } from "./AuraWindowProvider";
 
-const PARTICLE_COUNT = 70;
-const FRAME_INTERVAL_IDLE_MS = 32;
-const FRAME_INTERVAL_WINDOW_MS = 80;
+const CANVAS_SCALE = 0.5;
+const PARTICLE_COUNT = 36;
+const FRAME_INTERVAL_IDLE_MS = 48;
+const FRAME_INTERVAL_WINDOW_MS = 160;
+const INTERACTION_YIELD_MS = 400;
 
 function subscribeWallpaper(callback: () => void) {
   window.addEventListener("aura:wallpaper", callback);
@@ -43,16 +45,21 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
   const summaryRef = useRef({ hasVisibleWindow, hasMaximizedWindow });
   const pauseUntilRef = useRef(0);
   const resumeRafRef = useRef<(() => void) | null>(null);
+  const repaintStaticRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     wallpaperRef.current = activeWallpaper;
+    repaintStaticRef.current?.();
   }, [activeWallpaper]);
 
   useEffect(() => {
     const wasVisible = summaryRef.current.hasVisibleWindow;
     summaryRef.current = { hasVisibleWindow, hasMaximizedWindow };
-    if (!wasVisible && hasVisibleWindow) {
-      pauseUntilRef.current = performance.now() + 260;
+    if (wasVisible !== hasVisibleWindow) {
+      pauseUntilRef.current = Math.max(
+        pauseUntilRef.current,
+        performance.now() + INTERACTION_YIELD_MS,
+      );
     }
     if (!hasMaximizedWindow) {
       resumeRafRef.current?.();
@@ -63,46 +70,55 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    const dpr = 1;
-    let w = (canvas.width = window.innerWidth * dpr);
-    let h = (canvas.height = window.innerHeight * dpr);
+    let w = (canvas.width = Math.max(1, Math.round(window.innerWidth * CANVAS_SCALE)));
+    let h = (canvas.height = Math.max(1, Math.round(window.innerHeight * CANVAS_SCALE)));
     const seed = Math.floor(Math.random() * 2 ** 31);
     const start = performance.now();
+    const reducedMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const particles = Array.from({ length: PARTICLE_COUNT }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
-      vx: (Math.random() - 0.5) * 0.42,
-      vy: (Math.random() - 0.5) * 0.42,
-      r: Math.random() * 1.6 + 0.4,
+      vx: (Math.random() - 0.5) * 0.42 * CANVAS_SCALE,
+      vy: (Math.random() - 0.5) * 0.42 * CANVAS_SCALE,
+      r: Math.max(0.5, (Math.random() * 1.6 + 0.4) * CANVAS_SCALE),
     }));
 
     let raf = 0;
     let lastDraw = 0;
+    let pendingStaticRepaint = false;
     const scheduleNext = () => {
-      if (document.hidden || summaryRef.current.hasMaximizedWindow) {
+      if (reducedMotion || document.hidden || summaryRef.current.hasMaximizedWindow) {
         raf = 0;
         return;
       }
-      raf = requestAnimationFrame(tick);
+      raf = requestAnimationFrame(() => tick(false));
     };
 
-    const tick = () => {
-      raf = 0;
-      if (document.hidden || summaryRef.current.hasMaximizedWindow) return;
+    const tick = (force = false) => {
+      if (!force) raf = 0;
+      if (document.hidden || summaryRef.current.hasMaximizedWindow) {
+        if (force) pendingStaticRepaint = true;
+        return;
+      }
 
       const now = performance.now();
-      if (now < pauseUntilRef.current) {
-        scheduleNext();
-        return;
+      if (!force) {
+        if (now < pauseUntilRef.current) {
+          scheduleNext();
+          return;
+        }
+        const interval = summaryRef.current.hasVisibleWindow
+          ? FRAME_INTERVAL_WINDOW_MS
+          : FRAME_INTERVAL_IDLE_MS;
+        if (lastDraw !== 0 && now - lastDraw < interval) {
+          scheduleNext();
+          return;
+        }
       }
-      const interval = summaryRef.current.hasVisibleWindow
-        ? FRAME_INTERVAL_WINDOW_MS
-        : FRAME_INTERVAL_IDLE_MS;
-      if (lastDraw !== 0 && now - lastDraw < interval) {
-        scheduleNext();
-        return;
-      }
+      pendingStaticRepaint = false;
       lastDraw = now;
 
       const t = (now - start) / 1000;
@@ -114,17 +130,19 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
         WALLPAPERS[0].draw(ctx, w, h, t, seed);
       }
 
-      const maxDist = 115 * dpr;
+      const maxDist = 115 * CANVAS_SCALE;
       const maxDistSq = maxDist * maxDist;
       ctx.strokeStyle = current.palette.constellation;
-      ctx.lineWidth = 0.75 * dpr;
+      ctx.lineWidth = Math.max(0.5, 0.75 * CANVAS_SCALE);
       ctx.beginPath();
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        if (p.x < 0 || p.x > w) p.vx *= -1;
-        if (p.y < 0 || p.y > h) p.vy *= -1;
+        if (!force) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.x < 0 || p.x > w) p.vx *= -1;
+          if (p.y < 0 || p.y > h) p.vy *= -1;
+        }
         for (let j = i + 1; j < particles.length; j++) {
           const q = particles[j];
           const dx = p.x - q.x;
@@ -144,19 +162,31 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       }
       ctx.fill();
-      scheduleNext();
+      if (!force) scheduleNext();
     };
 
+    const requestStaticRepaint = () => {
+      if (!reducedMotion) return;
+      tick(true);
+    };
+    repaintStaticRef.current = requestStaticRepaint;
+
     const resumeIfStopped = () => {
-      if (!raf && !document.hidden && !summaryRef.current.hasMaximizedWindow) {
-        raf = requestAnimationFrame(tick);
+      if (document.hidden || summaryRef.current.hasMaximizedWindow) return;
+      if (reducedMotion) {
+        if (pendingStaticRepaint) tick(true);
+        return;
+      }
+      if (!raf) {
+        raf = requestAnimationFrame(() => tick(false));
       }
     };
     resumeRafRef.current = resumeIfStopped;
 
     const onResize = () => {
-      w = canvas.width = window.innerWidth * dpr;
-      h = canvas.height = window.innerHeight * dpr;
+      w = canvas.width = Math.max(1, Math.round(window.innerWidth * CANVAS_SCALE));
+      h = canvas.height = Math.max(1, Math.round(window.innerHeight * CANVAS_SCALE));
+      if (reducedMotion) tick(true);
     };
     const onVisibilityChange = () => {
       if (raf) {
@@ -164,23 +194,38 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
         raf = 0;
       }
       if (!document.hidden && !summaryRef.current.hasMaximizedWindow) {
-        raf = requestAnimationFrame(tick);
+        if (reducedMotion) {
+          if (pendingStaticRepaint) tick(true);
+        } else {
+          raf = requestAnimationFrame(() => tick(false));
+        }
       }
     };
     const onPointerDown = () => {
-      pauseUntilRef.current = Math.max(pauseUntilRef.current, performance.now() + 350);
+      pauseUntilRef.current = Math.max(
+        pauseUntilRef.current,
+        performance.now() + INTERACTION_YIELD_MS,
+      );
     };
     const onClick = () => {
-      pauseUntilRef.current = Math.max(pauseUntilRef.current, performance.now() + 300);
+      pauseUntilRef.current = Math.max(
+        pauseUntilRef.current,
+        performance.now() + INTERACTION_YIELD_MS,
+      );
     };
     window.addEventListener("resize", onResize);
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
     window.addEventListener("click", onClick, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
-    raf = requestAnimationFrame(tick);
+    if (reducedMotion) {
+      tick(true);
+    } else {
+      raf = requestAnimationFrame(() => tick(false));
+    }
 
     return () => {
       resumeRafRef.current = null;
+      repaintStaticRef.current = null;
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointerdown", onPointerDown);
@@ -194,28 +239,28 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
   return (
     <div
       suppressHydrationWarning
-      className="ph-no-capture pointer-events-none absolute inset-0 z-0 overflow-hidden [contain:strict] transition-colors duration-700"
+      className="ph-no-capture pointer-events-none absolute inset-0 z-0 overflow-hidden [contain:strict]"
       style={{ backgroundColor: palette.bg }}
     >
       <canvas ref={ref} className="absolute inset-0 h-full w-full" aria-hidden="true" />
       {/* Theme-reactive ambient orbs */}
       <div className="absolute inset-0" aria-hidden="true">
         <div
-          className="absolute left-[14%] top-[18%] h-[28rem] w-[28rem] rounded-full transition-opacity duration-700"
+          className="absolute left-[14%] top-[18%] h-[28rem] w-[28rem] rounded-full"
           style={{ background: `radial-gradient(circle, ${palette.orbA} 0%, transparent 70%)` }}
         />
         <div
-          className="absolute right-[16%] top-[26%] h-[26rem] w-[26rem] rounded-full transition-opacity duration-700"
+          className="absolute right-[16%] top-[26%] h-[26rem] w-[26rem] rounded-full"
           style={{ background: `radial-gradient(circle, ${palette.orbB} 0%, transparent 70%)` }}
         />
         <div
-          className="absolute bottom-[14%] left-[34%] h-[24rem] w-[24rem] rounded-full transition-opacity duration-700"
+          className="absolute bottom-[14%] left-[34%] h-[24rem] w-[24rem] rounded-full"
           style={{ background: `radial-gradient(circle, ${palette.orbC} 0%, transparent 70%)` }}
         />
       </div>
       {/* Architectural theme-tinted micro-grid + subtle legibility vignette */}
       <div
-        className="absolute inset-0 transition-opacity duration-700"
+        className="absolute inset-0"
         style={{
           backgroundImage: `linear-gradient(${palette.grid} 1px, transparent 1px), linear-gradient(90deg, ${palette.grid} 1px, transparent 1px)`,
           backgroundSize: "48px 48px",
