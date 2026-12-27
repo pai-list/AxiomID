@@ -168,10 +168,14 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
       }
     };
     const onPointerDown = () => {
-      pauseUntilRef.current = Math.max(pauseUntilRef.current, performance.now() + 250);
+      pauseUntilRef.current = Math.max(pauseUntilRef.current, performance.now() + 350);
+    };
+    const onClick = () => {
+      pauseUntilRef.current = Math.max(pauseUntilRef.current, performance.now() + 300);
     };
     window.addEventListener("resize", onResize);
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    window.addEventListener("click", onClick, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
     raf = requestAnimationFrame(tick);
 
@@ -180,6 +184,7 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("click", onClick);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);

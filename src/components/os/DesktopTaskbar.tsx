@@ -63,6 +63,10 @@ const LAUNCHER_SUBDOMAIN_IDS = new Set([
   "camera",
 ]);
 
+const MESH_LAUNCHERS = SUBDOMAINS_CATALOG.filter((entry) =>
+  LAUNCHER_SUBDOMAIN_IDS.has(entry.id),
+);
+
 const SUBDOMAINS_SECTION_LABEL: Record<
   Language,
   { core: string; mesh: string; subdomainsTab: string; showDesktop: string; closeApp: string }
@@ -218,7 +222,6 @@ export const DesktopTaskbar = memo(function DesktopTaskbar() {
 
   const lang: Language = language in SUBDOMAINS_SECTION_LABEL ? language : "en";
   const sectionLabels = SUBDOMAINS_SECTION_LABEL[lang];
-  const meshLaunchers = SUBDOMAINS_CATALOG.filter((entry) => LAUNCHER_SUBDOMAIN_IDS.has(entry.id));
 
   return (
     <div
@@ -284,7 +287,7 @@ export const DesktopTaskbar = memo(function DesktopTaskbar() {
               </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-56 overflow-y-auto">
-              {meshLaunchers.map((entry) => {
+              {MESH_LAUNCHERS.map((entry) => {
                 const localized = entry.locales[lang];
                 return (
                   <a
@@ -317,7 +320,7 @@ export const DesktopTaskbar = memo(function DesktopTaskbar() {
       {/* macOS Frosted Glass Dock — responsive mobile dock without horizontal overflow */}
       <div
         data-testid="desktop-taskbar-bar"
-        className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1.5 sm:gap-2.5 rounded-[22px] sm:rounded-[26px] border border-white/15 bg-[#101422]/96 ring-1 ring-inset ring-white/[0.08] px-2 sm:px-3.5 py-1.5 sm:py-2 shadow-xl"
+        className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1.5 sm:gap-2.5 rounded-[22px] sm:rounded-[26px] border border-white/15 bg-[#101422]/96 ring-1 ring-inset ring-white/[0.08] px-2 sm:px-3.5 py-1.5 sm:py-2 shadow-xl [contain:layout_style]"
         role="navigation"
         aria-label={t("aura_os")}
       >
@@ -397,7 +400,7 @@ export const DesktopTaskbar = memo(function DesktopTaskbar() {
                       key={appId}
                       className={`group/pill relative inline-flex shrink-0 items-center rounded-2xl border transition-all ${
                         isActive
-                          ? "border-white/25 bg-white/[0.14] text-white shadow-[0_6px_20px_rgba(0,0,0,0.35)]"
+                          ? "border-white/25 bg-white/[0.14] text-white"
                           : isMinimized
                             ? "border-amber-300/20 bg-white/[0.04] text-white/60 hover:bg-white/[0.09]"
                             : "border-white/10 bg-white/[0.06] text-white/80 hover:bg-white/[0.11]"
@@ -438,7 +441,7 @@ export const DesktopTaskbar = memo(function DesktopTaskbar() {
                         aria-hidden="true"
                         className={`pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 h-1 rounded-full transition-all ${
                           isActive
-                            ? "w-3.5 bg-cyan-300 shadow-[0_0_8px_#67e8f9]"
+                            ? "w-3.5 bg-cyan-300"
                             : isMinimized
                               ? "w-1.5 bg-amber-300/80"
                               : "w-1.5 bg-white/50"

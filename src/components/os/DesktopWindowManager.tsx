@@ -1,6 +1,14 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -892,7 +900,7 @@ const EveLiveIframePane = memo(function EveLiveIframePane({
   }, []);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-amber-400/30 bg-black/75 shadow-lg [contain:layout_style_paint]">
+    <div className="overflow-hidden rounded-xl border border-amber-400/30 bg-black/75 [contain:layout_style_paint]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-3 py-2 font-mono text-[10px]">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
@@ -1009,6 +1017,648 @@ const DeferredSubdomainIframe = memo(function DeferredSubdomainIframe({
           className="h-[400px] w-full border-0 bg-[#050811]"
         />
       )}
+    </div>
+  );
+});
+
+const INITIAL_SUBDOMAIN_SLICE = 6;
+const SUBDOMAIN_CATEGORIES = [
+  "all",
+  "workspace",
+  "ai-loop",
+  "identity",
+  "protocol",
+  "vercel-apps",
+] as const;
+
+const SUBDOMAIN_CARD_STYLES = new Map<
+  string,
+  { iconBg: React.CSSProperties; tagBg: React.CSSProperties }
+>(
+  SUBDOMAINS_CATALOG.map((entry) => {
+    const [gStart, gEnd] = entry.gradient;
+    return [
+      entry.id,
+      {
+        iconBg: { background: `linear-gradient(135deg, ${gStart}28 0%, ${gEnd}18 100%)` },
+        tagBg: { background: `linear-gradient(135deg, ${gStart}33 0%, ${gEnd}22 100%)` },
+      },
+    ];
+  }),
+);
+
+interface SubdomainCardProps {
+  entry: SubdomainEntry;
+  lang: Language;
+  isPinned: boolean;
+  copy: WindowCopy["subdomains"];
+  onTogglePin: (id: string) => void;
+  onOpenApp: (id: DesktopAppId) => void;
+  onSelectSubdomain: (entry: SubdomainEntry) => void;
+}
+
+const SubdomainCard = memo(function SubdomainCard({
+  entry,
+  lang,
+  isPinned,
+  copy,
+  onTogglePin,
+  onOpenApp,
+  onSelectSubdomain,
+}: SubdomainCardProps) {
+  const localized = entry.locales[lang];
+  const cardStyle = SUBDOMAIN_CARD_STYLES.get(entry.id);
+  const resolvedHref = resolveSubdomainHref(entry.id);
+
+  return (
+    <div
+      data-testid={`subdomain-card-${entry.id}`}
+      className="group flex flex-col justify-between gap-2.5 rounded-xl border border-white/10 bg-black/45 p-3 transition-colors hover:border-cyan-400/40 [contain:layout_style_paint] [content-visibility:auto] [contain-intrinsic-size:auto_152px]"
+    >
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15"
+              style={cardStyle?.iconBg}
+            >
+              <SubdomainIcon id={entry.id} scope="explorer" className="h-5 w-5" />
+            </span>
+            <span
+              className="rounded-md border border-white/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white"
+              style={cardStyle?.tagBg}
+            >
+              {entry.shortTag}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              data-testid={`pin-subdomain-${entry.id}`}
+              aria-label={isPinned ? copy.unpinAction : copy.pinAction}
+              aria-pressed={isPinned}
+              onClick={() => onTogglePin(entry.id)}
+              className={`rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                isPinned ? "text-amber-300" : "text-white/35 hover:text-amber-200"
+              }`}
+            >
+              <Star className={`h-3.5 w-3.5 ${isPinned ? "fill-amber-300" : ""}`} />
+            </button>
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] text-emerald-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              {copy.liveLabel}
+            </span>
+          </div>
+        </div>
+        <h3 className="font-mono text-xs font-bold text-white">{localized.name}</h3>
+        <p className="font-mono text-[11px] text-white/65 leading-relaxed">{localized.tagline}</p>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+        <span className="truncate font-mono text-[10px] text-cyan-300/80">{entry.host}</span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {entry.windowApp && (
+            <button
+              type="button"
+              onClick={() => onOpenApp(entry.windowApp!)}
+              className="rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2 py-1 font-mono text-[10px] text-cyan-200 transition-colors hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            >
+              {copy.openInOs}
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid={`open-subdomain-live-${entry.id}`}
+            onClick={() => onSelectSubdomain(entry)}
+            className="rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-2 py-1 font-mono text-[10px] font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          >
+            {copy.openLiveView}
+          </button>
+          <a
+            href={resolvedHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 font-mono text-[10px] text-white/85 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          >
+            {copy.openExternal}
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+interface SubdomainsFilterSnapshot {
+  query: string;
+  category: "all" | SubdomainCategory;
+  pinnedOnly: boolean;
+}
+
+function createSubdomainsSession() {
+  let state: SubdomainsFilterSnapshot = {
+    query: "",
+    category: "all",
+    pinnedOnly: false,
+  };
+  return {
+    getSnapshot: () => state,
+    update: (patch: Partial<SubdomainsFilterSnapshot>) => {
+      state = { ...state, ...patch };
+    },
+  };
+}
+
+type SubdomainsSession = ReturnType<typeof createSubdomainsSession>;
+
+interface EveMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  meta?: string;
+}
+
+interface EveSessionSnapshot {
+  messages: EveMessage[];
+  sending: boolean;
+  rateLimited: string | null;
+}
+
+function createEveSession() {
+  let state: EveSessionSnapshot = {
+    messages: [],
+    sending: false,
+    rateLimited: null,
+  };
+  const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
+
+  return {
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    getSnapshot: () => state,
+    clearRateLimit: () => {
+      if (state.rateLimited === null) return;
+      state = { ...state, rateLimited: null };
+      notify();
+    },
+    send: (activeCfg: UserAIConfig, prompt: string) => {
+      const nextHistory = [
+        ...state.messages.map((m) => ({ role: m.role, content: m.content })),
+        { role: "user" as const, content: prompt },
+      ];
+      state = {
+        messages: [...state.messages, { id: `u-${Date.now()}`, role: "user", content: prompt }],
+        sending: true,
+        rateLimited: null,
+      };
+      notify();
+      void sendUserAIChat(activeCfg, nextHistory)
+        .then((res) => {
+          if (res.ok) {
+            state = {
+              ...state,
+              messages: [
+                ...state.messages,
+                {
+                  id: `a-${Date.now()}`,
+                  role: "assistant",
+                  content: res.text,
+                  meta: `${res.model} · ${res.latencyMs}ms`,
+                },
+              ],
+            };
+          } else if (res.rateLimited) {
+            state = { ...state, rateLimited: res.message };
+          } else {
+            state = {
+              ...state,
+              messages: [
+                ...state.messages,
+                {
+                  id: `e-${Date.now()}`,
+                  role: "assistant",
+                  content: `⚠️ ${res.message}`,
+                  meta: "error",
+                },
+              ],
+            };
+          }
+        })
+        .finally(() => {
+          state = { ...state, sending: false };
+          notify();
+        });
+    },
+  };
+}
+
+type EveSession = ReturnType<typeof createEveSession>;
+
+interface SubdomainsExplorerPanelProps {
+  session: SubdomainsSession;
+  lang: Language;
+  copy: WindowCopy["subdomains"];
+  probingHealth: boolean;
+  healthProbes: ProbeEntry[];
+  onProbeAll: () => void;
+  onOpenApp: (id: DesktopAppId) => void;
+  onSelectSubdomain: (entry: SubdomainEntry) => void;
+}
+
+const SubdomainsExplorerPanel = memo(function SubdomainsExplorerPanel({
+  session,
+  lang,
+  copy,
+  probingHealth,
+  healthProbes,
+  onProbeAll,
+  onOpenApp,
+  onSelectSubdomain,
+}: SubdomainsExplorerPanelProps) {
+  const showAllCards = useAfterPaint();
+  const [subdomainQuery, setSubdomainQuery] = useState(() => session.getSnapshot().query);
+  const [subdomainCategory, setSubdomainCategory] = useState<"all" | SubdomainCategory>(
+    () => session.getSnapshot().category,
+  );
+  const [pinnedIds, setPinnedIds] = useState<string[]>(loadPinnedSubdomains);
+  const [pinnedOnly, setPinnedOnly] = useState(() => session.getSnapshot().pinnedOnly);
+
+  const handleQueryChange = useCallback(
+    (value: string) => {
+      session.update({ query: value });
+      setSubdomainQuery(value);
+    },
+    [session],
+  );
+
+  const handleCategoryChange = useCallback(
+    (cat: "all" | SubdomainCategory) => {
+      session.update({ category: cat });
+      setSubdomainCategory(cat);
+    },
+    [session],
+  );
+
+  const handleTogglePinnedOnly = useCallback(() => {
+    setPinnedOnly((prev) => {
+      const next = !prev;
+      session.update({ pinnedOnly: next });
+      return next;
+    });
+  }, [session]);
+
+  const initialPinnedRef = useRef<string[]>(pinnedIds);
+  const pendingPinnedRef = useRef<string[] | null>(null);
+  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (pinnedIds === initialPinnedRef.current) return;
+    if (persistTimerRef.current !== null) {
+      clearTimeout(persistTimerRef.current);
+    }
+    const snapshot = pinnedIds;
+    pendingPinnedRef.current = snapshot;
+    persistTimerRef.current = setTimeout(() => {
+      persistTimerRef.current = null;
+      pendingPinnedRef.current = null;
+      savePinnedSubdomains(snapshot);
+    }, 0);
+  }, [pinnedIds]);
+
+  useEffect(() => {
+    return () => {
+      if (persistTimerRef.current !== null) {
+        clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      const pending = pendingPinnedRef.current;
+      if (pending !== null) {
+        pendingPinnedRef.current = null;
+        savePinnedSubdomains(pending);
+      }
+    };
+  }, []);
+
+  const togglePinSubdomain = useCallback((id: string) => {
+    setPinnedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }, []);
+
+  const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
+
+  const filteredSubdomains = useMemo(() => {
+    const q = subdomainQuery.trim().toLowerCase();
+    return SUBDOMAINS_CATALOG.filter((entry) => {
+      if (pinnedOnly && !pinnedSet.has(entry.id)) return false;
+      if (subdomainCategory !== "all" && entry.category !== subdomainCategory) return false;
+      if (!q) return true;
+      const localized = entry.locales[lang];
+      return (
+        entry.host.toLowerCase().includes(q) ||
+        entry.shortTag.toLowerCase().includes(q) ||
+        localized.name.toLowerCase().includes(q) ||
+        localized.tagline.toLowerCase().includes(q) ||
+        entry.locales.en.name.toLowerCase().includes(q)
+      );
+    });
+  }, [lang, pinnedOnly, pinnedSet, subdomainCategory, subdomainQuery]);
+
+  const isFiltered =
+    subdomainCategory !== "all" || Boolean(subdomainQuery.trim()) || pinnedOnly;
+  const renderedSubdomains =
+    isFiltered || showAllCards
+      ? filteredSubdomains
+      : filteredSubdomains.slice(0, INITIAL_SUBDOMAIN_SLICE);
+
+  return (
+    <div data-testid="subdomains-directory" className="space-y-3 sm:space-y-4">
+      <div className="flex flex-col sm:flex-row gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute start-3 top-2.5 h-3.5 w-3.5 text-white/55" />
+          <input
+            type="search"
+            value={subdomainQuery}
+            onChange={(e) => handleQueryChange(e.target.value)}
+            placeholder={copy.searchPlaceholder}
+            aria-label={copy.searchPlaceholder}
+            data-testid="subdomains-search-input"
+            className="w-full rounded-xl border border-white/15 bg-black/50 ps-9 pe-3 py-2 font-mono text-xs text-white placeholder:text-white/45 transition-colors focus:border-cyan-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="subdomains-pinned-toggle"
+            aria-pressed={pinnedOnly}
+            onClick={handleTogglePinnedOnly}
+            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-2 font-mono text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+              pinnedOnly
+                ? "border-amber-400/50 bg-amber-500/20 text-amber-200"
+                : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
+            }`}
+          >
+            <Star className={`h-3 w-3 ${pinnedOnly ? "fill-amber-300" : ""}`} />
+            {copy.pinnedOnly} ({pinnedIds.length})
+          </button>
+          <button
+            type="button"
+            data-testid="subdomains-probe-all-btn"
+            disabled={probingHealth}
+            onClick={onProbeAll}
+            className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-2 font-mono text-[10px] font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/25 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          >
+            <Activity className="h-3 w-3" />
+            {probingHealth ? copy.probingAll : copy.probeAll}
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Subdomain categories">
+        {SUBDOMAIN_CATEGORIES.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            data-testid={`subdomain-cat-${cat}`}
+            onClick={() => handleCategoryChange(cat)}
+            className={`rounded-lg px-2.5 py-1.5 font-mono text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+              subdomainCategory === cat
+                ? "border border-cyan-400/40 bg-cyan-500/20 text-cyan-200"
+                : "border border-white/10 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            {SUBDOMAIN_CATEGORY_LABELS[lang][cat]}
+          </button>
+        ))}
+      </div>
+
+      {healthProbes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/5 px-3 py-2 font-mono text-[10px]">
+          {healthProbes.map((p) => (
+            <span
+              key={p.endpoint}
+              className={`rounded border px-2 py-0.5 ${
+                p.ok
+                  ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200"
+                  : "border-rose-400/30 bg-rose-500/15 text-rose-200"
+              }`}
+            >
+              {p.endpoint} · {p.status} ({p.latencyMs}ms)
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/20 bg-gradient-to-r from-cyan-500/10 via-emerald-500/10 to-amber-500/10 px-3 py-2 font-mono text-[10px]">
+        <span className="flex items-center gap-1.5 text-cyan-200 font-semibold">
+          <LayoutGrid className="h-3.5 w-3.5" />
+          {copy.loopTitle}
+        </span>
+        <div className="flex flex-wrap items-center gap-2 text-white/80">
+          <a href="https://learn.axiomid.app" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-cyan-300 underline decoration-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+            learn.axiomid.app
+          </a>
+          <span aria-hidden="true">→</span>
+          <a href="https://earn.axiomid.app" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-amber-300 underline decoration-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+            earn.axiomid.app
+          </a>
+          <span aria-hidden="true">→</span>
+          <a href="https://skills.axiomid.app" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-emerald-300 underline decoration-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
+            skills.axiomid.app
+          </a>
+        </div>
+      </div>
+
+      {renderedSubdomains.length === 0 ? (
+        <div className="rounded-xl border border-white/10 bg-black/40 p-4 text-center font-mono text-xs text-white/50">
+          {copy.empty}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {renderedSubdomains.map((entry) => (
+            <SubdomainCard
+              key={entry.id}
+              entry={entry}
+              lang={lang}
+              isPinned={pinnedSet.has(entry.id)}
+              copy={copy}
+              onTogglePin={togglePinSubdomain}
+              onOpenApp={onOpenApp}
+              onSelectSubdomain={onSelectSubdomain}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});
+
+interface EveAssistantPaneProps {
+  session: EveSession;
+  visible: boolean;
+  userAiConfig: UserAIConfig | null;
+  copy: WindowCopy["eve"];
+  openingLabel: string;
+  readyHint: string;
+  mcpCalling: boolean;
+  reloadKey: number;
+  onOpenConnectAi: () => void;
+  onReload: () => void;
+  onInvokeContextGet: () => void;
+  registerIframe?: (id: DesktopAppId, el: HTMLIFrameElement | null) => void;
+}
+
+const EveAssistantPane = memo(function EveAssistantPane({
+  session,
+  visible,
+  userAiConfig,
+  copy,
+  openingLabel,
+  readyHint,
+  mcpCalling,
+  reloadKey,
+  onOpenConnectAi,
+  onReload,
+  onInvokeContextGet,
+  registerIframe,
+}: EveAssistantPaneProps) {
+  const [assistantPrompt, setAssistantPrompt] = useState("");
+  const {
+    messages: eveMessages,
+    sending: eveSending,
+    rateLimited: eveRateLimited,
+  } = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
+
+  const handleOpenConnectAi = useCallback(() => {
+    session.clearRateLimit();
+    onOpenConnectAi();
+  }, [onOpenConnectAi, session]);
+
+  return (
+    <div
+      className={visible ? "space-y-3" : "hidden"}
+      aria-hidden={!visible}
+    >
+      {/* User-Pays Free AI Connection Banner */}
+      <div
+        data-testid="eve-user-ai-banner"
+        className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 font-mono text-[11px] ${
+          userAiConfig
+            ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
+            : "border-cyan-400/35 bg-cyan-500/10 text-cyan-100"
+        }`}
+      >
+        {userAiConfig ? (
+          <span>
+            $0 BYOK Active: <strong>{USER_AI_PROVIDERS[userAiConfig.provider].name}</strong> ·{" "}
+            {userAiConfig.model}
+          </span>
+        ) : (
+          <span>
+            Connect your free AI (OpenRouter 1-Click, Gemini, or Groq) so PAI Agent runs at $0 server cost.
+          </span>
+        )}
+        <button
+          type="button"
+          data-testid="eve-connect-ai-btn"
+          onClick={handleOpenConnectAi}
+          className="rounded-lg border border-cyan-400/40 bg-cyan-500/20 px-2.5 py-1 text-[10px] font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        >
+          {userAiConfig ? "Switch / Manage AI" : "Connect Free AI"}
+        </button>
+      </div>
+
+      {eveRateLimited && (
+        <div
+          data-testid="eve-rate-limit-banner"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 font-mono text-[11px] text-amber-200"
+        >
+          <span>{eveRateLimited} — switch to another free provider or model in 1 click.</span>
+          <button
+            type="button"
+            data-testid="eve-switch-provider-btn"
+            onClick={handleOpenConnectAi}
+            className="rounded-lg border border-amber-300/45 bg-amber-500/25 px-2.5 py-1 text-[10px] font-semibold text-white transition-colors hover:bg-amber-500/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+          >
+            Switch Free Provider
+          </button>
+        </div>
+      )}
+
+      {eveMessages.length > 0 && (
+        <div
+          data-testid="eve-byok-chat-log"
+          className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-white/10 bg-black/65 p-3 font-mono text-[11px]"
+        >
+          {eveMessages.map((msg) => (
+            <div
+              key={msg.id}
+              className={msg.role === "user" ? "text-cyan-200" : "text-emerald-200"}
+            >
+              <span className="font-bold uppercase text-[9px] opacity-75">
+                {msg.role === "user" ? "You" : `PAI Agent (${msg.meta ?? "BYOK"})`}:{" "}
+              </span>
+              <span className="whitespace-pre-wrap">{msg.content}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <EveLiveIframePane
+        key={reloadKey}
+        src={EVE_ASSISTANT_URL}
+        title={copy.iframeTitle}
+        badge={copy.badge}
+        reloadLabel={copy.reload}
+        openFullAppLabel={copy.openFullApp}
+        openingLabel={openingLabel}
+        readyHint={readyHint}
+        onReload={onReload}
+        registerIframe={registerIframe}
+      />
+
+      <form
+        data-testid="mcp-assistant-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const q = assistantPrompt.trim();
+          if (!q) {
+            onInvokeContextGet();
+            return;
+          }
+          const activeCfg = getUserAIConfig();
+          if (!activeCfg) {
+            handleOpenConnectAi();
+            return;
+          }
+          setAssistantPrompt("");
+          session.send(activeCfg, q);
+        }}
+        className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/50 p-2.5"
+      >
+        <input
+          type="text"
+          data-testid="mcp-assistant-input"
+          value={assistantPrompt}
+          onChange={(e) => setAssistantPrompt(e.target.value)}
+          placeholder={copy.mcpPlaceholder}
+          className="flex-1 rounded-lg border border-white/15 bg-black/60 px-3 py-1.5 font-mono text-xs text-white placeholder:text-white/40 focus:border-cyan-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        />
+        <button
+          type="submit"
+          disabled={mcpCalling || eveSending}
+          className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/20 px-3 py-1.5 font-mono text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"
+        >
+          <Play className="h-3.5 w-3.5" />
+          {eveSending ? "Sending..." : copy.mcpSubmit}
+        </button>
+      </form>
     </div>
   );
 });
@@ -1149,11 +1799,11 @@ function DesktopWindowManagerInner({
   const [newContent, setNewContent] = useState("");
   const [newLayer, setNewLayer] = useState<AiNote["layer"]>("L3");
 
-  // Subdomains directory filter & inline preview state
-  const [subdomainQuery, setSubdomainQuery] = useState("");
-  const [subdomainCategory, setSubdomainCategory] = useState<"all" | SubdomainCategory>("all");
-  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
-  const [pinnedOnly, setPinnedOnly] = useState(false);
+  // Manager-owned session stores preserve filters, chat history, and in-flight responses across standalone app switches without parent re-renders
+  const [subdomainsSession] = useState(createSubdomainsSession);
+  const [eveSession] = useState(createEveSession);
+
+  // Subdomains inline preview selection
   const [selectedSubdomain, setSelectedSubdomain] = useState<SubdomainEntry | null>(null);
 
   // Edge health & directory probe state (scoped per appId)
@@ -1180,20 +1830,13 @@ function DesktopWindowManagerInner({
     latencyMs: number;
     envelope: string;
   } | null>(null);
-  const [assistantPrompt, setAssistantPrompt] = useState("");
   const [userAiConfig, setUserAiConfig] = useState<UserAIConfig | null>(null);
   const [connectAiOpen, setConnectAiOpen] = useState(false);
-  const [eveSending, setEveSending] = useState(false);
-  const [eveRateLimited, setEveRateLimited] = useState<string | null>(null);
-  const [eveMessages, setEveMessages] = useState<
-    Array<{ id: string; role: "user" | "assistant"; content: string; meta?: string }>
-  >([]);
 
   useEffect(() => {
     const sync = () => setUserAiConfig(getUserAIConfig());
     queueMicrotask(() => {
       setNotes(loadNotes());
-      setPinnedIds(loadPinnedSubdomains());
       sync();
     });
     window.addEventListener(AURA_USER_AI_CHANGE_EVENT, sync);
@@ -1209,25 +1852,6 @@ function DesktopWindowManagerInner({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
-
-  const filteredSubdomains = useMemo(() => {
-    const q = subdomainQuery.trim().toLowerCase();
-    return SUBDOMAINS_CATALOG.filter((entry) => {
-      if (pinnedOnly && !pinnedSet.has(entry.id)) return false;
-      if (subdomainCategory !== "all" && entry.category !== subdomainCategory) return false;
-      if (!q) return true;
-      const localized = entry.locales[lang];
-      return (
-        entry.host.toLowerCase().includes(q) ||
-        entry.shortTag.toLowerCase().includes(q) ||
-        localized.name.toLowerCase().includes(q) ||
-        localized.tagline.toLowerCase().includes(q) ||
-        entry.locales.en.name.toLowerCase().includes(q)
-      );
-    });
-  }, [lang, pinnedOnly, pinnedSet, subdomainCategory, subdomainQuery]);
 
   const openApp = useCallback(
     (id: DesktopAppId) => {
@@ -1265,14 +1889,6 @@ function DesktopWindowManagerInner({
     },
     [auraCtx, standalone],
   );
-
-  const togglePinSubdomain = useCallback((id: string) => {
-    setPinnedIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
-      savePinnedSubdomains(next);
-      return next;
-    });
-  }, []);
 
   const bumpFrameKey = useCallback((key: string) => {
     setIframeReloadKeys((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));
@@ -1820,6 +2436,22 @@ function DesktopWindowManagerInner({
     [],
   );
 
+  const handleOpenConnectAi = useCallback(() => {
+    setConnectAiOpen(true);
+  }, []);
+
+  const handleProbeSubdomains = useCallback(() => {
+    void runHealthProbe("subdomains");
+  }, [runHealthProbe]);
+
+  const handleInvokeEveContextGet = useCallback(() => {
+    void invokeMcpTool("assistant", "context_get", "https://mcp.axiomid.app/mcp", {
+      prompt: "Synthesize AuraOS MCP ecosystem status",
+      agent: "eve-pai-agent",
+      domain: "pai.axiomid.app",
+    });
+  }, [invokeMcpTool]);
+
   const handleRunCameraVisionMcp = useCallback(
     (args: Record<string, string | number | boolean>) => {
       void invokeMcpTool("camera", "camera_vision_capture", "/mcp.json", args);
@@ -2033,9 +2665,7 @@ function DesktopWindowManagerInner({
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 shrink-0 rounded-full ${
-                  activeEmbeddable
-                    ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
-                    : "bg-sky-400 shadow-[0_0_8px_#38bdf8]"
+                  activeEmbeddable ? "bg-emerald-400" : "bg-sky-400"
                 }`}
               />
               <span className="truncate font-sans text-[11px] text-white/75">{activeTargetUrl}</span>
@@ -2461,228 +3091,49 @@ function DesktopWindowManagerInner({
           </>
         )}
 
-        {/* Custom Core App: 25-Entry Subdomains Explorer & In-Window Live View */}
+        {/* Custom Core App: 26-Entry Subdomains Explorer (progressive Frame 0 + kept mounted on preview Back) */}
         {activeApp === "subdomains" && (
-          selectedSubdomain ? (
-            <div data-testid={`subdomain-live-view-${selectedSubdomain.id}`} className="space-y-3">
-              {selectedSubdomain.embeddable ? (
-                <DeferredSubdomainIframe
-                  key={iframeReloadKeys[selectedSubdomain.id] ?? 0}
-                  subdomainId={selectedSubdomain.id}
-                  src={resolveSubdomainHref(selectedSubdomain.id)}
-                  title={selectedSubdomain.locales[lang].name}
-                  allow={selectedSubdomain.id === "camera" ? "camera; microphone; clipboard-write" : undefined}
-                  openingLabel={SPLASH_COPY[lang].opening}
-                  readyHint={SPLASH_COPY[lang].readyHint}
-                />
-              ) : (
-                renderSecureLaunchCard({
-                  testId: `secure-launch-panel-${selectedSubdomain.id}`,
-                  iconId: selectedSubdomain.id,
-                  heading: selectedSubdomain.locales[lang].name,
-                  subline: `${selectedSubdomain.host} · ${selectedSubdomain.locales[lang].tagline}`,
-                  href: resolveSubdomainHref(selectedSubdomain.id),
-                  btnLabel: copy.windowChrome.launchSecureBtn,
-                  descPrefix: copy.axiomReset.descriptionPrefix,
-                  policyCode: selectedSubdomain.id === "reset" ? "X-Frame-Options: SAMEORIGIN" : "X-Frame-Options: DENY / Access",
-                  descSuffix: copy.axiomReset.descriptionSuffix,
-                })
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute start-3 top-2.5 h-3.5 w-3.5 text-white/55" />
-                  <input
-                    type="search"
-                    value={subdomainQuery}
-                    onChange={(e) => setSubdomainQuery(e.target.value)}
-                    placeholder={copy.subdomains.searchPlaceholder}
-                    aria-label={copy.subdomains.searchPlaceholder}
-                    data-testid="subdomains-search-input"
-                    className="w-full rounded-xl border border-white/15 bg-black/50 ps-9 pe-3 py-2 font-mono text-xs text-white placeholder:text-white/45 focus:border-cyan-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          <>
+            {selectedSubdomain && (
+              <div data-testid={`subdomain-live-view-${selectedSubdomain.id}`} className="space-y-3">
+                {selectedSubdomain.embeddable ? (
+                  <DeferredSubdomainIframe
+                    key={iframeReloadKeys[selectedSubdomain.id] ?? 0}
+                    subdomainId={selectedSubdomain.id}
+                    src={resolveSubdomainHref(selectedSubdomain.id)}
+                    title={selectedSubdomain.locales[lang].name}
+                    allow={selectedSubdomain.id === "camera" ? "camera; microphone; clipboard-write" : undefined}
+                    openingLabel={SPLASH_COPY[lang].opening}
+                    readyHint={SPLASH_COPY[lang].readyHint}
                   />
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="subdomains-pinned-toggle"
-                    aria-pressed={pinnedOnly}
-                    onClick={() => setPinnedOnly((p) => !p)}
-                    className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-2 font-mono text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                      pinnedOnly
-                        ? "border-amber-400/50 bg-amber-500/20 text-amber-200"
-                        : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
-                    }`}
-                  >
-                    <Star className={`h-3 w-3 ${pinnedOnly ? "fill-amber-300" : ""}`} />
-                    {copy.subdomains.pinnedOnly} ({pinnedIds.length})
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="subdomains-probe-all-btn"
-                    disabled={probingHealth}
-                    onClick={() => void runHealthProbe(activeApp)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-2 font-mono text-[10px] font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-                  >
-                    <Activity className="h-3 w-3" />
-                    {probingHealth ? copy.subdomains.probingAll : copy.subdomains.probeAll}
-                  </button>
-                </div>
+                ) : (
+                  renderSecureLaunchCard({
+                    testId: `secure-launch-panel-${selectedSubdomain.id}`,
+                    iconId: selectedSubdomain.id,
+                    heading: selectedSubdomain.locales[lang].name,
+                    subline: `${selectedSubdomain.host} · ${selectedSubdomain.locales[lang].tagline}`,
+                    href: resolveSubdomainHref(selectedSubdomain.id),
+                    btnLabel: copy.windowChrome.launchSecureBtn,
+                    descPrefix: copy.axiomReset.descriptionPrefix,
+                    policyCode: selectedSubdomain.id === "reset" ? "X-Frame-Options: SAMEORIGIN" : "X-Frame-Options: DENY / Access",
+                    descSuffix: copy.axiomReset.descriptionSuffix,
+                  })
+                )}
               </div>
-
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Subdomain categories">
-                {(["all", "workspace", "ai-loop", "identity", "protocol", "vercel-apps"] as const).map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    data-testid={`subdomain-cat-${cat}`}
-                    onClick={() => setSubdomainCategory(cat)}
-                    className={`rounded-lg px-2.5 py-1.5 font-mono text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                      subdomainCategory === cat
-                        ? "border border-cyan-400/40 bg-cyan-500/20 text-cyan-200"
-                        : "border border-white/10 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white"
-                    }`}
-                  >
-                    {SUBDOMAIN_CATEGORY_LABELS[lang][cat]}
-                  </button>
-                ))}
-              </div>
-
-              {healthProbes.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/5 px-3 py-2 font-mono text-[10px]">
-                  {healthProbes.map((p) => (
-                    <span
-                      key={p.endpoint}
-                      className={`rounded border px-2 py-0.5 ${
-                        p.ok
-                          ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200"
-                          : "border-rose-400/30 bg-rose-500/15 text-rose-200"
-                      }`}
-                    >
-                      {p.endpoint} · {p.status} ({p.latencyMs}ms)
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/20 bg-gradient-to-r from-cyan-500/10 via-emerald-500/10 to-amber-500/10 px-3 py-2 font-mono text-[10px]">
-                <span className="flex items-center gap-1.5 text-cyan-200 font-semibold">
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                  {copy.subdomains.loopTitle}
-                </span>
-                <div className="flex flex-wrap items-center gap-2 text-white/80">
-                  <a href="https://learn.axiomid.app" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300 underline decoration-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
-                    learn.axiomid.app
-                  </a>
-                  <span aria-hidden="true">→</span>
-                  <a href="https://earn.axiomid.app" target="_blank" rel="noopener noreferrer" className="hover:text-amber-300 underline decoration-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
-                    earn.axiomid.app
-                  </a>
-                  <span aria-hidden="true">→</span>
-                  <a href="https://skills.axiomid.app" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-300 underline decoration-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
-                    skills.axiomid.app
-                  </a>
-                </div>
-              </div>
-
-              {filteredSubdomains.length === 0 ? (
-                <div className="rounded-xl border border-white/10 bg-black/40 p-4 text-center font-mono text-xs text-white/50">
-                  {copy.subdomains.empty}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {filteredSubdomains.map((entry) => {
-                    const [gStart, gEnd] = entry.gradient;
-                    const localized = entry.locales[lang];
-                    const isPinned = pinnedSet.has(entry.id);
-                    return (
-                      <div
-                        key={entry.id}
-                        data-testid={`subdomain-card-${entry.id}`}
-                        className="group flex flex-col justify-between gap-2.5 rounded-xl border border-white/10 bg-black/45 p-3 transition-colors hover:border-cyan-400/40"
-                      >
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15"
-                                style={{
-                                  background: `linear-gradient(135deg, ${gStart}28 0%, ${gEnd}18 100%)`,
-                                }}
-                              >
-                                <SubdomainIcon id={entry.id} scope="explorer" className="h-5 w-5" />
-                              </span>
-                              <span
-                                className="rounded-md border border-white/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white"
-                                style={{
-                                  background: `linear-gradient(135deg, ${gStart}33 0%, ${gEnd}22 100%)`,
-                                }}
-                              >
-                                {entry.shortTag}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                data-testid={`pin-subdomain-${entry.id}`}
-                                aria-label={isPinned ? copy.subdomains.unpinAction : copy.subdomains.pinAction}
-                                aria-pressed={isPinned}
-                                onClick={() => togglePinSubdomain(entry.id)}
-                                className={`rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                                  isPinned ? "text-amber-300" : "text-white/35 hover:text-amber-200"
-                                }`}
-                              >
-                                <Star className={`h-3.5 w-3.5 ${isPinned ? "fill-amber-300" : ""}`} />
-                              </button>
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] text-emerald-300">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                                {copy.subdomains.liveLabel}
-                              </span>
-                            </div>
-                          </div>
-                          <h3 className="font-mono text-xs font-bold text-white">{localized.name}</h3>
-                          <p className="font-mono text-[11px] text-white/65 leading-relaxed">{localized.tagline}</p>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
-                          <span className="truncate font-mono text-[10px] text-cyan-300/80">{entry.host}</span>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            {entry.windowApp && (
-                              <button
-                                type="button"
-                                onClick={() => openApp(entry.windowApp!)}
-                                className="rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                              >
-                                {copy.subdomains.openInOs}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              data-testid={`open-subdomain-live-${entry.id}`}
-                              onClick={() => setSelectedSubdomain(entry)}
-                              className="rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-2 py-1 font-mono text-[10px] font-semibold text-emerald-200 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-                            >
-                              {copy.subdomains.openLiveView}
-                            </button>
-                            <a
-                              href={resolveSubdomainHref(entry.id)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 font-mono text-[10px] text-white/85 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                            >
-                              {copy.subdomains.openExternal}
-                            </a>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </>
-          )
+            )}
+            <div hidden={Boolean(selectedSubdomain)} className={selectedSubdomain ? "hidden" : ""}>
+              <SubdomainsExplorerPanel
+                session={subdomainsSession}
+                lang={lang}
+                copy={copy.subdomains}
+                probingHealth={probingHealth}
+                healthProbes={healthProbes}
+                onProbeAll={handleProbeSubdomains}
+                onOpenApp={openApp}
+                onSelectSubdomain={setSelectedSubdomain}
+              />
+            </div>
+          </>
         )}
 
         {/* Custom Core App: Live AI Camera (Nano Banana Cam Liquid-Glass Design + Permission Guide) */}
@@ -2994,167 +3445,22 @@ function DesktopWindowManagerInner({
           </div>
         )}
 
-        {/* PAI Agent Session-Preserving Container (User-Pays BYOK $0 server cost) */}
+        {/* PAI Agent Session-Preserving Container (isolated memo boundary, User-Pays BYOK $0 server cost) */}
         {activeApp === "assistant" && (
-          <div
-            className={eveVisible ? "space-y-3" : "hidden"}
-            aria-hidden={!eveVisible}
-          >
-            {/* User-Pays Free AI Connection Banner */}
-            <div
-              data-testid="eve-user-ai-banner"
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 font-mono text-[11px] ${
-                userAiConfig
-                  ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
-                  : "border-cyan-400/35 bg-cyan-500/10 text-cyan-100"
-              }`}
-            >
-              {userAiConfig ? (
-                <span>
-                  $0 BYOK Active: <strong>{USER_AI_PROVIDERS[userAiConfig.provider].name}</strong> ·{" "}
-                  {userAiConfig.model}
-                </span>
-              ) : (
-                <span>
-                  Connect your free AI (OpenRouter 1-Click, Gemini, or Groq) so PAI Agent runs at $0 server cost.
-                </span>
-              )}
-              <button
-                type="button"
-                data-testid="eve-connect-ai-btn"
-                onClick={() => setConnectAiOpen(true)}
-                className="rounded-lg border border-cyan-400/40 bg-cyan-500/20 px-2.5 py-1 text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/30"
-              >
-                {userAiConfig ? "Switch / Manage AI" : "Connect Free AI"}
-              </button>
-            </div>
-
-            {eveRateLimited && (
-              <div
-                data-testid="eve-rate-limit-banner"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 font-mono text-[11px] text-amber-200"
-              >
-                <span>{eveRateLimited} — switch to another free provider or model in 1 click.</span>
-                <button
-                  type="button"
-                  data-testid="eve-switch-provider-btn"
-                  onClick={() => setConnectAiOpen(true)}
-                  className="rounded-lg border border-amber-300/45 bg-amber-500/25 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-amber-500/35"
-                >
-                  Switch Free Provider
-                </button>
-              </div>
-            )}
-
-            {eveMessages.length > 0 && (
-              <div
-                data-testid="eve-byok-chat-log"
-                className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-white/10 bg-black/65 p-3 font-mono text-[11px]"
-              >
-                {eveMessages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={msg.role === "user" ? "text-cyan-200" : "text-emerald-200"}
-                  >
-                    <span className="font-bold uppercase text-[9px] opacity-75">
-                      {msg.role === "user" ? "You" : `PAI Agent (${msg.meta ?? "BYOK"})`}:{" "}
-                    </span>
-                    <span className="whitespace-pre-wrap">{msg.content}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <EveLiveIframePane
-              key={`${win.reloadKey}-${iframeReloadKeys.assistant ?? 0}`}
-              src={EVE_ASSISTANT_URL}
-              title={copy.eve.iframeTitle}
-              badge={copy.eve.badge}
-              reloadLabel={copy.eve.reload}
-              openFullAppLabel={copy.eve.openFullApp}
-              openingLabel={SPLASH_COPY[lang].opening}
-              readyHint={SPLASH_COPY[lang].readyHint}
-              onReload={handleReloadAssistant}
-              registerIframe={auraCtx?.registerIframe}
-            />
-
-            <form
-              data-testid="mcp-assistant-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const q = assistantPrompt.trim();
-                if (!q) {
-                  void invokeMcpTool("assistant", "context_get", "https://mcp.axiomid.app/mcp", {
-                    prompt: "Synthesize AuraOS MCP ecosystem status",
-                    agent: "eve-pai-agent",
-                    domain: "pai.axiomid.app",
-                  });
-                  return;
-                }
-                const activeCfg = getUserAIConfig();
-                if (!activeCfg) {
-                  setConnectAiOpen(true);
-                  return;
-                }
-                setAssistantPrompt("");
-                setEveRateLimited(null);
-                setEveSending(true);
-                const nextHistory = [
-                  ...eveMessages.map((m) => ({ role: m.role, content: m.content })),
-                  { role: "user" as const, content: q },
-                ];
-                setEveMessages((prev) => [
-                  ...prev,
-                  { id: `u-${Date.now()}`, role: "user", content: q },
-                ]);
-                void sendUserAIChat(activeCfg, nextHistory)
-                  .then((res) => {
-                    if (res.ok) {
-                      setEveMessages((prev) => [
-                        ...prev,
-                        {
-                          id: `a-${Date.now()}`,
-                          role: "assistant",
-                          content: res.text,
-                          meta: `${res.model} · ${res.latencyMs}ms`,
-                        },
-                      ]);
-                    } else if (res.rateLimited) {
-                      setEveRateLimited(res.message);
-                    } else {
-                      setEveMessages((prev) => [
-                        ...prev,
-                        {
-                          id: `e-${Date.now()}`,
-                          role: "assistant",
-                          content: `⚠️ ${res.message}`,
-                          meta: "error",
-                        },
-                      ]);
-                    }
-                  })
-                  .finally(() => setEveSending(false));
-              }}
-              className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/50 p-2.5"
-            >
-              <input
-                type="text"
-                data-testid="mcp-assistant-input"
-                value={assistantPrompt}
-                onChange={(e) => setAssistantPrompt(e.target.value)}
-                placeholder={copy.eve.mcpPlaceholder}
-                className="flex-1 rounded-lg border border-white/15 bg-black/60 px-3 py-1.5 font-mono text-xs text-white placeholder:text-white/40 focus:border-cyan-400/60 focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={mcpCalling || eveSending}
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/20 px-3 py-1.5 font-mono text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"
-              >
-                <Play className="h-3.5 w-3.5" />
-                {eveSending ? "Sending..." : copy.eve.mcpSubmit}
-              </button>
-            </form>
-          </div>
+          <EveAssistantPane
+            session={eveSession}
+            visible={eveVisible}
+            userAiConfig={userAiConfig}
+            copy={copy.eve}
+            openingLabel={SPLASH_COPY[lang].opening}
+            readyHint={SPLASH_COPY[lang].readyHint}
+            mcpCalling={mcpCalling}
+            reloadKey={win.reloadKey + (iframeReloadKeys.assistant ?? 0)}
+            onOpenConnectAi={handleOpenConnectAi}
+            onReload={handleReloadAssistant}
+            onInvokeContextGet={handleInvokeEveContextGet}
+            registerIframe={auraCtx?.registerIframe}
+          />
         )}
       </div>
 
@@ -3286,7 +3592,7 @@ function DesktopWindowManagerInner({
           onClose={() => setConnectAiOpen(false)}
           onConnected={(cfg) => {
             setUserAiConfig(cfg);
-            setEveRateLimited(null);
+            eveSession.clearRateLimit();
             if (cfg) setConnectAiOpen(false);
           }}
         />

@@ -123,11 +123,9 @@ body {
 @keyframes aura-macos-window-in {
   0% {
     opacity: 0;
-    scale: 0.97;
   }
   100% {
     opacity: 1;
-    scale: 1;
   }
 }
 
@@ -161,7 +159,7 @@ body {
 }
 
 .aura-loading-shimmer {
-  animation: aura-loading-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: aura-loading-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) 180ms infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

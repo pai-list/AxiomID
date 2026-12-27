@@ -199,7 +199,7 @@ const DesktopIconTile = memo(function DesktopIconTile({
         <div
           className={`relative flex h-14 w-14 sm:h-[62px] sm:w-[62px] items-center justify-center rounded-[16px] sm:rounded-[18px] transition-transform duration-200 ${
             isActive
-              ? "shadow-lg shadow-cyan-500/20 ring-2 ring-cyan-300/55 ring-offset-2 ring-offset-[#0a101f]/60"
+              ? "ring-2 ring-cyan-300/60"
               : featured
                 ? "shadow-md"
                 : "shadow-md"
@@ -219,7 +219,7 @@ const DesktopIconTile = memo(function DesktopIconTile({
           data-testid={`desktop-running-dot-${id}`}
           className={`h-1.5 rounded-full transition-[width,background-color] ${
             isActive
-              ? "w-3.5 bg-cyan-300 shadow-[0_0_8px_#67e8f9]"
+              ? "w-3.5 bg-cyan-300"
               : "w-1.5 bg-white/75"
           }`}
         />
