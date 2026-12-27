@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useState, useSyncExternalStore } from "react";
+import { memo, startTransition, useEffect, useOptimistic, useState, useSyncExternalStore } from "react";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import { WALLPAPER_STORAGE_KEY, getWallpaper } from "@/lib/wallpapers";
 
@@ -38,6 +38,7 @@ function getServerWallpaperSnapshot(): string | null {
 export const StatusBar = memo(function StatusBar() {
   const { t, language, setLanguage } = useLanguage();
   const [health, setHealth] = useState<Health>("checking");
+  const [displayLang, setOptimisticLang] = useOptimistic<Language>(language);
   const savedWallpaperId = useSyncExternalStore(
     subscribeWallpaper,
     getWallpaperSnapshot,
@@ -87,7 +88,7 @@ export const StatusBar = memo(function StatusBar() {
       role="banner"
       aria-label={t("aura_os")}
     >
-      <div className="mx-auto w-full max-w-6xl min-w-0 flex items-center justify-between gap-1.5 sm:gap-2 rounded-full border border-white/[0.12] bg-[#0b1020]/94 px-2 sm:px-3.5 py-1 shadow-lg ring-1 ring-inset ring-white/[0.06] pointer-events-auto">
+      <div className="ph-no-capture mx-auto w-full max-w-6xl min-w-0 flex items-center justify-between gap-1.5 sm:gap-2 rounded-full border border-white/[0.12] bg-[#0b1020]/94 px-2 sm:px-3.5 py-1 shadow-lg ring-1 ring-inset ring-white/[0.06] pointer-events-auto [contain:layout_style]">
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400/30 to-indigo-500/25 ring-1 ring-inset ring-white/20 text-cyan-200 text-[10px] font-mono font-bold shadow-[0_0_12px_rgba(34,211,238,0.25)]">
             ◉
@@ -137,11 +138,17 @@ export const StatusBar = memo(function StatusBar() {
                 key={code}
                 type="button"
                 data-testid={`lang-btn-${code}`}
-                onClick={() => setLanguage(code)}
-                aria-pressed={language === code}
+                onClick={() => {
+                  if (code === displayLang) return;
+                  startTransition(() => {
+                    setOptimisticLang(code);
+                    setLanguage(code);
+                  });
+                }}
+                aria-pressed={displayLang === code}
                 aria-label={`Switch language to ${code.toUpperCase()}`}
-                className={`min-h-[24px] rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-sans whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                  language === code
+                className={`min-h-[24px] rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-sans whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                  displayLang === code
                     ? "bg-white/[0.18] text-white font-semibold shadow-sm"
                     : "text-white/60 hover:bg-white/[0.09] hover:text-white"
                 }`}

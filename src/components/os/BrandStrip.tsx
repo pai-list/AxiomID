@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import Image from "next/image";
 import { useLanguage } from "@/app/context/language-context";
 
@@ -30,14 +31,14 @@ const PARTNERS = [
   },
 ];
 
-export function BrandStrip() {
+export const BrandStrip = memo(function BrandStrip() {
   const { t, language } = useLanguage();
   const dir = language === "ar" ? "rtl" : "ltr";
 
   return (
     <footer
       suppressHydrationWarning
-      className="hidden md:block fixed bottom-4 end-6 z-20 px-3 py-1.5 pointer-events-none"
+      className="hidden md:block fixed bottom-4 end-6 z-20 px-3 py-1.5 pointer-events-none [contain:layout_style_paint]"
       dir={dir}
       role="contentinfo"
       aria-label={t("technology_partners")}
@@ -63,4 +64,4 @@ export function BrandStrip() {
       </div>
     </footer>
   );
-}
+});

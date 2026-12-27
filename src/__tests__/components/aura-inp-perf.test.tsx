@@ -957,4 +957,137 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
       }
     }
   });
+
+  it("switches language to Hindi via lang-btn-hi without writing unused root CSS vars or re-rendering AuraWindowProvider/hidden shells", () => {
+    const { LanguageProvider: RealLanguageProvider, useLanguage: realUseLanguage } =
+      jest.requireActual<typeof import("@/app/context/language-context")>(
+        "@/app/context/language-context",
+      );
+    const useLanguageMock = useLanguage as jest.Mock;
+    const origImpl = useLanguageMock.getMockImplementation();
+
+    // Temporarily delegate the mocked hook to the real context inside this test
+    useLanguageMock.mockImplementation(() => realUseLanguage());
+
+    const { default: SovereignSplash } = jest.requireActual<
+      typeof import("@/components/pwa/SovereignSplash")
+    >("@/components/pwa/SovereignSplash");
+    const { default: InstallPWA } = jest.requireActual<
+      typeof import("@/components/pwa/InstallPWA")
+    >("@/components/pwa/InstallPWA");
+
+    let canvasCommits = 0;
+    let splashCommits = 0;
+    let installCommits = 0;
+
+    sessionStorage.setItem("axiom_splash_shown", "true");
+    document.cookie = "axiomid-language=; max-age=0; path=/";
+    window.localStorage.clear();
+    document.documentElement.dir = "ltr";
+    document.documentElement.lang = "en-US";
+    document.documentElement.removeAttribute("data-language");
+    document.documentElement.style.removeProperty("--font-family");
+    document.documentElement.style.removeProperty("--line-height-normal");
+
+    try {
+      render(
+        <RealLanguageProvider defaultLanguage="en">
+          <Profiler
+            id="splash"
+            onRender={() => {
+              splashCommits += 1;
+            }}
+          >
+            <SovereignSplash />
+          </Profiler>
+          <Profiler
+            id="install"
+            onRender={() => {
+              installCommits += 1;
+            }}
+          >
+            <InstallPWA />
+          </Profiler>
+          <AuraWindowProvider>
+            <Profiler
+              id="canvas"
+              onRender={() => {
+                canvasCommits += 1;
+              }}
+            >
+              <DesktopCanvas />
+            </Profiler>
+            <StatusBar />
+            <DesktopIcons labels={{ gspace: "PAI Gspace" }} />
+          </AuraWindowProvider>
+        </RealLanguageProvider>,
+      );
+
+      const hiBtn = screen.getByTestId("lang-btn-hi");
+      expect(hiBtn.className).toContain("transition-colors");
+      expect(hiBtn.className).not.toContain("transition-all");
+
+      const statusBarInner = screen.getByRole("banner").querySelector("div");
+      expect(statusBarInner?.className).toContain("[contain:layout_style]");
+
+      const gspaceTile = screen.getByTestId("desktop-icon-gspace");
+      expect(gspaceTile.className).toContain("[contain:layout_style]");
+      expect(gspaceTile.className).not.toContain("[contain:layout_style_paint]");
+      expect(screen.getByTestId("desktop-tooltip-gspace").className).toContain(
+        "[contain:layout_style_paint]",
+      );
+
+      const canvasBefore = canvasCommits;
+      const splashBefore = splashCommits;
+      const installBefore = installCommits;
+
+      act(() => {
+        fireEvent.click(hiBtn);
+      });
+
+      expect(hiBtn).toHaveAttribute("aria-pressed", "true");
+      expect(document.documentElement.lang).toBe("hi-IN");
+      expect(document.documentElement.dir).toBe("ltr");
+      expect(document.documentElement.getAttribute("data-language")).toBe("hi");
+      expect(document.documentElement.style.getPropertyValue("--font-family")).toBe("");
+      expect(document.documentElement.style.getPropertyValue("--line-height-normal")).toBe("");
+
+      // Switch en -> hi -> ar -> en (via agent event) -> hi again (verifies zero stale optimistic state)
+      act(() => {
+        fireEvent.click(screen.getByTestId("lang-btn-ar"));
+      });
+      expect(document.documentElement.dir).toBe("rtl");
+      expect(document.documentElement.lang).toBe("ar-SA");
+
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent("axiomid:agent-set-language", {
+            detail: { language: "en", source: "agent" },
+          }),
+        );
+      });
+      expect(screen.getByTestId("lang-btn-en")).toHaveAttribute("aria-pressed", "true");
+      expect(hiBtn).toHaveAttribute("aria-pressed", "false");
+
+      act(() => {
+        fireEvent.click(hiBtn);
+      });
+      expect(hiBtn).toHaveAttribute("aria-pressed", "true");
+      expect(document.documentElement.dir).toBe("ltr");
+      expect(document.documentElement.lang).toBe("hi-IN");
+
+      expect(canvasCommits).toBe(canvasBefore);
+      expect(splashCommits).toBe(splashBefore);
+      expect(installCommits).toBe(installBefore);
+    } finally {
+      if (origImpl) {
+        useLanguageMock.mockImplementation(origImpl);
+      } else {
+        useLanguageMock.mockReset();
+      }
+      sessionStorage.clear();
+      document.cookie = "axiomid-language=; max-age=0; path=/";
+      document.documentElement.removeAttribute("data-language");
+    }
+  });
 });
