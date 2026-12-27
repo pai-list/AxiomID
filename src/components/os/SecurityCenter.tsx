@@ -1091,7 +1091,6 @@ export const SecurityCenter = memo(function SecurityCenter() {
           return [...teamResults, ...rest];
         });
         setLastRunAt(new Date().toISOString());
-        setRunningTeam(null);
 
         const passed = teamResults.filter((r) => r.ok).length;
         const total = teamResults.length;
@@ -1163,7 +1162,6 @@ export const SecurityCenter = memo(function SecurityCenter() {
 
       setProbes(flat);
       setLastRunAt(new Date().toISOString());
-      setRunningTeam(null);
 
       const passed = flat.filter((r) => r.ok).length;
       const allOk = passed === flat.length;

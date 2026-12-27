@@ -47,26 +47,46 @@ const FONT_URLS = {
   "Noto Sans Devanagari": "https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;700&display=swap"
 };
 
-function injectFontStylesheet(familyName: string, url: string): Promise<void> {
-  return new Promise((resolve) => {
-    const existing = document.head.querySelector(`link[data-font-family="${familyName}"]`);
-    if (existing) {
-      resolve();
-      return;
+const pendingFontLoads = new Map<string, Promise<boolean>>();
+
+function injectFontStylesheet(familyName: string, url: string): Promise<boolean> {
+  const existing = document.head.querySelector(`link[data-font-family="${familyName}"]`);
+  if (existing?.getAttribute("data-loaded") === "true") {
+    return Promise.resolve(true);
+  }
+  const inFlight = pendingFontLoads.get(familyName);
+  if (inFlight) {
+    return inFlight;
+  }
+
+  const promise = new Promise<boolean>((resolve) => {
+    const link = (existing as HTMLLinkElement | null) ?? document.createElement("link");
+    if (!existing) {
+      link.rel = "stylesheet";
+      link.href = url;
+      link.setAttribute("data-font-family", familyName);
     }
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = url;
-    link.setAttribute("data-font-family", familyName);
-    const done = () => {
-      link.removeEventListener("load", done);
-      link.removeEventListener("error", done);
-      resolve();
+    const onLoad = () => {
+      link.removeEventListener("error", onError);
+      link.setAttribute("data-loaded", "true");
+      pendingFontLoads.delete(familyName);
+      resolve(true);
     };
-    link.addEventListener("load", done, { once: true });
-    link.addEventListener("error", done, { once: true });
-    document.head.appendChild(link);
+    const onError = () => {
+      link.removeEventListener("load", onLoad);
+      link.remove();
+      pendingFontLoads.delete(familyName);
+      resolve(false);
+    };
+    link.addEventListener("load", onLoad, { once: true });
+    link.addEventListener("error", onError, { once: true });
+    if (!existing) {
+      document.head.appendChild(link);
+    }
   });
+
+  pendingFontLoads.set(familyName, promise);
+  return promise;
 }
 
 export function FontLoader() {
@@ -86,8 +106,8 @@ export function FontLoader() {
       const fontPromises = config.families.map(async (family) => {
         const url = FONT_URLS[family.name as keyof typeof FONT_URLS];
         if (!url) return;
-        await injectFontStylesheet(family.name, url);
-        if (!cancelled) {
+        const loaded = await injectFontStylesheet(family.name, url);
+        if (loaded && !cancelled) {
           loadedFontsRef.current.add(family.name);
         }
       });
@@ -138,8 +158,10 @@ export function FontLoader() {
           config.families.map(async (family) => {
             const url = FONT_URLS[family.name as keyof typeof FONT_URLS];
             if (!url) return;
-            await injectFontStylesheet(family.name, url);
-            loadedFontsRef.current.add(family.name);
+            const loaded = await injectFontStylesheet(family.name, url);
+            if (loaded) {
+              loadedFontsRef.current.add(family.name);
+            }
           }),
         );
       },
