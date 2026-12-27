@@ -212,9 +212,8 @@ export default async function RootLayout({
            offset={{ bottom: 80, right: 16 }}
            toastOptions={{
              style: {
-               background: "rgba(255,255,255,0.05)",
-               border: "1px solid rgba(255,255,255,0.1)",
-               backdropFilter: "blur(12px)",
+               background: "rgba(11, 14, 24, 0.96)",
+               border: "1px solid rgba(255,255,255,0.12)",
                color: "#fafafa",
                fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
                fontSize: "0.8rem",

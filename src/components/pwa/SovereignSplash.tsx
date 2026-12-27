@@ -123,7 +123,7 @@ export const SPLASH_MIN_DISPLAY_MS = 4500;
 export const SPLASH_REDUCED_MOTION_MIN_MS = 2500;
 export const SPLASH_READY_HOLD_MS = 950;
 export const SPLASH_SAFETY_CAP_MS = 6500;
-const MAX_PARTICLES = 9000;
+const MAX_PARTICLES = 3200;
 const LEVELS = 10;
 const REPULSE = 95;
 const REPULSE_SQ = REPULSE * REPULSE;
@@ -241,6 +241,11 @@ export default function SovereignSplash() {
   // Interactive Particle-Logo Canvas & Boot State Controller
   useEffect(() => {
     if (!isVisible) return;
+    window.dispatchEvent(
+      new CustomEvent("aura:surface-active", {
+        detail: { id: "sovereign-splash", active: true, opaque: true },
+      }),
+    );
     const canvas = canvasRef.current;
     const overlay = overlayRef.current;
     if (!canvas) return;
@@ -484,12 +489,12 @@ export default function SovereignSplash() {
       lastT = t;
       acc += dt;
       let n = 0;
-      while (acc >= DT && n < 4) {
+      while (acc >= DT && n < 2) {
         physics();
         acc -= DT;
         n += 1;
       }
-      if (n === 4) acc = 0;
+      if (n === 2) acc = 0;
       draw();
 
       if (!perf.checked) {
@@ -753,6 +758,11 @@ export default function SovereignSplash() {
       canvas.removeEventListener("pointerleave", pointerOff);
       canvas.removeEventListener("pointercancel", pointerOff);
       delete window.AuraBoot;
+      window.dispatchEvent(
+        new CustomEvent("aura:surface-active", {
+          detail: { id: "sovereign-splash", active: false, opaque: true },
+        }),
+      );
     };
   }, [isVisible]);
 

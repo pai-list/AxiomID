@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useLanguage } from "@/app/context/language-context";
 
 const FONT_CONFIGS = {
@@ -47,47 +47,96 @@ const FONT_URLS = {
   "Noto Sans Devanagari": "https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;700&display=swap"
 };
 
+const pendingFontLoads = new Map<string, Promise<boolean>>();
+
+function injectFontStylesheet(familyName: string, url: string): Promise<boolean> {
+  const existing = document.head.querySelector(`link[data-font-family="${familyName}"]`);
+  if (existing?.getAttribute("data-loaded") === "true") {
+    return Promise.resolve(true);
+  }
+  const inFlight = pendingFontLoads.get(familyName);
+  if (inFlight) {
+    return inFlight;
+  }
+
+  const promise = new Promise<boolean>((resolve) => {
+    const link = (existing as HTMLLinkElement | null) ?? document.createElement("link");
+    if (!existing) {
+      link.rel = "stylesheet";
+      link.href = url;
+      link.setAttribute("data-font-family", familyName);
+    }
+    const onLoad = () => {
+      link.removeEventListener("error", onError);
+      link.setAttribute("data-loaded", "true");
+      pendingFontLoads.delete(familyName);
+      resolve(true);
+    };
+    const onError = () => {
+      link.removeEventListener("load", onLoad);
+      link.remove();
+      pendingFontLoads.delete(familyName);
+      resolve(false);
+    };
+    link.addEventListener("load", onLoad, { once: true });
+    link.addEventListener("error", onError, { once: true });
+    if (!existing) {
+      document.head.appendChild(link);
+    }
+  });
+
+  pendingFontLoads.set(familyName, promise);
+  return promise;
+}
+
 export function FontLoader() {
   const { language } = useLanguage();
-  const [loadedFonts, setLoadedFonts] = useState<Set<string>>(new Set());
+  const loadedFontsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const config = FONT_CONFIGS[language];
     if (!config) return;
 
-    const fontPromises = config.families.map(async (family) => {
-      const url = FONT_URLS[family.name as keyof typeof FONT_URLS];
-      if (!url) return;
+    let cancelled = false;
+    let idleId: number | null = null;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
 
-      try {
-        const response = await fetch(url);
-        const css = await response.text();
-        
-        // Inject CSS
-        const style = document.createElement("style");
-        style.textContent = css;
-        style.setAttribute("data-font-family", family.name);
-        document.head.appendChild(style);
-        
-        setLoadedFonts(prev => new Set(prev).add(family.name));
-      } catch (error) {
-        console.warn(`Failed to load font: ${family.name}`, error);
-      }
-    });
-
-    Promise.all(fontPromises).then(() => {
-      // Mark document as ready for this language
-      document.documentElement.setAttribute("data-fonts-loaded", language);
-    });
-
-    return () => {
-      // Cleanup: remove font styles for this language
-      document.querySelectorAll(`style[data-font-family]`).forEach(el => {
-        const familyName = el.getAttribute("data-font-family");
-        if (config.families.some(f => f.name === familyName)) {
-          el.remove();
+    const loadFonts = () => {
+      if (cancelled) return;
+      const fontPromises = config.families.map(async (family) => {
+        const url = FONT_URLS[family.name as keyof typeof FONT_URLS];
+        if (!url) return;
+        const loaded = await injectFontStylesheet(family.name, url);
+        if (loaded && !cancelled) {
+          loadedFontsRef.current.add(family.name);
         }
       });
+
+      void Promise.all(fontPromises).then(() => {
+        if (!cancelled) {
+          document.documentElement.setAttribute("data-fonts-loaded", language);
+        }
+      });
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, options?: { timeout?: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      idleId = win.requestIdleCallback(loadFonts, { timeout: 2000 });
+    } else {
+      timerId = setTimeout(loadFonts, 1200);
+    }
+
+    return () => {
+      cancelled = true;
+      if (idleId !== null && typeof win.cancelIdleCallback === "function") {
+        win.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) {
+        clearTimeout(timerId);
+      }
     };
   }, [language]);
 
@@ -95,35 +144,29 @@ export function FontLoader() {
   useEffect(() => {
     window.axiomid = window.axiomid ?? {};
     window.axiomid.fonts = {
-      getLoaded: () => Array.from(loadedFonts),
+      getLoaded: () => Array.from(loadedFontsRef.current),
       isReady: (lang: string) => {
         const config = FONT_CONFIGS[lang as keyof typeof FONT_CONFIGS];
         if (!config) return true;
-        return config.families.every(f => loadedFonts.has(f.name));
+        return config.families.every((f) => loadedFontsRef.current.has(f.name));
       },
       preload: async (lang: string) => {
         const config = FONT_CONFIGS[lang as keyof typeof FONT_CONFIGS];
         if (!config) return;
-        
-        await Promise.all(config.families.map(async (family) => {
-          const url = FONT_URLS[family.name as keyof typeof FONT_URLS];
-          if (!url) return;
-          
-          try {
-            const response = await fetch(url);
-            const css = await response.text();
-            const style = document.createElement("style");
-            style.textContent = css;
-            style.setAttribute("data-font-family", family.name);
-            document.head.appendChild(style);
-            setLoadedFonts(prev => new Set(prev).add(family.name));
-          } catch (error) {
-            console.warn(`Failed to preload font: ${family.name}`, error);
-          }
-        }));
-      }
+
+        await Promise.all(
+          config.families.map(async (family) => {
+            const url = FONT_URLS[family.name as keyof typeof FONT_URLS];
+            if (!url) return;
+            const loaded = await injectFontStylesheet(family.name, url);
+            if (loaded) {
+              loadedFontsRef.current.add(family.name);
+            }
+          }),
+        );
+      },
     };
-  }, [loadedFonts, language]);
+  }, [language]);
 
   return null; // This component doesn't render anything
 }
