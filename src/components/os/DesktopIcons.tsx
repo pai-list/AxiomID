@@ -3,7 +3,7 @@
 import { memo, useCallback, useMemo, useState } from "react";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import { BUS_EVENTS, emit } from "./agent-bus";
-import { useOptionalAuraWindows } from "./AuraWindowProvider";
+import { useAuraWindowSummary, useOptionalAuraWindows } from "./AuraWindowProvider";
 import {
   AI_AGENCY_URL,
   AI_CAMERA_URL,
@@ -277,8 +277,8 @@ type Props = {
 export const DesktopIcons = memo(function DesktopIcons({ labels }: Props) {
   const { t, language } = useLanguage();
   const auraWindows = useOptionalAuraWindows();
+  const { tooltipsVisible } = useAuraWindowSummary();
   const openWindow = auraWindows?.openWindow;
-  const hasOpenWindow = Boolean(auraWindows?.windows.some((w) => !w.minimized));
   const lang: Language = language === "ar" || language === "zh" || language === "hi" ? language : "en";
   const [filterCategory, setFilterCategory] = useState<DesktopFilterCategory>("all");
 
@@ -402,7 +402,7 @@ export const DesktopIcons = memo(function DesktopIcons({ labels }: Props) {
               providerAccentText={provider.accentText}
               isOpen={isOpen}
               isActive={isActive}
-              showTooltip={!hasOpenWindow}
+              showTooltip={tooltipsVisible}
               onLaunch={handleLaunch}
             />
           );

@@ -47,11 +47,13 @@ export interface AuraWindowContextValue {
 export interface AuraWindowSummary {
   hasVisibleWindow: boolean;
   hasMaximizedWindow: boolean;
+  tooltipsVisible: boolean;
 }
 
 const DEFAULT_WINDOW_SUMMARY: AuraWindowSummary = {
   hasVisibleWindow: false,
   hasMaximizedWindow: false,
+  tooltipsVisible: true,
 };
 
 const AuraWindowContext = createContext<AuraWindowContextValue | null>(null);
@@ -80,10 +82,13 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
   const { language } = useLanguage();
   const [windows, setWindows] = useState<AuraWindowState[]>([]);
   const [activeWindowId, setActiveWindowId] = useState<DesktopAppId | null>(null);
+  const [tooltipsVisible, setTooltipsVisible] = useState(true);
   const zCounterRef = useRef(20);
   const iframeMapRef = useRef<Map<DesktopAppId, HTMLIFrameElement>>(new Map());
   const windowsRef = useRef<AuraWindowState[]>(windows);
   const activeWindowIdRef = useRef<DesktopAppId | null>(activeWindowId);
+  const tooltipRestoreRafRef = useRef<number | null>(null);
+  const tooltipRestoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     windowsRef.current = windows;
@@ -92,6 +97,39 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     activeWindowIdRef.current = activeWindowId;
   }, [activeWindowId]);
+
+  useEffect(() => {
+    return () => {
+      if (tooltipRestoreRafRef.current !== null) {
+        cancelAnimationFrame(tooltipRestoreRafRef.current);
+      }
+      if (tooltipRestoreTimerRef.current !== null) {
+        clearTimeout(tooltipRestoreTimerRef.current);
+      }
+    };
+  }, []);
+
+  const syncTooltipVisibility = useCallback((nextHasVisible: boolean) => {
+    if (tooltipRestoreRafRef.current !== null) {
+      cancelAnimationFrame(tooltipRestoreRafRef.current);
+      tooltipRestoreRafRef.current = null;
+    }
+    if (tooltipRestoreTimerRef.current !== null) {
+      clearTimeout(tooltipRestoreTimerRef.current);
+      tooltipRestoreTimerRef.current = null;
+    }
+    if (nextHasVisible) {
+      setTooltipsVisible(false);
+      return;
+    }
+    tooltipRestoreRafRef.current = requestAnimationFrame(() => {
+      tooltipRestoreRafRef.current = null;
+      tooltipRestoreTimerRef.current = setTimeout(() => {
+        tooltipRestoreTimerRef.current = null;
+        setTooltipsVisible(true);
+      }, 0);
+    });
+  }, []);
 
   const nextZ = useCallback(() => {
     zCounterRef.current += 1;
@@ -111,10 +149,13 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
       const activeChanged = next.activeWindowId !== activeWindowIdRef.current;
       windowsRef.current = next.windows;
       activeWindowIdRef.current = next.activeWindowId;
-      if (windowsChanged) setWindows(next.windows);
+      if (windowsChanged) {
+        setWindows(next.windows);
+        syncTooltipVisibility(next.windows.some((w) => !w.minimized));
+      }
       if (activeChanged) setActiveWindowId(next.activeWindowId);
     },
-    [],
+    [syncTooltipVisibility],
   );
 
   const openWindow = useCallback(
@@ -483,8 +524,8 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
   const hasVisibleWindow = windows.some((w) => !w.minimized);
   const hasMaximizedWindow = windows.some((w) => !w.minimized && w.mode === "maximized");
   const summary = useMemo<AuraWindowSummary>(
-    () => ({ hasVisibleWindow, hasMaximizedWindow }),
-    [hasVisibleWindow, hasMaximizedWindow],
+    () => ({ hasVisibleWindow, hasMaximizedWindow, tooltipsVisible }),
+    [hasVisibleWindow, hasMaximizedWindow, tooltipsVisible],
   );
 
   return (

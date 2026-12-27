@@ -17,6 +17,7 @@ import { DesktopWindowManager } from "@/components/os/DesktopWindowManager";
 import { SecurityCenter } from "@/components/os/SecurityCenter";
 import { StatusBar } from "@/components/os/StatusBar";
 import { BUS_EVENTS, emit } from "@/components/os/agent-bus";
+import { WALLPAPERS } from "@/lib/wallpapers";
 import { useLanguage } from "@/app/context/language-context";
 import { getTranslation } from "@/i18n";
 
@@ -703,5 +704,88 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
       Storage.prototype.getItem = origGetItem;
       Storage.prototype.setItem = origSetItem;
     }
+  });
+
+  it("defers desktop tooltip restoration on window-close-btn-agency click and uses flat splash on ai-agency-icon-svg open", async () => {
+    render(
+      <AuraWindowProvider>
+        <DesktopCanvas />
+        <DesktopIcons labels={{ agency: "AI Agency", skills: "PAI Skills" }} />
+        <DesktopWindowManager />
+        <DesktopTaskbar />
+      </AuraWindowProvider>,
+    );
+
+    // Tooltips exist before opening any window
+    expect(screen.getByTestId("desktop-tooltip-agency")).toBeInTheDocument();
+    expect(screen.getByTestId("desktop-tooltip-skills")).toBeInTheDocument();
+
+    // Open via exact target: svg[data-testid="ai-agency-icon-svg"] > rect:nth-of-type(1)
+    const agencyRect = screen
+      .getByTestId("ai-agency-icon-svg")
+      .querySelector("rect");
+    expect(agencyRect).not.toBeNull();
+    fireEvent.click(agencyRect!);
+
+    // Frame 0: solid splash (no vertical gradient orb), deferred iframe, synchronous tooltip suppression
+    expect(screen.getByTestId("desktop-window-agency")).toBeInTheDocument();
+    const splash = screen.getByTestId("iframe-loading-skeleton-agency");
+    expect(splash.className).toContain("bg-[#090d18]");
+    expect(splash.className).not.toContain("bg-gradient-to-b");
+    expect(screen.queryByTestId("live-app-iframe-agency")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("desktop-tooltip-agency")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("desktop-tooltip-skills")).not.toBeInTheDocument();
+
+    // Post-paint: iframe mounts cleanly
+    const iframe = await screen.findByTestId("live-app-iframe-agency");
+    expect(iframe.getAttribute("src")).toContain("agency.axiomid.app");
+
+    // Close via exact target: button[data-testid="window-close-btn-agency"] > svg
+    const closeSvg = screen
+      .getByTestId("window-close-btn-agency")
+      .querySelector("svg");
+    expect(closeSvg).not.toBeNull();
+    fireEvent.click(closeSvg!);
+
+    // Frame 0: window unmounts immediately, while 12 tooltips stay deferred off the click frame
+    expect(screen.queryByTestId("desktop-window-agency")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("desktop-tooltip-agency")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("desktop-tooltip-skills")).not.toBeInTheDocument();
+
+    // Post-paint: tooltips restore cleanly
+    expect(await screen.findByTestId("desktop-tooltip-agency")).toBeInTheDocument();
+    expect(screen.getByTestId("desktop-tooltip-skills")).toBeInTheDocument();
+  });
+
+  it("batches starfield draw calls in drawAurora and drawDeepSpace", () => {
+    const countFills = (wallpaperId: string) => {
+      let fills = 0;
+      const noopGrad = { addColorStop: () => {} };
+      const ctx = new Proxy({ fillStyle: "", globalAlpha: 1 } as Record<string, unknown>, {
+        get: (target, k) => {
+          if (k === "createLinearGradient" || k === "createRadialGradient") {
+            return () => noopGrad;
+          }
+          if (k === "fill") {
+            return () => {
+              fills += 1;
+            };
+          }
+          if (!(k in target)) target[k as string] = () => {};
+          return target[k];
+        },
+        set: (target, k, v) => {
+          target[k as string] = v;
+          return true;
+        },
+      }) as unknown as CanvasRenderingContext2D;
+      const wp = WALLPAPERS.find((w) => w.id === wallpaperId);
+      expect(wp).toBeDefined();
+      wp!.draw(ctx, 720, 450, 1.5, 42);
+      return fills;
+    };
+
+    expect(countFills("aurora")).toBeLessThanOrEqual(12);
+    expect(countFills("deep-space")).toBeLessThanOrEqual(8);
   });
 });
