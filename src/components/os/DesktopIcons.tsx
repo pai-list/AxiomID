@@ -180,7 +180,7 @@ const DesktopIconTile = memo(function DesktopIconTile({
       data-testid={`desktop-icon-${id}`}
       data-mcp-tool={mcpTool}
       data-ecosystem={primaryEcosystem}
-      className={`group relative flex w-full md:w-[104px] flex-col items-center gap-1 rounded-[20px] p-1.5 transition-[background-color,border-color] duration-200 hover:z-20 focus-within:z-20 ${
+      className={`group relative flex w-full md:w-[104px] flex-col items-center gap-1 rounded-[20px] p-1.5 transition-[background-color,border-color] duration-200 hover:z-20 focus-within:z-20 [contain:layout_style_paint] ${
         isActive
           ? "bg-white/[0.11] ring-1 ring-inset ring-cyan-300/35 shadow-md"
           : "hover:bg-white/[0.07]"
@@ -230,7 +230,7 @@ const DesktopIconTile = memo(function DesktopIconTile({
         <div
           aria-hidden="true"
           data-testid={`desktop-tooltip-${id}`}
-          className="hidden md:block pointer-events-none absolute left-1/2 top-full z-30 mt-2 w-56 -translate-x-1/2 rounded-2xl border border-white/15 bg-[#101422]/[0.96] p-3 opacity-0 ring-1 ring-inset ring-white/[0.08] [contain:layout_style] transition-[opacity,transform] duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-hover:shadow-[0_20px_48px_rgba(0,0,0,0.75)] group-focus-within:opacity-100 group-focus-within:shadow-[0_20px_48px_rgba(0,0,0,0.75)]"
+          className="hidden md:block pointer-events-none absolute left-1/2 top-full z-30 mt-2 w-56 -translate-x-1/2 rounded-2xl border border-white/15 bg-[#101422]/[0.96] p-3 opacity-0 ring-1 ring-inset ring-white/[0.08] [contain:layout_style_paint] transition-[opacity,transform] duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-hover:shadow-[0_20px_48px_rgba(0,0,0,0.75)] group-focus-within:opacity-100 group-focus-within:shadow-[0_20px_48px_rgba(0,0,0,0.75)]"
         >
           <div className="flex items-center justify-between gap-1.5">
             <span className="font-sans text-xs font-semibold text-white truncate">

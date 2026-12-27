@@ -123,10 +123,58 @@ const DATE_LOCALES: Record<Language, string> = {
   hi: "hi-IN",
 };
 
+const DATE_FORMATTERS: Partial<Record<Language, Intl.DateTimeFormat>> = {};
+
+function formatTaskbarNow(language: Language): string {
+  const key: Language = language in DATE_LOCALES ? language : "en";
+  let formatter = DATE_FORMATTERS[key];
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(DATE_LOCALES[key], {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    DATE_FORMATTERS[key] = formatter;
+  }
+  return formatter.format(new Date());
+}
+
+const TaskbarClock = memo(function TaskbarClock({
+  language,
+  hasOpenApps,
+}: {
+  language: Language;
+  hasOpenApps: boolean;
+}) {
+  const [now, setNow] = useState("");
+
+  useEffect(() => {
+    const tick = () => setNow(formatTaskbarNow(language));
+    tick();
+    const id = setInterval(tick, 30000);
+    return () => clearInterval(id);
+  }, [language]);
+
+  const parts = now.split(",");
+
+  return (
+    <button
+      type="button"
+      aria-label="System time"
+      className={`${
+        hasOpenApps ? "hidden min-[380px]:flex" : "flex"
+      } shrink-0 flex-col items-center justify-center rounded-xl bg-white/[0.06] px-2.5 sm:px-3.5 py-1 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400`}
+    >
+      <span className="font-sans text-xs sm:text-sm font-semibold text-white whitespace-nowrap">{parts[1]?.trim() ?? ""}</span>
+      <span className="font-sans text-[9px] sm:text-[10px] text-white/55 whitespace-nowrap">{parts[0]}</span>
+    </button>
+  );
+});
+
 export const DesktopTaskbar = memo(function DesktopTaskbar() {
   const { t, language, setLanguage } = useLanguage();
   const auraWindows = useOptionalAuraWindows();
-  const [now, setNow] = useState("");
   const [cpu, setCpu] = useState<string | null>(null);
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [windowState, setWindowState] = useState<{
@@ -154,22 +202,6 @@ export const DesktopTaskbar = memo(function DesktopTaskbar() {
       },
     );
   }, [auraWindows]);
-
-  useEffect(() => {
-    const locale = DATE_LOCALES[language] ?? "en-US";
-    const tick = () =>
-      setNow(
-        new Date().toLocaleDateString(locale, {
-          month: "short",
-          day: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-      );
-    tick();
-    const id = setInterval(tick, 30000);
-    return () => clearInterval(id);
-  }, [language]);
 
   useEffect(() => {
     let alive = true;
@@ -495,18 +527,10 @@ export const DesktopTaskbar = memo(function DesktopTaskbar() {
 
         <div className="hidden sm:block h-8 w-px bg-white/15 shrink-0" aria-hidden="true" />
 
-        <button
-          type="button"
-          aria-label="System time"
-          className={`${
-            (auraWindows?.windows.length ?? 0) + windowState.openApps.length > 0
-              ? "hidden min-[380px]:flex"
-              : "flex"
-          } shrink-0 flex-col items-center justify-center rounded-xl bg-white/[0.06] px-2.5 sm:px-3.5 py-1 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400`}
-        >
-          <span className="font-sans text-xs sm:text-sm font-semibold text-white whitespace-nowrap">{now.split(",")[1]?.trim() ?? ""}</span>
-          <span className="font-sans text-[9px] sm:text-[10px] text-white/55 whitespace-nowrap">{now.split(",")[0]}</span>
-        </button>
+        <TaskbarClock
+          language={language}
+          hasOpenApps={(auraWindows?.windows.length ?? 0) + windowState.openApps.length > 0}
+        />
       </div>
     </div>
   );

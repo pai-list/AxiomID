@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage, type Language } from "@/app/context/language-context";
 
@@ -163,18 +163,26 @@ function roundRectPath(
   c.closePath();
 }
 
-export default function SovereignSplash() {
+const SovereignSplashActive = memo(function SovereignSplashActive({
+  onDismiss,
+}: {
+  onDismiss: () => void;
+}) {
   const { language } = useLanguage();
   const lang: Language =
     language === "ar" || language === "zh" || language === "hi" ? language : "en";
   const copy = SPLASH_LOCALE[lang];
   const copyRef = useRef(copy);
+  const onDismissRef = useRef(onDismiss);
 
   useEffect(() => {
     copyRef.current = copy;
   }, [copy]);
 
-  const [isVisible, setIsVisible] = useState(false);
+  useEffect(() => {
+    onDismissRef.current = onDismiss;
+  }, [onDismiss]);
+
   const [liveState, setLiveState] = useState<LiveState>("booting");
   const [progress, setProgress] = useState(0);
   const [statusText, setStatusText] = useState(copy.initializing);
@@ -189,58 +197,8 @@ export default function SovereignSplash() {
   const overlayRef = useRef<HTMLElement | null>(null);
   const triggerWaveRef = useRef<(() => void) | null>(null);
 
-  const dismiss = useCallback(() => {
-    setIsVisible(false);
-  }, []);
-
-  // Single canonical AuraOS loading screen: show once per session (or with ?splash),
-  // suppress inside embedded AuraOS iframe windows, and allow Escape to dismiss.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const forceSplash = params.has("splash");
-    let isEmbedded = params.has("embed");
-    if (!isEmbedded) {
-      try {
-        isEmbedded = window.self !== window.top;
-      } catch {
-        isEmbedded = true;
-      }
-    }
-    let alreadyShown = false;
-    try {
-      alreadyShown = sessionStorage.getItem("axiom_splash_shown") === "true";
-    } catch {
-      alreadyShown = false;
-    }
-
-    if (!forceSplash && (alreadyShown || isEmbedded)) {
-      return;
-    }
-
-    try {
-      sessionStorage.setItem("axiom_splash_shown", "true");
-    } catch {
-      // Ignore storage access errors
-    }
-
-    const frameId = requestAnimationFrame(() => {
-      setIsVisible(true);
-    });
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsVisible(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      cancelAnimationFrame(frameId);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, []);
-
   // Interactive Particle-Logo Canvas & Boot State Controller
   useEffect(() => {
-    if (!isVisible) return;
     window.dispatchEvent(
       new CustomEvent("aura:surface-active", {
         detail: { id: "sovereign-splash", active: true, opaque: true },
@@ -604,7 +562,7 @@ export default function SovereignSplash() {
       triggerWaveRef.current?.();
       window.dispatchEvent(new CustomEvent("aura:ready"));
       autoDismissTimer = setTimeout(() => {
-        if (!disposed) setIsVisible(false);
+        if (!disposed) onDismissRef.current();
       }, SPLASH_READY_HOLD_MS);
     };
 
@@ -656,7 +614,7 @@ export default function SovereignSplash() {
           } else {
             setLiveState("error");
             autoDismissTimer = setTimeout(() => {
-              if (!disposed) setIsVisible(false);
+              if (!disposed) onDismissRef.current();
             }, Math.max(1200, remainingMinMs));
           }
         }
@@ -694,7 +652,7 @@ export default function SovereignSplash() {
       safetyCapTimer = setTimeout(() => {
         if (disposed || apiTouched || ready) return;
         probeController.abort();
-        if (!disposed) setIsVisible(false);
+        if (!disposed) onDismissRef.current();
       }, SPLASH_SAFETY_CAP_MS);
     };
 
@@ -764,14 +722,12 @@ export default function SovereignSplash() {
         }),
       );
     };
-  }, [isVisible]);
+  }, []);
 
   const liveBadgeLabel =
     liveState === "live" ? copy.live : liveState === "error" ? copy.error : copy.booting;
 
   return (
-    <AnimatePresence>
-      {isVisible && (
         <motion.div
           role="status"
           aria-busy="true"
@@ -842,7 +798,7 @@ export default function SovereignSplash() {
 
             <button
               type="button"
-              onClick={dismiss}
+              onClick={onDismiss}
               data-testid="sovereign-splash-skip"
               className="pointer-events-auto min-h-[36px] rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 font-mono text-[11px] font-medium text-white/75 backdrop-blur-xl transition-colors hover:border-[#22d3ee]/45 hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22d3ee]"
             >
@@ -928,7 +884,66 @@ export default function SovereignSplash() {
             </div>
           </footer>
         </motion.div>
-      )}
+  );
+});
+
+const SovereignSplash = memo(function SovereignSplash() {
+  const [isVisible, setIsVisible] = useState(false);
+
+  const dismiss = useCallback(() => {
+    setIsVisible(false);
+  }, []);
+
+  // Single canonical AuraOS loading screen: show once per session (or with ?splash),
+  // suppress inside embedded AuraOS iframe windows, and allow Escape to dismiss.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const forceSplash = params.has("splash");
+    let isEmbedded = params.has("embed");
+    if (!isEmbedded) {
+      try {
+        isEmbedded = window.self !== window.top;
+      } catch {
+        isEmbedded = true;
+      }
+    }
+    let alreadyShown = false;
+    try {
+      alreadyShown = sessionStorage.getItem("axiom_splash_shown") === "true";
+    } catch {
+      alreadyShown = false;
+    }
+
+    if (!forceSplash && (alreadyShown || isEmbedded)) {
+      return;
+    }
+
+    try {
+      sessionStorage.setItem("axiom_splash_shown", "true");
+    } catch {
+      // Ignore storage access errors
+    }
+
+    const frameId = requestAnimationFrame(() => {
+      setIsVisible(true);
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsVisible(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      cancelAnimationFrame(frameId);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  return (
+    <AnimatePresence>
+      {isVisible && <SovereignSplashActive key="sovereign-splash-active" onDismiss={dismiss} />}
     </AnimatePresence>
   );
-}
+});
+
+export default SovereignSplash;

@@ -2,6 +2,7 @@
 
 import React, {
   createContext,
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -78,8 +79,35 @@ export function isTrustedAuraOrigin(origin: string): boolean {
   }
 }
 
-export function AuraWindowProvider({ children }: { children: React.ReactNode }) {
+const AuraIframeLangBridge = memo(function AuraIframeLangBridge({
+  iframeMapRef,
+}: {
+  iframeMapRef: React.MutableRefObject<Map<DesktopAppId, HTMLIFrameElement>>;
+}) {
   const { language } = useLanguage();
+
+  useEffect(() => {
+    const lang: Language =
+      language === "ar" || language === "zh" || language === "hi" ? language : "en";
+    const timer = setTimeout(() => {
+      iframeMapRef.current.forEach((iframe) => {
+        try {
+          iframe.contentWindow?.postMessage(
+            { type: "AURA_LANG_CHANGE", lang },
+            "*",
+          );
+        } catch {
+          // Ignore cross-origin postMessage restriction if frame is not ready
+        }
+      });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [language, iframeMapRef]);
+
+  return null;
+});
+
+export function AuraWindowProvider({ children }: { children: React.ReactNode }) {
   const [windows, setWindows] = useState<AuraWindowState[]>([]);
   const [activeWindowId, setActiveWindowId] = useState<DesktopAppId | null>(null);
   const [tooltipsVisible, setTooltipsVisible] = useState(true);
@@ -448,22 +476,6 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
     return () => window.removeEventListener("keydown", onKey);
   }, [activeWindowId, minimizeWindow]);
 
-  // Broadcast AURA_LANG_CHANGE to all open embedded iframes whenever language changes
-  useEffect(() => {
-    const lang: Language =
-      language === "ar" || language === "zh" || language === "hi" ? language : "en";
-    iframeMapRef.current.forEach((iframe) => {
-      try {
-        iframe.contentWindow?.postMessage(
-          { type: "AURA_LANG_CHANGE", lang },
-          "*",
-        );
-      } catch {
-        // Ignore cross-origin postMessage restriction if frame is not ready
-      }
-    });
-  }, [language]);
-
   // Listen for AURA_OPEN_APP postMessage events from embedded *.axiomid.app portals
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -531,6 +543,7 @@ export function AuraWindowProvider({ children }: { children: React.ReactNode }) 
   return (
     <AuraWindowContext.Provider value={value}>
       <AuraWindowSummaryContext.Provider value={summary}>
+        <AuraIframeLangBridge iframeMapRef={iframeMapRef} />
         {children}
       </AuraWindowSummaryContext.Provider>
     </AuraWindowContext.Provider>

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from "react";
+import { createContext, startTransition, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from "react";
 import { getTranslation } from "@/i18n";
 
 export type Language = "en" | "ar" | "zh" | "hi";
@@ -142,6 +142,8 @@ export function LanguageProvider({
   
   const [agentMode, setAgentMode] = useState(enableAgentMode);
   const didCheckLegacyRef = useRef(false);
+  const skipInitialApplyRef = useRef(false);
+  const initialLangRef = useRef<Language>(defaultLanguage);
 
   const applyLanguageDOM = useCallback((lang: Language) => {
     const config = LANGUAGE_CONFIGS[lang] ?? LANGUAGE_CONFIGS.en;
@@ -159,20 +161,20 @@ export function LanguageProvider({
 
     const root = document.documentElement;
     const isAlreadyApplied =
-      root.style.getPropertyValue("--language-code") === lang &&
       root.dir === config.dir &&
-      root.lang === config.locale;
+      root.lang === config.locale &&
+      root.getAttribute("data-language") === lang;
     if (isAlreadyApplied) return;
 
-    // Apply CSS variables to document root (agent-readable)
-    const cssVars = generateCSSVariables(config);
-    Object.entries(cssVars).forEach(([key, value]) => {
-      root.style.setProperty(key, value);
-    });
-
-    // Set document direction
-    root.dir = config.dir;
-    root.lang = config.locale;
+    if (root.dir !== config.dir) {
+      root.dir = config.dir;
+    }
+    if (root.lang !== config.locale) {
+      root.lang = config.locale;
+    }
+    if (root.getAttribute("data-language") !== lang) {
+      root.setAttribute("data-language", lang);
+    }
 
     // Dispatch custom event for agents listening
     window.dispatchEvent(new CustomEvent("axiomid:language-changed", {
@@ -181,11 +183,12 @@ export function LanguageProvider({
   }, []);
 
   const setLanguage = useCallback((lang: Language) => {
-    setLanguageState(lang);
-    applyLanguageDOM(lang);
-  }, [applyLanguageDOM]);
+    startTransition(() => {
+      setLanguageState((prev) => (prev === lang ? prev : lang));
+    });
+  }, []);
 
-  // Initialize on mount and subscribe to agent-initiated language changes
+  // Register global agent listener once and migrate legacy localStorage preference
   useEffect(() => {
     const handleAgentLanguageChange = (event: CustomEvent<{ source?: string; language?: Language }>) => {
       if (event.detail?.source === "agent" && event.detail?.language) {
@@ -205,14 +208,9 @@ export function LanguageProvider({
           const saved =
             localStorage.getItem("axiomid-language") ||
             localStorage.getItem("aix_language");
-          if (saved && saved in LANGUAGE_CONFIGS && saved !== language) {
-            // Migrate legacy localStorage preference BEFORE applyLanguageDOM overwrites it
-            window.dispatchEvent(
-              new CustomEvent("axiomid:agent-set-language", {
-                detail: { language: saved as Language, source: "agent", timestamp: Date.now() },
-              }),
-            );
-            return () => window.removeEventListener("axiomid:agent-set-language", handleAgentLanguageChange as EventListener);
+          if (saved && saved in LANGUAGE_CONFIGS && saved !== initialLangRef.current) {
+            skipInitialApplyRef.current = true;
+            setLanguage(saved as Language);
           }
         } catch {
           // Ignore storage access errors
@@ -220,9 +218,17 @@ export function LanguageProvider({
       }
     }
 
-    applyLanguageDOM(language);
     return () => window.removeEventListener("axiomid:agent-set-language", handleAgentLanguageChange as EventListener);
-  }, [language, applyLanguageDOM, setLanguage]);
+  }, [setLanguage]);
+
+  // Apply root DOM attributes post-commit so language buttons paint immediately on Frame 0
+  useEffect(() => {
+    if (skipInitialApplyRef.current) {
+      skipInitialApplyRef.current = false;
+      return;
+    }
+    applyLanguageDOM(language);
+  }, [language, applyLanguageDOM]);
 
   // Translation function
   const t = useCallback((key: string) => {
