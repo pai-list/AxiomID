@@ -1031,7 +1031,8 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
       expect(statusBarInner?.className).toContain("[contain:layout_style]");
 
       const gspaceTile = screen.getByTestId("desktop-icon-gspace");
-      expect(gspaceTile.className).toContain("[contain:layout_style_paint]");
+      expect(gspaceTile.className).toContain("[contain:layout_style]");
+      expect(gspaceTile.className).not.toContain("[contain:layout_style_paint]");
       expect(screen.getByTestId("desktop-tooltip-gspace").className).toContain(
         "[contain:layout_style_paint]",
       );
@@ -1051,7 +1052,7 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
       expect(document.documentElement.style.getPropertyValue("--font-family")).toBe("");
       expect(document.documentElement.style.getPropertyValue("--line-height-normal")).toBe("");
 
-      // Switch en -> hi -> ar -> hi and verify hidden shells + DesktopCanvas never re-render
+      // Switch en -> hi -> ar -> en (via agent event) -> hi again (verifies zero stale optimistic state)
       act(() => {
         fireEvent.click(screen.getByTestId("lang-btn-ar"));
       });
@@ -1059,8 +1060,19 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
       expect(document.documentElement.lang).toBe("ar-SA");
 
       act(() => {
-        fireEvent.click(screen.getByTestId("lang-btn-hi"));
+        window.dispatchEvent(
+          new CustomEvent("axiomid:agent-set-language", {
+            detail: { language: "en", source: "agent" },
+          }),
+        );
       });
+      expect(screen.getByTestId("lang-btn-en")).toHaveAttribute("aria-pressed", "true");
+      expect(hiBtn).toHaveAttribute("aria-pressed", "false");
+
+      act(() => {
+        fireEvent.click(hiBtn);
+      });
+      expect(hiBtn).toHaveAttribute("aria-pressed", "true");
       expect(document.documentElement.dir).toBe("ltr");
       expect(document.documentElement.lang).toBe("hi-IN");
 

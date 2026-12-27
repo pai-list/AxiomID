@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useState, useSyncExternalStore } from "react";
+import { memo, startTransition, useEffect, useOptimistic, useState, useSyncExternalStore } from "react";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import { WALLPAPER_STORAGE_KEY, getWallpaper } from "@/lib/wallpapers";
 
@@ -38,9 +38,7 @@ function getServerWallpaperSnapshot(): string | null {
 export const StatusBar = memo(function StatusBar() {
   const { t, language, setLanguage } = useLanguage();
   const [health, setHealth] = useState<Health>("checking");
-  const [pendingLang, setPendingLang] = useState<{ selected: Language; base: Language } | null>(null);
-  const displayLang: Language =
-    pendingLang && pendingLang.base === language ? pendingLang.selected : language;
+  const [displayLang, setOptimisticLang] = useOptimistic<Language>(language);
   const savedWallpaperId = useSyncExternalStore(
     subscribeWallpaper,
     getWallpaperSnapshot,
@@ -142,8 +140,10 @@ export const StatusBar = memo(function StatusBar() {
                 data-testid={`lang-btn-${code}`}
                 onClick={() => {
                   if (code === displayLang) return;
-                  setPendingLang({ selected: code, base: language });
-                  setLanguage(code);
+                  startTransition(() => {
+                    setOptimisticLang(code);
+                    setLanguage(code);
+                  });
                 }}
                 aria-pressed={displayLang === code}
                 aria-label={`Switch language to ${code.toUpperCase()}`}

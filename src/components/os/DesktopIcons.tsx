@@ -180,7 +180,7 @@ const DesktopIconTile = memo(function DesktopIconTile({
       data-testid={`desktop-icon-${id}`}
       data-mcp-tool={mcpTool}
       data-ecosystem={primaryEcosystem}
-      className={`group relative flex w-full md:w-[104px] flex-col items-center gap-1 rounded-[20px] p-1.5 transition-[background-color,border-color] duration-200 hover:z-20 focus-within:z-20 [contain:layout_style_paint] ${
+      className={`group relative flex w-full md:w-[104px] flex-col items-center gap-1 rounded-[20px] p-1.5 transition-[background-color,border-color] duration-200 hover:z-20 focus-within:z-20 [contain:layout_style] ${
         isActive
           ? "bg-white/[0.11] ring-1 ring-inset ring-cyan-300/35 shadow-md"
           : "hover:bg-white/[0.07]"
