@@ -39,12 +39,14 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
     }) as unknown as typeof fetch;
   });
 
-  it("removes blur() filter animation from aura-macos-window-in in globals.css", () => {
+  it("keeps aura-macos-window-in opacity-only (no blur or scale) and delays aura-loading-shimmer past Frame 0", () => {
     const css = fs.readFileSync(path.join(__dirname, "../../app/globals.css"), "utf-8");
     const match = css.match(/@keyframes\s+aura-macos-window-in\s*\{[\s\S]*?\n\}/);
     expect(match).not.toBeNull();
     expect(match![0]).not.toMatch(/filter\s*:\s*blur/i);
+    expect(match![0]).not.toMatch(/\bscale\s*:/i);
     expect(css).toContain("animation: aura-macos-window-in 160ms");
+    expect(css).toMatch(/\.aura-loading-shimmer\s*\{[^}]*180ms\s+infinite/);
   });
 
   it("removes SVG drop-shadow filters and DesktopCanvas orb blur-3xl while adding CSS containment", () => {
@@ -626,6 +628,80 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
         configurable: true,
         value: origMediaDevices,
       });
+    }
+  });
+
+  it("progressively mounts SubdomainsExplorerPanel (6 cards on Frame 0, 26 post-paint), defers pin writes, and preserves DOM nodes on Back", async () => {
+    const origGetItem = Storage.prototype.getItem;
+    const origSetItem = Storage.prototype.setItem;
+    const setItemSpy = jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => {});
+    const getItemSpy = jest.spyOn(Storage.prototype, "getItem").mockReturnValue(null);
+
+    try {
+      render(
+        <AuraWindowProvider>
+          <DesktopIcons labels={{ subdomains: "Subdomains" }} />
+          <DesktopWindowManager />
+          <DesktopTaskbar />
+        </AuraWindowProvider>,
+      );
+
+      expect(screen.getByTestId("desktop-taskbar-bar").className).toContain("[contain:layout_style]");
+
+      const subdomainsRect = screen
+        .getByTestId("aura-icon-svg-subdomains")
+        .querySelector("rect");
+      expect(subdomainsRect).not.toBeNull();
+      fireEvent.click(subdomainsRect!);
+
+      // Frame 0: window chrome with ph-no-capture + search + exactly 6 above-the-fold cards
+      const winEl = screen.getByTestId("desktop-window-subdomains");
+      expect(winEl.className).toContain("ph-no-capture");
+      expect(screen.getByTestId("subdomains-search-input")).toBeInTheDocument();
+
+      const frame0Cards = Array.from(
+        winEl.querySelectorAll('[data-testid^="subdomain-card-"]'),
+      );
+      expect(frame0Cards).toHaveLength(6);
+      for (const card of frame0Cards) {
+        expect(card.className).toContain("[content-visibility:auto]");
+        expect(card.className).toContain("[contain:layout_style_paint]");
+      }
+
+      // Post-paint (rAF -> macrotask): all 26 cards mount cleanly
+      await waitFor(() => {
+        expect(winEl.querySelectorAll('[data-testid^="subdomain-card-"]')).toHaveLength(26);
+      });
+
+      // Defer pin persistence off the click frame (default 4 pinned -> unpin eve -> Pinned (3))
+      expect(screen.getByTestId("subdomains-pinned-toggle")).toHaveTextContent("Pinned (4)");
+      setItemSpy.mockClear();
+      fireEvent.click(screen.getByTestId("pin-subdomain-eve"));
+      expect(screen.getByTestId("subdomains-pinned-toggle")).toHaveTextContent("Pinned (3)");
+      expect(setItemSpy).not.toHaveBeenCalled();
+      await waitFor(() => {
+        expect(setItemSpy).toHaveBeenCalledWith(
+          "aura.pinned.subdomains",
+          JSON.stringify(["gspace", "skills", "mcp"]),
+        );
+      });
+
+      // Previewing a subdomain hides directory without unmounting; Back reuses exact DOM nodes
+      const tradeCardRef = screen.getByTestId("subdomain-card-trade");
+      const directoryEl = screen.getByTestId("subdomains-directory");
+      fireEvent.click(screen.getByTestId("open-subdomain-live-trade"));
+      expect(directoryEl.parentElement).toHaveAttribute("hidden");
+      expect(screen.getByTestId("subdomain-live-view-trade")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId("subdomain-back-btn"));
+      expect(directoryEl.parentElement).not.toHaveAttribute("hidden");
+      expect(screen.getByTestId("subdomain-card-trade")).toBe(tradeCardRef);
+      expect(winEl.querySelectorAll('[data-testid^="subdomain-card-"]')).toHaveLength(26);
+    } finally {
+      setItemSpy.mockRestore();
+      getItemSpy.mockRestore();
+      Storage.prototype.getItem = origGetItem;
+      Storage.prototype.setItem = origSetItem;
     }
   });
 });
