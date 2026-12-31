@@ -12,6 +12,7 @@ import {
   ECOSYSTEM_PROVIDERS,
   EVE_ASSISTANT_URL,
   MCP_APPS_CATALOG,
+  STAYX_APP_URL,
   type DesktopAppId,
 } from "./mcp-apps-catalog";
 import { SUBDOMAINS_CATALOG } from "./subdomains-catalog";
@@ -21,28 +22,28 @@ type DesktopFilterCategory = "all" | "ai-apps" | "protocol" | "workspace" | "ide
 
 const FILTER_LABELS: Record<Language, Record<DesktopFilterCategory, string>> = {
   en: {
-    all: "All (12)",
+    all: "All (13)",
     "ai-apps": "AI & Apps",
     protocol: "Protocol",
     workspace: "Workspace",
     identity: "Identity",
   },
   ar: {
-    all: "الكل (12)",
+    all: "الكل (13)",
     "ai-apps": "الوكلاء والتطبيقات",
     protocol: "البروتوكول",
     workspace: "مساحة العمل",
     identity: "الهوية والأمان",
   },
   zh: {
-    all: "全部 (12)",
+    all: "全部 (13)",
     "ai-apps": "智能体与应用",
     protocol: "协议矩阵",
     workspace: "工作空间",
     identity: "身份与安全",
   },
   hi: {
-    all: "सभी (12)",
+    all: "सभी (13)",
     "ai-apps": "AI और ऐप्स",
     protocol: "प्रोटोकॉल",
     workspace: "वर्कस्पेस",
@@ -75,6 +76,7 @@ const APP_FILTER_CATEGORY: Record<DesktopAppId, Exclude<DesktopFilterCategory, "
   camera: "ai-apps",
   trading: "ai-apps",
   agency: "ai-apps",
+  stayx: "ai-apps",
 };
 
 interface DesktopItemMeta {
@@ -125,6 +127,7 @@ const ALL_DESKTOP_ITEMS: readonly DesktopItemMeta[] = [
   { id: "camera", href: AI_CAMERA_URL, hostHint: "camera.axiomid.app", isExternal: true, featured: true },
   { id: "trading", href: AI_TRADING_URL, hostHint: "trade.axiomid.app · Bybit V5", featured: true },
   { id: "agency", href: AI_AGENCY_URL, hostHint: "agency.axiomid.app", isExternal: true, featured: true },
+  { id: "stayx", href: STAYX_APP_URL, hostHint: "stayx.axiomid.app · Flights & Hotels", featured: true },
 ];
 
 const FILTER_COUNTS: Record<DesktopFilterCategory, number> = {

@@ -12,7 +12,8 @@ export type DesktopAppId =
   | "assistant"
   | "camera"
   | "trading"
-  | "agency";
+  | "agency"
+  | "stayx";
 
 export type EcosystemProviderId = "vercel" | "cloudflare" | "pi-network" | "google";
 
@@ -113,6 +114,7 @@ export const AI_CAMERA_URL = AI_CAMERA_SUBDOMAIN_URL;
 export const NANO_BANANA_TEMPLATE_URL = "https://nano-banana-cam-20b129f6b2088fb9.v0.build/";
 export const AI_TRADING_URL = "/trade";
 export const AI_AGENCY_URL = "https://agency.axiomid.app/";
+export const STAYX_APP_URL = "/stayx";
 
 export const DESKTOP_APP_IDS: readonly DesktopAppId[] = [
   "gspace",
@@ -127,6 +129,7 @@ export const DESKTOP_APP_IDS: readonly DesktopAppId[] = [
   "camera",
   "trading",
   "agency",
+  "stayx",
 ] as const;
 
 export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
@@ -1150,6 +1153,99 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
           ar: "يرسل المهام مباشرة عبر POST /api/agent/orchestrate ويسجلها في قاعدة البيانات.",
           zh: "通过 POST /api/agent/orchestrate 下发并持久化真实任务记录。",
           hi: "POST /api/agent/orchestrate के माध्यम से वास्तविक रन डेटाबेस में सहेजता है।",
+        },
+      },
+    ],
+  },
+  stayx: {
+    id: "stayx",
+    href: STAYX_APP_URL,
+    embeddable: true,
+    primaryEcosystem: "cloudflare",
+    secondaryEcosystem: "pi-network",
+    mcpServer: "mcp://stayx-travel-agency/v1",
+    mcpTool: "stayx_create_booking",
+    defaultEndpoint: "/api/stayx/bookings",
+    defaultArgs: { category: "stays", currency: "USD" },
+    locales: {
+      en: {
+        name: "StayX",
+        windowTitle: "StayX — AI Travel Agency · Hotels, Flights & Concierge",
+        subtitle: "Book hotels, villas & flight tickets with Cloudflare Email alerts (travel@axiomid.app)",
+        mcpSummary: "Live StayX travel booking engine persisted in Postgres & D1 with instant Cloudflare Email notifications.",
+      },
+      ar: {
+        name: "StayX",
+        windowTitle: "StayX — وكالة السفر الذكية · فنادق وطيران",
+        subtitle: "حجز الفنادق وتذاكر الطيران مع تنبيهات Cloudflare Email الفورية (travel@axiomid.app)",
+        mcpSummary: "محرك حجوزات StayX الموثّق في قواعد البيانات مع إشعارات البريد الفورية عبر Cloudflare.",
+      },
+      zh: {
+        name: "StayX",
+        windowTitle: "StayX — AI 智能旅行社 · 酒店与机票预订",
+        subtitle: "全球精品住宿、机票与 AI 行程管家 · Cloudflare Email 即时通知",
+        mcpSummary: "由 Postgres 与 Cloudflare D1 驱动的实时酒店与机票预订系统。",
+      },
+      hi: {
+        name: "StayX",
+        windowTitle: "StayX — AI ट्रैवल एजेंसी · होटल और फ़्लाइट बुकिंग",
+        subtitle: "होटल, विला और फ़्लाइट टिकट बुकिंग · Cloudflare Email त्वरित अलर्ट",
+        mcpSummary: "Postgres और Cloudflare D1 द्वारा संचालित लाइव होटल व फ़्लाइट बुकिंग इंजन।",
+      },
+    },
+    actions: [
+      {
+        id: "stayx-list-bookings",
+        toolName: "stayx_list_bookings",
+        endpoint: "/api/stayx/bookings",
+        sampleArgs: { limit: 10 },
+        label: {
+          en: "Inspect Recent Bookings",
+          ar: "عرض أحدث الحجوزات",
+          zh: "查看最近预订",
+          hi: "हाल की बुकिंग देखें",
+        },
+        description: {
+          en: "Query live StayX hotel and flight bookings stored in the database",
+          ar: "استعلام حجوزات الفنادق والطيران المحفوظة في قاعدة البيانات",
+          zh: "查询数据库中保存的实时酒店与机票预订记录",
+          hi: "डेटाबेस में सहेजी गई लाइव होटल और फ़्लाइट बुकिंग जांचें",
+        },
+      },
+    ],
+    modules: [
+      {
+        code: "CF-EMAIL",
+        provider: "cloudflare",
+        metric: "travel@axiomid.app",
+        title: {
+          en: "Cloudflare Email Service & Routing",
+          ar: "خدمة توجيه وإرسال البريد Cloudflare",
+          zh: "Cloudflare 邮件发送与路由",
+          hi: "Cloudflare ईमेल सर्विस और रूटिंग",
+        },
+        detail: {
+          en: "Dispatches hotel & flight booking alerts via hotels@ / flights@ / travel@axiomid.app to verified admin inbox.",
+          ar: "يرسل تفاصيل حجوزات الفنادق والطيران فورياً عبر travel@axiomid.app والنطاقات الفرعية إلى البريد المعتمد.",
+          zh: "通过 travel@axiomid.app 及子邮箱即时投递双语预订通知。",
+          hi: "travel@axiomid.app और सब-ईमेल के माध्यम से द्विभाषी बुकिंग अलर्ट भेजता है।",
+        },
+      },
+      {
+        code: "AI-TRIP",
+        provider: "pi-network",
+        metric: "USD · KWD · PI",
+        title: {
+          en: "Multi-Currency & $0 BYOK Concierge",
+          ar: "تسعير متعدد العملات ومساعد سفر مجاني",
+          zh: "多币种结算与零成本 AI 旅行管家",
+          hi: "बहु-मुद्रा मूल्य निर्धारण और $0 AI कंसियर्ज",
+        },
+        detail: {
+          en: "Compare stays, flights, and packages in USD, KWD, or Pi with client-side BYOK AI itinerary planning.",
+          ar: "مقارنة الفنادق وتذاكر الطيران بالدولار والدينار الكويتي وعملة Pi مع تخطيط الرحلات بالذكاء الاصطناعي.",
+          zh: "支持 USD、KWD 与 Pi 价格展示及浏览器端免费 AI 行程规划。",
+          hi: "USD, KWD और Pi में होटल व फ़्लाइट तुलना तथा मुफ़्त AI यात्रा योजना।",
         },
       },
     ],

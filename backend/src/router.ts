@@ -21,6 +21,7 @@ import { generateId } from "./lib/utils";
 import { handleDidResolve } from "./routes/did";
 import { handleVcVerify } from "./routes/vc";
 import { handleEmailSend } from "./routes/email";
+import { handleTravelBookingAlert } from "./routes/travel-booking";
 
 export class Router {
   private kv: KVHelper;
@@ -138,6 +139,11 @@ export class Router {
     // --- Email Sending (shared-secret auth) ---
     if (path === "/api/email/send" && method === "POST") {
       return handleEmailSend(request, this.env);
+    }
+
+    // --- StayX Travel & Hotel Booking Email Notification (shared-secret auth) ---
+    if (path === "/api/travel/booking-alert" && method === "POST") {
+      return handleTravelBookingAlert(request, this.env);
     }
 
     // --- Embedding utility (shared-secret auth, for ingest script) ---

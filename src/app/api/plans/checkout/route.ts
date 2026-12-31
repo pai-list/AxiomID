@@ -20,7 +20,7 @@ const CheckoutBodySchema = z
   })
   .optional();
 
-export const PLAN_PRICE_PI: Record<GhostPlan, number> = {
+const PLAN_PRICE_PI: Record<GhostPlan, number> = {
   creator: 15,
   power: 75,
 };

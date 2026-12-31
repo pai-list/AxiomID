@@ -15,7 +15,7 @@ const RESERVED_SUBDOMAINS = new Set([
   "jobs", "email", "pai-docs", "pai-website", "connect", "pay",
   "youtube", "facebook", "twitter", "images", "video", "truth",
   "horizon", "scope", "send",
-  "pai", "eve", "reset", "site", "agency", "trade", "travel", "card"
+  "pai", "eve", "reset", "site", "agency", "trade", "travel", "stayx", "card"
 ]);
 
 const PRODUCTION_PREVIEW_ANCHOR = "axiomid-app-axiom-id.vercel.app";
@@ -201,6 +201,20 @@ export function middleware(request: NextRequest) {
         return withCors(NextResponse.next());
       }
       url.pathname = "/agency";
+      return withCors(NextResponse.rewrite(url));
+    }
+
+    if (subdomain.toLowerCase() === "stayx") {
+      if (
+        url.pathname.startsWith("/api/") ||
+        url.pathname.startsWith("/.well-known/") ||
+        url.pathname === "/stayx" ||
+        url.pathname.startsWith("/stayx/") ||
+        SUBDOMAIN_PASSTHROUGH_EXACT_PATHS.has(url.pathname)
+      ) {
+        return withCors(NextResponse.next());
+      }
+      url.pathname = "/stayx";
       return withCors(NextResponse.rewrite(url));
     }
 
