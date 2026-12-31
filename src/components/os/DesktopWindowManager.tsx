@@ -639,6 +639,7 @@ const DEFAULT_LIVE_APPS = new Set<DesktopAppId>([
   "camera",
   "trading",
   "agency",
+  "stayx",
   "gspace",
   "skills",
   "mcp",

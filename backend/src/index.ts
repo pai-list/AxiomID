@@ -95,6 +95,47 @@ export default {
     return router.handle(request);
   },
 
+  async email(
+    message: ForwardableEmailMessage,
+    env: Env,
+    ctx: ExecutionContext,
+  ): Promise<void> {
+    // Buffer single-use raw MIME stream once
+    const rawText = await new Response(message.raw).text().catch(() => "");
+    const subject = message.headers.get("subject") ?? "(no subject)";
+    const destination = env.STAYX_ALERT_EMAIL || "amrikyy@gmail.com";
+
+    // Store inbound travel inquiry in AgentStateDO ("travel" mailbox) asynchronously
+    ctx.waitUntil(
+      (async () => {
+        try {
+          const stub = env.AGENT_STATE.get(env.AGENT_STATE.idFromName("travel"));
+          await stub.fetch("https://internal/email", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              to: message.to,
+              from: message.from,
+              subject,
+              body: rawText.slice(0, 65536),
+              agentId: "travel",
+              timestamp: new Date().toISOString(),
+            }),
+          });
+        } catch (err) {
+          console.error(
+            JSON.stringify({
+              event: "stayx_inbound_do_error",
+              error: err instanceof Error ? err.message : "unknown",
+            }),
+          );
+        }
+      })(),
+    );
+
+    await message.forward(destination);
+  },
+
   async queue(batch: MessageBatch<any>, env: Env): Promise<void> {
     // Concurrency limit: prevent 1000 parallel API calls to Perplexity
     const CONCURRENCY = 15;

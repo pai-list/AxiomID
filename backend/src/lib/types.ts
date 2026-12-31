@@ -19,6 +19,8 @@ export interface Env {
   SEARCH_VECTORS: VectorizeIndex;
   ENVIRONMENT: string;
   EMAIL: SendEmail;
+  STAYX_EMAIL_DOMAIN?: string;
+  STAYX_ALERT_EMAIL?: string;
 }
 
 export interface HarvestJob {

@@ -52,6 +52,7 @@ const LABEL_KEYS = [
   "camera",
   "trading",
   "agency",
+  "stayx",
   "settings",
   "soon",
 ] as const;

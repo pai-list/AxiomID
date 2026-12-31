@@ -4,6 +4,7 @@ import {
   AI_CAMERA_URL,
   AI_TRADING_URL,
   MCP_APPS_CATALOG,
+  STAYX_APP_URL,
   type DesktopAppId,
 } from "./mcp-apps-catalog";
 
@@ -18,7 +19,8 @@ export type CoreAuraAppId =
   | "mcp"
   | "settings"
   | "trading"
-  | "agency";
+  | "agency"
+  | "stayx";
 
 export interface AuraAppDefinition {
   id: CoreAuraAppId;
@@ -172,6 +174,20 @@ export const AURA_APPS: Record<CoreAuraAppId, AuraAppDefinition> = {
       ar: "الوكالة الذكية",
       zh: "AI 代理机构",
       hi: "AI एजेंसी",
+    },
+  },
+  stayx: {
+    id: "stayx",
+    kind: "iframe",
+    href: STAYX_APP_URL,
+    embedUrl: buildAuraEmbedUrl(STAYX_APP_URL),
+    isExternal: false,
+    titleKey: "desktop_stayx",
+    fallbackTitle: {
+      en: "StayX",
+      ar: "StayX",
+      zh: "StayX",
+      hi: "StayX",
     },
   },
 };

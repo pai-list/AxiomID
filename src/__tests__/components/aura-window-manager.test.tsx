@@ -52,8 +52,8 @@ function renderAuraDesktop() {
 }
 
 describe("AURA_APPS unified registry", () => {
-  it("defines all 9 core desktop apps (3 native + 6 ?embed=aura iframes)", () => {
-    expect(CORE_AURA_APP_IDS).toHaveLength(9);
+  it("defines all 10 core desktop apps (3 native + 7 ?embed=aura iframes)", () => {
+    expect(CORE_AURA_APP_IDS).toHaveLength(10);
 
     const nativeIds = CORE_AURA_APP_IDS.filter((id) => AURA_APPS[id].kind === "native");
     const iframeIds = CORE_AURA_APP_IDS.filter((id) => AURA_APPS[id].kind === "iframe");
@@ -65,6 +65,7 @@ describe("AURA_APPS unified registry", () => {
       "mcp",
       "settings",
       "skills",
+      "stayx",
       "trading",
     ]);
 

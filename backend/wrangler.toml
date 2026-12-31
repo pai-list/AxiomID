@@ -1,10 +1,19 @@
 name = "axiomid-backend"
 main = "src/index.ts"
-compatibility_date = "2026-06-14"
+compatibility_date = "2026-12-31"
+compatibility_flags = ["nodejs_compat"]
 workers_dev = true
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
 
 [vars]
 ENVIRONMENT = "production"
+STAYX_EMAIL_DOMAIN = "axiomid.app"
+STAYX_ALERT_EMAIL = "amrikyy@gmail.com"
 
 # --- Durable Objects ---
 [[durable_objects.bindings]]
@@ -17,7 +26,11 @@ class_name = "AgentStateDO"
 
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["PresenceDO", "AgentStateDO"]
+new_sqlite_classes = ["PresenceDO"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["AgentStateDO"]
 
 # --- Queues (Workers Free: 10,000 standard ops/day; keep small batch for 10ms CPU / 50 subrequest limits) ---
 [[queues.producers]]
@@ -34,11 +47,11 @@ max_batch_timeout = 2
 binding = "CACHE_KV"
 id = "b2623ff0d28342c799dae14fae4eb512"
 
-# --- D1 Database (reuse existing: 64c6f62f-0df0-455f-ba4f-c63a572e6663) ---
+# --- D1 Database (axiom-production-db: f324c0fb-551b-43aa-8209-db92e991beef) ---
 [[d1_databases]]
 binding = "DB"
-database_name = "axiomid-edge"
-database_id = "64c6f62f-0df0-455f-ba4f-c63a572e6663"
+database_name = "axiom-production-db"
+database_id = "f324c0fb-551b-43aa-8209-db92e991beef"
 
 # --- TRUTH D1 Database (Truth RAG pipeline) ---
 [[d1_databases]]
