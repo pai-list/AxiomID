@@ -444,8 +444,8 @@ describe("SecurityCenter — 4-Team Cyber Simulation & Desktop Notifications", (
     window.removeEventListener("aura:wallpaper", onTheme);
   });
 
-  it("opens all 12 desktop icons as MCP App Windows with Vercel, Cloudflare, Pi Network, and Google tools", async () => {
-    expect(DESKTOP_APP_IDS).toHaveLength(12);
+  it("opens all 13 desktop icons as MCP App Windows with Vercel, Cloudflare, Pi Network, and Google tools", async () => {
+    expect(DESKTOP_APP_IDS).toHaveLength(13);
     for (const appId of DESKTOP_APP_IDS) {
       const spec = MCP_APPS_CATALOG[appId];
       expect(spec.mcpServer).toMatch(/^mcp:\/\//);
