@@ -477,6 +477,8 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
       path.join(__dirname, "../../instrumentation-client.ts"),
       "utf-8",
     );
+    expect(source).toContain("autocapture: false");
+    expect(source).toContain("rageclick: false");
     expect(source).toContain("disable_session_recording: true");
     expect(source).toContain("capture_dead_clicks: false");
     expect(source).toContain("capture_heatmaps: false");
@@ -1088,6 +1090,119 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
       sessionStorage.clear();
       document.cookie = "axiomid-language=; max-age=0; path=/";
       document.documentElement.removeAttribute("data-language");
+    }
+  });
+
+  it("defers address-bar Open in New Tab window.open past Frame 0 paint without re-rendering AuraOS chrome", async () => {
+    const openSpy = jest.spyOn(window, "open").mockImplementation(() => null);
+    let windowManagerCommits = 0;
+    let taskbarCommits = 0;
+    let securityCommits = 0;
+
+    try {
+      const { container } = render(
+        <AuraWindowProvider>
+          <DesktopCanvas />
+          <DesktopIcons labels={{ gspace: "PAI Gspace" }} />
+          <Profiler
+            id="wm-new-tab"
+            onRender={() => {
+              windowManagerCommits += 1;
+            }}
+          >
+            <DesktopWindowManager />
+          </Profiler>
+          <Profiler
+            id="taskbar-new-tab"
+            onRender={() => {
+              taskbarCommits += 1;
+            }}
+          >
+            <DesktopTaskbar />
+          </Profiler>
+          <Profiler
+            id="security-new-tab"
+            onRender={() => {
+              securityCommits += 1;
+            }}
+          >
+            <SecurityCenter />
+          </Profiler>
+        </AuraWindowProvider>,
+      );
+
+      // Open gspace window so the address bar renders
+      fireEvent.click(screen.getByTestId("aura-icon-svg-gspace"));
+      const addressBar = screen.getByTestId("window-address-bar");
+      expect(addressBar.className).toContain("[contain:layout_style]");
+
+      const targetLink = container.querySelector(
+        'div[data-testid="window-address-bar"] > div:nth-of-type(1) > div > a',
+      ) as HTMLAnchorElement | null;
+      expect(targetLink).not.toBeNull();
+      expect(targetLink!).toHaveAttribute("href", "https://gspace.axiomid.app");
+      expect(targetLink!).toHaveAttribute("target", "_blank");
+      expect(targetLink!).toHaveAttribute("rel", "noopener noreferrer");
+      expect(targetLink!).toHaveAttribute("aria-label", "Open in New Tab");
+
+      // Modifier & middle-clicks must bypass deferred opening (keep native browser behavior)
+      const metaEvt = new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true, button: 0 });
+      targetLink!.dispatchEvent(metaEvt);
+      expect(metaEvt.defaultPrevented).toBe(false);
+
+      const ctrlEvt = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true, button: 0 });
+      targetLink!.dispatchEvent(ctrlEvt);
+      expect(ctrlEvt.defaultPrevented).toBe(false);
+
+      const middleEvt = new MouseEvent("click", { bubbles: true, cancelable: true, button: 1 });
+      targetLink!.dispatchEvent(middleEvt);
+      expect(middleEvt.defaultPrevented).toBe(false);
+      expect(openSpy).not.toHaveBeenCalled();
+
+      // Primary click: preventDefault(), Frame-0 data-launching state, zero chrome commits, zero sibling DOM mutations, deferred window.open
+      const wmBefore = windowManagerCommits;
+      const taskbarBefore = taskbarCommits;
+      const securityBefore = securityCommits;
+
+      let siblingMutations = 0;
+      const observer = new MutationObserver((records) => {
+        for (const rec of records) {
+          if (rec.target !== targetLink && !targetLink!.contains(rec.target)) {
+            siblingMutations += 1;
+          }
+        }
+      });
+      observer.observe(addressBar, { attributes: true, childList: true, subtree: true });
+
+      const primaryEvt = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+      try {
+        act(() => {
+          targetLink!.dispatchEvent(primaryEvt);
+        });
+
+        expect(primaryEvt.defaultPrevented).toBe(true);
+        expect(targetLink!).toHaveAttribute("data-launching", "true");
+        expect(openSpy).not.toHaveBeenCalled();
+        // Only the isolated DeferredNewTabLink leaf commits (at most +1 inside the enclosing Profiler subtree)
+        expect(windowManagerCommits - wmBefore).toBeLessThanOrEqual(1);
+        expect(siblingMutations).toBe(0);
+        expect(taskbarCommits).toBe(taskbarBefore);
+        expect(securityCommits).toBe(securityBefore);
+
+        // Post-paint (rAF -> setTimeout(0)): opens in a new tab once with noopener,noreferrer
+        await waitFor(() => {
+          expect(openSpy).toHaveBeenCalledTimes(1);
+        });
+        expect(openSpy).toHaveBeenCalledWith(
+          "https://gspace.axiomid.app",
+          "_blank",
+          "noopener,noreferrer",
+        );
+      } finally {
+        observer.disconnect();
+      }
+    } finally {
+      openSpy.mockRestore();
     }
   });
 });

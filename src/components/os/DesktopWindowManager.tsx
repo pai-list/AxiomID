@@ -51,6 +51,7 @@ import { AURA_APPS, buildAuraEmbedUrl, isCoreAuraAppId } from "./aura-apps";
 import { AiCameraStudioPanel } from "./AiCameraStudioPanel";
 import { AuraAppWindow, type AuraAppWindowProps } from "./AuraAppWindow";
 import { ConnectUserAIModal } from "./ConnectUserAIModal";
+import { DeferredNewTabLink } from "./DeferredNewTabLink";
 import { SkillsMcpStudioPanel } from "./SkillsMcpStudioPanel";
 import {
   AuraWindowProvider,
@@ -820,15 +821,13 @@ const LiveIframePane = memo(function LiveIframePane({
               </button>
             )}
             {activeTargetUrl && (
-              <a
+              <DeferredNewTabLink
                 href={activeTargetUrl}
-                target="_blank"
-                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 font-sans text-[11px] font-medium text-white/80 transition-colors hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
                 {openNewTabLabel}
                 <ExternalLink className="h-3 w-3" />
-              </a>
+              </DeferredNewTabLink>
             )}
           </div>
         </div>
@@ -903,15 +902,13 @@ const EveLiveIframePane = memo(function EveLiveIframePane({
             <RefreshCw className="h-3 w-3" />
             {reloadLabel}
           </button>
-          <a
+          <DeferredNewTabLink
             href={src}
-            target="_blank"
-            rel="noopener noreferrer"
             className="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-amber-200 transition-colors hover:bg-amber-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
           >
             {openFullAppLabel}
             <ExternalLink className="h-3 w-3" />
-          </a>
+          </DeferredNewTabLink>
         </div>
       </div>
       <div className="relative h-[360px] w-full bg-[#050811] [contain:strict]">
@@ -1650,6 +1647,164 @@ const EveAssistantPane = memo(function EveAssistantPane({
   );
 });
 
+interface WindowAddressBarProps {
+  appId: DesktopAppId;
+  reloadTargetKey: string;
+  activeTargetUrl: string | null;
+  activeEmbeddable: boolean;
+  showModeTabs: boolean;
+  activeTab: WindowTab;
+  copyUrlLabel: string;
+  copiedLabel: string;
+  reloadFrameLabel: string;
+  openNewTabLabel: string;
+  tabLiveLabel: string;
+  tabMcpLabel: string;
+  tabHealthLabel: string;
+  onReloadFrame: (targetKey: string) => void;
+  onSelectTab: (appId: DesktopAppId, tab: WindowTab) => void;
+}
+
+const WINDOW_TAB_KEYS: readonly WindowTab[] = ["live", "mcp", "health"];
+
+const WindowAddressBar = memo(function WindowAddressBar({
+  appId,
+  reloadTargetKey,
+  activeTargetUrl,
+  activeEmbeddable,
+  showModeTabs,
+  activeTab,
+  copyUrlLabel,
+  copiedLabel,
+  reloadFrameLabel,
+  openNewTabLabel,
+  tabLiveLabel,
+  tabMcpLabel,
+  tabHealthLabel,
+  onReloadFrame,
+  onSelectTab,
+}: WindowAddressBarProps) {
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleCopy = useCallback(async () => {
+    if (!activeTargetUrl) return;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(activeTargetUrl);
+      }
+    } catch {
+      // Clipboard may be unavailable in restricted contexts
+    }
+    setCopiedUrl(true);
+    if (copyTimerRef.current !== null) {
+      clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopiedUrl(false);
+    }, 1800);
+  }, [activeTargetUrl]);
+
+  const handleReload = useCallback(() => {
+    onReloadFrame(reloadTargetKey);
+  }, [onReloadFrame, reloadTargetKey]);
+
+  return (
+    <div
+      data-testid="window-address-bar"
+      className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101422]/95 px-3 sm:px-4 py-1.5 [contain:layout_style]"
+    >
+      {activeTargetUrl && (
+        <div className="flex flex-1 min-w-0 sm:min-w-[210px] items-center gap-2 rounded-full border border-white/[0.1] bg-black/35 px-3 py-1 transition-colors hover:border-white/20">
+          <span
+            aria-hidden="true"
+            className={`h-2 w-2 shrink-0 rounded-full ${
+              activeEmbeddable ? "bg-emerald-400" : "bg-sky-400"
+            }`}
+          />
+          <span className="truncate font-sans text-[11px] text-white/75">{activeTargetUrl}</span>
+          <div className="ms-auto flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              data-testid="copy-url-btn"
+              onClick={() => void handleCopy()}
+              className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.06] px-2.5 py-1 font-sans text-[10px] font-medium text-white/80 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            >
+              {copiedUrl ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
+              <span className="hidden sm:inline">{copiedUrl ? copiedLabel : copyUrlLabel}</span>
+            </button>
+            {activeEmbeddable && (
+              <button
+                type="button"
+                data-testid="reload-frame-btn"
+                onClick={handleReload}
+                aria-label={reloadFrameLabel}
+                title={reloadFrameLabel}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <DeferredNewTabLink
+              href={activeTargetUrl}
+              aria-label={openNewTabLabel}
+              title={openNewTabLabel}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] text-cyan-200 transition-colors hover:bg-cyan-500/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+            </DeferredNewTabLink>
+          </div>
+        </div>
+      )}
+
+      {showModeTabs && (
+        <div
+          className="flex flex-nowrap items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-full border border-white/[0.08] bg-black/35 p-0.5 max-w-full"
+          role="tablist"
+          aria-label="Window view mode"
+        >
+          {WINDOW_TAB_KEYS.map((tabKey) => {
+            const selected = activeTab === tabKey;
+            const label =
+              tabKey === "live"
+                ? tabLiveLabel
+                : tabKey === "mcp"
+                  ? tabMcpLabel
+                  : tabHealthLabel;
+            return (
+              <button
+                key={tabKey}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                data-testid={`window-tab-${tabKey}`}
+                onClick={() => onSelectTab(appId, tabKey)}
+                className={`rounded-full px-3 py-1 font-sans text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/50 ${
+                  selected
+                    ? "bg-white/[0.14] text-white shadow-sm ring-1 ring-inset ring-white/15"
+                    : "bg-transparent text-white/60 ring-0 hover:bg-white/[0.07] hover:text-white"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+});
+
 interface AuraWindowSlotProps
   extends Omit<
     AuraAppWindowProps,
@@ -1762,7 +1917,6 @@ function DesktopWindowManagerInner({
 
   const [standaloneApp, setStandaloneApp] = useState<DesktopAppId | null>(initialApp);
   const [appTabs, setAppTabs] = useState<Partial<Record<DesktopAppId, WindowTab>>>({});
-  const [copiedUrl, setCopiedUrl] = useState(false);
   const [iframeReloadKeys, setIframeReloadKeys] = useState<Record<string, number>>({});
 
   useEffect(() => {
@@ -1889,6 +2043,10 @@ function DesktopWindowManagerInner({
     setAppTabs((prev) => ({ ...prev, [id]: "mcp" }));
   }, []);
 
+  const handleSelectWindowTab = useCallback((id: DesktopAppId, tab: WindowTab) => {
+    setAppTabs((prev) => (prev[id] === tab ? prev : { ...prev, [id]: tab }));
+  }, []);
+
   const handleFocusWindow = useCallback(
     (id: DesktopAppId) => {
       auraCtx?.focusWindow(id);
@@ -1938,19 +2096,6 @@ function DesktopWindowManagerInner({
     },
     [auraCtx],
   );
-
-  const handleCopyUrl = useCallback(async (url: string) => {
-    try {
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-      }
-      setCopiedUrl(true);
-      setTimeout(() => setCopiedUrl(false), 1800);
-    } catch {
-      setCopiedUrl(true);
-      setTimeout(() => setCopiedUrl(false), 1800);
-    }
-  }, []);
 
   const runHealthProbe = useCallback(async (appId: DesktopAppId) => {
     setProbingHealth(true);
@@ -2502,16 +2647,14 @@ function DesktopWindowManagerInner({
               <p className="mt-1 font-sans text-xs text-white/70">{opts.subline}</p>
             </div>
           </div>
-          <a
+          <DeferredNewTabLink
             href={opts.href}
-            target="_blank"
-            rel="noopener noreferrer"
             data-testid={opts.btnTestId}
             className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-gradient-to-r from-[#0A84FF] to-[#00C4B4] px-5 py-2.5 font-sans text-xs font-semibold text-white shadow-[0_8px_24px_rgba(10,132,255,0.35)] transition-all hover:brightness-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
           >
             {opts.btnLabel}
             <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+          </DeferredNewTabLink>
         </div>
         <p className="font-sans text-xs leading-relaxed text-white/65">
           {opts.descPrefix}{" "}
@@ -2643,95 +2786,23 @@ function DesktopWindowManagerInner({
 
       {/* macOS Safari-style Compact Pill Address Bar + Segmented View Switcher */}
       {(activeTargetUrl || showModeTabs) && (
-        <div
-          data-testid="window-address-bar"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101422]/95 px-3 sm:px-4 py-1.5"
-        >
-          {activeTargetUrl && (
-            <div className="flex flex-1 min-w-0 sm:min-w-[210px] items-center gap-2 rounded-full border border-white/[0.1] bg-black/35 px-3 py-1 transition-colors hover:border-white/20">
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 shrink-0 rounded-full ${
-                  activeEmbeddable ? "bg-emerald-400" : "bg-sky-400"
-                }`}
-              />
-              <span className="truncate font-sans text-[11px] text-white/75">{activeTargetUrl}</span>
-              <div className="ms-auto flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  data-testid="copy-url-btn"
-                  onClick={() => void handleCopyUrl(activeTargetUrl)}
-                  className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.06] px-2.5 py-1 font-sans text-[10px] font-medium text-white/80 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                >
-                  {copiedUrl ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
-                  <span className="hidden sm:inline">{copiedUrl ? copy.windowChrome.copied : copy.windowChrome.copyUrl}</span>
-                </button>
-                {activeEmbeddable && (
-                  <button
-                    type="button"
-                    data-testid="reload-frame-btn"
-                    onClick={() => bumpFrameKey(inSubdomainPreview ? selectedSubdomain.id : activeApp)}
-                    aria-label={copy.windowChrome.reloadFrame}
-                    title={copy.windowChrome.reloadFrame}
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  </button>
-                )}
-                <a
-                  href={activeTargetUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={SPLASH_COPY[lang].openNewTab}
-                  title={SPLASH_COPY[lang].openNewTab}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] text-cyan-200 transition-colors hover:bg-cyan-500/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </div>
-            </div>
-          )}
-
-          {showModeTabs && (
-            <div
-              className="flex flex-nowrap items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-full border border-white/[0.08] bg-black/35 p-0.5 max-w-full"
-              role="tablist"
-              aria-label="Window view mode"
-            >
-              {(["live", "mcp", "health"] as const).map((tabKey) => {
-                const selected = activeTab === tabKey;
-                const label =
-                  tabKey === "live"
-                    ? copy.windowChrome.tabLive
-                    : tabKey === "mcp"
-                      ? copy.windowChrome.tabMcp
-                      : copy.windowChrome.tabHealth;
-                return (
-                  <button
-                    key={tabKey}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    data-testid={`window-tab-${tabKey}`}
-                    onClick={() =>
-                      setAppTabs((prev) => ({
-                        ...prev,
-                        [activeApp]: tabKey,
-                      }))
-                    }
-                    className={`rounded-full px-3 py-1 font-sans text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/50 ${
-                      selected
-                        ? "bg-white/[0.14] text-white shadow-sm ring-1 ring-inset ring-white/15"
-                        : "bg-transparent text-white/60 ring-0 hover:bg-white/[0.07] hover:text-white"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <WindowAddressBar
+          appId={activeApp}
+          reloadTargetKey={inSubdomainPreview ? selectedSubdomain.id : activeApp}
+          activeTargetUrl={activeTargetUrl}
+          activeEmbeddable={activeEmbeddable}
+          showModeTabs={showModeTabs}
+          activeTab={activeTab}
+          copyUrlLabel={copy.windowChrome.copyUrl}
+          copiedLabel={copy.windowChrome.copied}
+          reloadFrameLabel={copy.windowChrome.reloadFrame}
+          openNewTabLabel={SPLASH_COPY[lang].openNewTab}
+          tabLiveLabel={copy.windowChrome.tabLive}
+          tabMcpLabel={copy.windowChrome.tabMcp}
+          tabHealthLabel={copy.windowChrome.tabHealth}
+          onReloadFrame={bumpFrameKey}
+          onSelectTab={handleSelectWindowTab}
+        />
       )}
 
       {/* App Body */}
