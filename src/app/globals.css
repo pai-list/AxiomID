@@ -1395,10 +1395,10 @@ a:focus-visible {
 /* ── RTL Support ──────────────────────────────────────── */
 /* Flip direction-specific gradients for RTL languages */
 [dir="rtl"] .bg-gradient-to-r {
-  background-image: linear-gradient(to left, var(--tw-gradient-stops));
+  --tw-gradient-position: to left in oklab;
 }
 [dir="rtl"] .bg-gradient-to-l {
-  background-image: linear-gradient(to right, var(--tw-gradient-stops));
+  --tw-gradient-position: to right in oklab;
 }
 [dir="rtl"] .from-transparent.via-white\/10.to-transparent {
   background-image: linear-gradient(to right, transparent, rgba(255,255,255,0.1), transparent);
