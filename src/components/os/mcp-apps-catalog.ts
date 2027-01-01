@@ -114,7 +114,8 @@ export const AI_CAMERA_URL = AI_CAMERA_SUBDOMAIN_URL;
 export const NANO_BANANA_TEMPLATE_URL = "https://nano-banana-cam-20b129f6b2088fb9.v0.build/";
 export const AI_TRADING_URL = "/trade";
 export const AI_AGENCY_URL = "https://agency.axiomid.app/";
-export const STAYX_APP_URL = "/stayx";
+export const ALPHA_TRAVEL_APP_URL = "/alpha-travel";
+export const STAYX_APP_URL = ALPHA_TRAVEL_APP_URL;
 
 export const DESKTOP_APP_IDS: readonly DesktopAppId[] = [
   "gspace",
@@ -1159,57 +1160,57 @@ export const MCP_APPS_CATALOG: Record<DesktopAppId, McpAppSpec> = {
   },
   stayx: {
     id: "stayx",
-    href: STAYX_APP_URL,
+    href: ALPHA_TRAVEL_APP_URL,
     embeddable: true,
     primaryEcosystem: "cloudflare",
     secondaryEcosystem: "pi-network",
-    mcpServer: "mcp://stayx-travel-agency/v1",
-    mcpTool: "stayx_create_booking",
-    defaultEndpoint: "/api/stayx/bookings",
+    mcpServer: "mcp://alpha-travel/v1",
+    mcpTool: "alpha_travel_create_booking",
+    defaultEndpoint: "/api/alpha-travel/bookings",
     defaultArgs: { category: "stays", currency: "USD" },
     locales: {
       en: {
-        name: "StayX",
-        windowTitle: "StayX — AI Travel Agency · Hotels, Flights & Concierge",
-        subtitle: "Book hotels, villas & flight tickets with Cloudflare Email alerts (travel@axiomid.app)",
-        mcpSummary: "Live StayX travel booking engine persisted in Postgres & D1 with instant Cloudflare Email notifications.",
+        name: "Alpha Travel",
+        windowTitle: "Alpha Travel — Live Flights, Hotels & AI Concierge",
+        subtitle: "Live hotel rates, real-time flights & WhatsApp concierge alerts (travel@axiomid.app)",
+        mcpSummary: "Live Alpha Travel booking engine powered by Xotelo/TripAdvisor, Aviasales GDS, Postgres, D1 & Cloudflare Email.",
       },
       ar: {
-        name: "StayX",
-        windowTitle: "StayX — وكالة السفر الذكية · فنادق وطيران",
-        subtitle: "حجز الفنادق وتذاكر الطيران مع تنبيهات Cloudflare Email الفورية (travel@axiomid.app)",
-        mcpSummary: "محرك حجوزات StayX الموثّق في قواعد البيانات مع إشعارات البريد الفورية عبر Cloudflare.",
+        name: "ألفا ترافل",
+        windowTitle: "ألفا ترافل — فنادق وطيران بأسعار حية",
+        subtitle: "أسعار فنادق وتذاكر طيران مباشرة مع إشعارات واتساب والبريد الفوري (travel@axiomid.app)",
+        mcpSummary: "محرك حجوزات ألفا ترافل المباشر المرتبط بأسعار Xotelo وAviasales وتنبيهات البريد الفورية.",
       },
       zh: {
-        name: "StayX",
-        windowTitle: "StayX — AI 智能旅行社 · 酒店与机票预订",
-        subtitle: "全球精品住宿、机票与 AI 行程管家 · Cloudflare Email 即时通知",
-        mcpSummary: "由 Postgres 与 Cloudflare D1 驱动的实时酒店与机票预订系统。",
+        name: "Alpha 旅行",
+        windowTitle: "Alpha 旅行 — 实时酒店、机票与 AI 礼宾预订",
+        subtitle: "实时酒店房价、真实机票报价与 WhatsApp / 邮件通知",
+        mcpSummary: "接入 Xotelo/TripAdvisor 与 Aviasales 实时报价的旅行预订引擎。",
       },
       hi: {
-        name: "StayX",
-        windowTitle: "StayX — AI ट्रैवल एजेंसी · होटल और फ़्लाइट बुकिंग",
-        subtitle: "होटल, विला और फ़्लाइट टिकट बुकिंग · Cloudflare Email त्वरित अलर्ट",
-        mcpSummary: "Postgres और Cloudflare D1 द्वारा संचालित लाइव होटल व फ़्लाइट बुकिंग इंजन।",
+        name: "अल्फ़ा ट्रैवल",
+        windowTitle: "अल्फ़ा ट्रैवल — लाइव होटल, फ़्लाइट और AI कंसियर्ज",
+        subtitle: "लाइव होटल दरें, रियल-टाइम फ़्लाइट टिकट और WhatsApp / ईमेल अलर्ट",
+        mcpSummary: "Xotelo/TripAdvisor और Aviasales लाइव दरों से संचालित ट्रैवल बुकिंग इंजन।",
       },
     },
     actions: [
       {
         id: "stayx-list-bookings",
-        toolName: "stayx_list_bookings",
-        endpoint: "/api/stayx/bookings",
+        toolName: "alpha_travel_list_bookings",
+        endpoint: "/api/alpha-travel/bookings",
         sampleArgs: { limit: 10 },
         label: {
-          en: "Inspect Recent Bookings",
-          ar: "عرض أحدث الحجوزات",
+          en: "Inspect Recent Requests",
+          ar: "عرض أحدث الطلبات",
           zh: "查看最近预订",
-          hi: "हाल की बुकिंग देखें",
+          hi: "हाल के अनुरोध देखें",
         },
         description: {
-          en: "Query live StayX hotel and flight bookings stored in the database",
-          ar: "استعلام حجوزات الفنادق والطيران المحفوظة في قاعدة البيانات",
-          zh: "查询数据库中保存的实时酒店与机票预订记录",
-          hi: "डेटाबेस में सहेजी गई लाइव होटल और फ़्लाइट बुकिंग जांचें",
+          en: "Query your session's live Alpha Travel booking requests",
+          ar: "استعلام طلبات حجوزات ألفا ترافل المحفوظة في جلستك",
+          zh: "查询当前会话中保存的 Alpha 旅行预订记录",
+          hi: "अपने सत्र के लाइव अल्फ़ा ट्रैवल बुकिंग अनुरोध जांचें",
         },
       },
     ],

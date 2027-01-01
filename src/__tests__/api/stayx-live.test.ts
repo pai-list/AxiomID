@@ -1,0 +1,135 @@
+/**
+ * Unit tests for GET /api/stayx/live (Alpha Travel live hotels, flights, packages & FX)
+ */
+
+import { NextRequest } from "next/server";
+
+jest.mock("@/lib/logger", () => ({
+  logger: {
+    error: jest.fn(),
+    info: jest.fn(),
+    warn: jest.fn(),
+  },
+}));
+
+import { GET } from "@/app/api/stayx/live/route";
+
+describe("/api/stayx/live (Alpha Travel)", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("returns real normalized hotels, flights, dynamic packages & live FX/PI rates", async () => {
+    jest.spyOn(global, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+
+      if (url.includes("open.er-api.com")) {
+        return new Response(JSON.stringify({ rates: { KWD: 0.3075 } }), { status: 200 });
+      }
+      if (url.includes("okx.com")) {
+        return new Response(
+          JSON.stringify({ code: "0", data: [{ last: "0.05" }] }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("data.xotelo.com/api/list")) {
+        return new Response(
+          JSON.stringify({
+            result: {
+              list: [
+                {
+                  name: "Atlantis, The Palm",
+                  key: "g295424-d1022759",
+                  accommodation_type: "Hotel",
+                  url: "https://www.tripadvisor.com/Hotel_Review-g295424-d1022759.html",
+                  review_summary: { rating: 4.7, count: 12130 },
+                  image: "https://dynamic-media-cdn.tripadvisor.com/test.jpg",
+                  merchandising_labels: ["Breakfast included"],
+                },
+              ],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("data.xotelo.com/api/rates")) {
+        return new Response(
+          JSON.stringify({
+            result: {
+              rates: [
+                { name: "Expedia.com", rate: 535 },
+                { name: "StayForLong", rate: 447 },
+                { name: "Booking.com", rate: 486 },
+              ],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("whentofly.io/search")) {
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                origin_airport: "KWI",
+                destination_airport: "DXB",
+                departure_date: "2027-02-10",
+                return_date: "2027-02-13",
+                duration_days: 3,
+                price: { amount: 169, currency: "USD" },
+                airline: "FZ",
+                airline_name: "flydubai",
+                transfers: 0,
+                cabin: "economy",
+                gate: "Farera",
+                outbound_departure_local: "2027-02-10T07:50:00+03:00",
+                outbound_arrival_local: "2027-02-10T10:35:00+04:00",
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response("Not found", { status: 404 });
+    });
+
+    const req = new NextRequest(
+      "https://axiomid.app/api/alpha-travel/live?city=DXB&origin=KWI&checkIn=2027-02-10&checkOut=2027-02-13&adults=2&cabin=economy",
+    );
+    const res = await GET(req);
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as {
+      rates: { kwd: number; piUsd: number; piPerUsd: number };
+      stays: Array<{ pricePerNightUsd: number; bestOta: string }>;
+      flights: Array<{ airline: string; priceUsd: number; duration: string }>;
+      packages: Array<{ priceUsd: number }>;
+    };
+
+    expect(data.rates.kwd).toBe(0.3075);
+    expect(data.rates.piUsd).toBe(0.05);
+    expect(data.rates.piPerUsd).toBe(20);
+
+    expect(data.stays).toHaveLength(1);
+    expect(data.stays[0].pricePerNightUsd).toBe(447);
+    expect(data.stays[0].bestOta).toBe("StayForLong");
+
+    expect(data.flights).toHaveLength(1);
+    expect(data.flights[0].airline).toBe("flydubai");
+    expect(data.flights[0].priceUsd).toBe(169);
+    expect(data.flights[0].duration).toBe("1h 45m");
+
+    // Package combines 2 travelers * $169 + 3 nights * $447 = $1,679
+    expect(data.packages).toHaveLength(1);
+    expect(data.packages[0].priceUsd).toBe(1679);
+  });
+
+  it("returns 503 when both upstream hotel and flight APIs fail", async () => {
+    jest.spyOn(global, "fetch").mockRejectedValue(new Error("Upstream offline"));
+
+    const req = new NextRequest(
+      "https://axiomid.app/api/alpha-travel/live?city=LHR&origin=JFK&checkIn=2027-03-01&checkOut=2027-03-05&adults=1",
+    );
+    const res = await GET(req);
+    expect(res.status).toBe(503);
+  });
+});

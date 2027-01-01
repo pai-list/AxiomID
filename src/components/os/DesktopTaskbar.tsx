@@ -39,7 +39,7 @@ const LAUNCHERS = [
   { key: "desktop_camera", label: "AI Camera", href: AI_CAMERA_URL, icon: Camera, app: "camera" as const },
   { key: "desktop_trading", label: "AI Trading", href: AI_TRADING_URL, icon: TrendingUp, app: "trading" as const },
   { key: "desktop_agency", label: "AI Agency", href: AI_AGENCY_URL, icon: Building2, app: "agency" as const },
-  { key: "desktop_stayx", label: "StayX", href: STAYX_APP_URL, icon: Plane, app: "stayx" as const },
+  { key: "desktop_stayx", label: "Alpha Travel", href: STAYX_APP_URL, icon: Plane, app: "stayx" as const },
   { key: "plans", label: "Plans", href: "/plans", icon: Cpu },
   { key: "desktop_notes", label: "AI Notes", href: "https://memory.axiomid.app", icon: NotebookPen, app: "notes" as const },
   { key: "desktop_subdomains", label: "Subdomains", href: "https://index.axiomid.app", icon: Compass, app: "subdomains" as const },

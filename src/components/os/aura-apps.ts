@@ -184,10 +184,10 @@ export const AURA_APPS: Record<CoreAuraAppId, AuraAppDefinition> = {
     isExternal: false,
     titleKey: "desktop_stayx",
     fallbackTitle: {
-      en: "StayX",
-      ar: "StayX",
-      zh: "StayX",
-      hi: "StayX",
+      en: "Alpha Travel",
+      ar: "ألفا ترافل",
+      zh: "Alpha 旅行",
+      hi: "अल्फ़ा ट्रैवल",
     },
   },
 };

@@ -127,7 +127,7 @@ const ALL_DESKTOP_ITEMS: readonly DesktopItemMeta[] = [
   { id: "camera", href: AI_CAMERA_URL, hostHint: "camera.axiomid.app", isExternal: true, featured: true },
   { id: "trading", href: AI_TRADING_URL, hostHint: "trade.axiomid.app · Bybit V5", featured: true },
   { id: "agency", href: AI_AGENCY_URL, hostHint: "agency.axiomid.app", isExternal: true, featured: true },
-  { id: "stayx", href: STAYX_APP_URL, hostHint: "stayx.axiomid.app · Flights & Hotels", featured: true },
+  { id: "stayx", href: STAYX_APP_URL, hostHint: "Alpha Travel · Live Flights & Hotels", featured: true },
 ];
 
 const FILTER_COUNTS: Record<DesktopFilterCategory, number> = {

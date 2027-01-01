@@ -299,7 +299,7 @@ describe("DesktopIcons — MCP app launcher grid", () => {
           camera: "AI Camera",
           trading: "AI Trading",
           agency: "AI Agency",
-          stayx: "StayX",
+          stayx: "Alpha Travel",
           soon: "soon",
         }}
       />,
@@ -329,9 +329,9 @@ describe("DesktopIcons — MCP app launcher grid", () => {
       "href",
       "https://agency.axiomid.app/",
     );
-    expect(screen.getByRole("link", { name: "StayX" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Alpha Travel" })).toHaveAttribute(
       "href",
-      "/stayx",
+      "/alpha-travel",
     );
     expect(screen.queryByRole("link", { name: "Axiom Reset" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "AI Terminal" })).not.toBeInTheDocument();

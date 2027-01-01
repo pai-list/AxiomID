@@ -44,7 +44,7 @@ export const APP_GRADIENTS: Record<string, GradientPair> = {
   agency: ["#6366f1", "#ec4899"],
   trade: ["#10b981", "#8b5cf6"],
   travel: ["#0ea5e9", "#fbbf24"],
-  stayx: ["#f43f5e", "#f59e0b"],
+  stayx: ["#0ea5e9", "#f59e0b"],
   card: ["#f43f5e", "#38bdf8"],
 };
 
@@ -310,28 +310,24 @@ function renderVectorPaths(id: string, gradRef: string): ReactNode {
     case "stayx":
       return (
         <>
+          <circle cx="12" cy="12" r="8.6" stroke={gradRef} strokeWidth="1.6" fill={gradRef} fillOpacity="0.12" />
           <path
-            d="M3.5 11.2L12 4.5l8.5 6.7M6 9.8V19h12V9.8"
-            stroke={gradRef}
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill={gradRef}
-            fillOpacity="0.14"
-          />
-          <path
-            d="M9.5 19v-4.2h5V19"
-            stroke={gradRef}
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M14.5 5.2l4.8-1.4-1.4 4.8-1.2-1.5-2.1 2.1"
+            d="M4.5 14.5c3.5-4.5 10.5-6.5 15-5.5"
             stroke="#fbbf24"
-            strokeWidth="1.6"
+            strokeWidth="1.5"
             strokeLinecap="round"
-            strokeLinejoin="round"
+            strokeDasharray="1.8 1.6"
+          />
+          <path
+            d="M14.2 8.2l5.1-1.3-2.6 4.6-1.1-1.8-2.4 1.6-.9-.9 1.9-2.2z"
+            fill={gradRef}
+          />
+          <path
+            d="M6.2 15.8a8.8 8.8 0 0011.6 1.5"
+            stroke={gradRef}
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            opacity="0.7"
           />
         </>
       );

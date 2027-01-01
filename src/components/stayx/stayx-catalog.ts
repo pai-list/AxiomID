@@ -3,6 +3,100 @@ import type { Language } from "@/app/context/language-context";
 export type StayXCategory = "stays" | "flights" | "packages" | "concierge";
 export type StayXCurrency = "USD" | "KWD" | "PI";
 export type BookingKind = "stay" | "flight" | "package";
+export type CardBrand = "visa" | "mastercard" | "amex" | "discover";
+export type TravelPaymentMethod =
+  | "zelle"
+  | "credit_card"
+  | "pay_at_property"
+  | "pi_escrow"
+  | "invoice_hold";
+
+export interface CityHub {
+  code: string;
+  xoteloLocationKey: string;
+  city: Record<Language, string>;
+  country: Record<Language, string>;
+}
+
+export const CITY_HUBS: readonly CityHub[] = [
+  {
+    code: "DXB",
+    xoteloLocationKey: "g295424",
+    city: { en: "Dubai", ar: "دبي", zh: "迪拜", hi: "दुबई" },
+    country: { en: "UAE", ar: "الإمارات", zh: "阿联酋", hi: "यूएई" },
+  },
+  {
+    code: "KWI",
+    xoteloLocationKey: "g294003",
+    city: { en: "Kuwait City", ar: "الكويت", zh: "科威特城", hi: "कुवैत सिटी" },
+    country: { en: "Kuwait", ar: "الكويت", zh: "科威特", hi: "कुवैत" },
+  },
+  {
+    code: "JED",
+    xoteloLocationKey: "g293993",
+    city: { en: "Makkah", ar: "مكة المكرمة", zh: "麦加", hi: "मक्का" },
+    country: { en: "Saudi Arabia", ar: "السعودية", zh: "沙特阿拉伯", hi: "सऊदी अरब" },
+  },
+  {
+    code: "CAI",
+    xoteloLocationKey: "g294201",
+    city: { en: "Cairo", ar: "القاهرة", zh: "开罗", hi: "काहिरा" },
+    country: { en: "Egypt", ar: "مصر", zh: "埃及", hi: "मिस्र" },
+  },
+  {
+    code: "IST",
+    xoteloLocationKey: "g293974",
+    city: { en: "Istanbul", ar: "إسطنبول", zh: "伊斯坦布尔", hi: "इस्तांबुल" },
+    country: { en: "Türkiye", ar: "تركيا", zh: "土耳其", hi: "तुर्किये" },
+  },
+  {
+    code: "LHR",
+    xoteloLocationKey: "g186338",
+    city: { en: "London", ar: "لندن", zh: "伦敦", hi: "लंदन" },
+    country: { en: "United Kingdom", ar: "المملكة المتحدة", zh: "英国", hi: "यूनाइटेड किंगडम" },
+  },
+  {
+    code: "DOH",
+    xoteloLocationKey: "g294009",
+    city: { en: "Doha", ar: "الدوحة", zh: "多哈", hi: "दोहा" },
+    country: { en: "Qatar", ar: "قطر", zh: "卡塔尔", hi: "कतर" },
+  },
+  {
+    code: "RUH",
+    xoteloLocationKey: "g293995",
+    city: { en: "Riyadh", ar: "الرياض", zh: "利雅得", hi: "रियाद" },
+    country: { en: "Saudi Arabia", ar: "السعودية", zh: "沙特阿拉伯", hi: "सऊदी अरब" },
+  },
+  {
+    code: "JFK",
+    xoteloLocationKey: "g60763",
+    city: { en: "New York", ar: "نيويورك", zh: "纽约", hi: "न्यूयॉर्क" },
+    country: { en: "USA", ar: "الولايات المتحدة", zh: "美国", hi: "अमेरिका" },
+  },
+  {
+    code: "CDG",
+    xoteloLocationKey: "g187147",
+    city: { en: "Paris", ar: "باريس", zh: "巴黎", hi: "पेरिस" },
+    country: { en: "France", ar: "فرنسا", zh: "法国", hi: "फ्रांस" },
+  },
+];
+
+export const CITY_HUB_BY_CODE: Readonly<Record<string, CityHub>> = Object.fromEntries(
+  CITY_HUBS.map((hub) => [hub.code, hub]),
+);
+
+export interface LiveCurrencyRates {
+  usd: 1;
+  kwd: number | null;
+  piUsd: number | null;
+  piPerUsd: number | null;
+  updatedAt: string;
+}
+
+export interface OtaQuote {
+  provider: string;
+  rateUsd: number;
+}
 
 export interface StayListing {
   id: string;
@@ -21,6 +115,10 @@ export interface StayListing {
   instantBook?: boolean;
   accentGradient: string;
   amenities: readonly string[];
+  imageUrl?: string;
+  tripAdvisorUrl?: string;
+  bestOta?: string;
+  otaQuotes?: readonly OtaQuote[];
 }
 
 export interface FlightListing {
@@ -31,357 +129,108 @@ export interface FlightListing {
   destCode: string;
   destCity: Record<Language, string>;
   airline: string;
+  airlineCode?: string;
   flightNumber: string;
   departTime: string;
   arriveTime: string;
+  departureDate?: string;
+  returnDate?: string;
   duration: string;
   stops: number;
   cabin: "economy" | "business" | "first";
   baggageKg: number;
   priceUsd: number;
+  seller?: string;
+  oneWay?: boolean;
+  bookUrl?: string;
   accentGradient: string;
 }
 
 export interface PackageListing {
   id: string;
   kind: "package";
+  cityCode?: string;
   destination: Record<Language, string>;
   title: Record<Language, string>;
   includes: Record<Language, string>;
   nights: number;
   rating: number;
   priceUsd: number;
+  hotelName?: string;
+  airline?: string;
+  liveSource?: string;
   accentGradient: string;
 }
 
 export type BookableItem = StayListing | FlightListing | PackageListing;
 
-const CURRENCY_RATES: Record<StayXCurrency, { rate: number; symbol: string; decimals: number }> = {
-  USD: { rate: 1, symbol: "$", decimals: 0 },
-  KWD: { rate: 0.307, symbol: "KWD ", decimals: 1 },
-  PI: { rate: 1.6, symbol: "π ", decimals: 1 },
-};
+export function getCurrencyMeta(
+  currency: StayXCurrency,
+  rates?: LiveCurrencyRates | null,
+): { rate: number | null; symbol: string; decimals: number } {
+  if (currency === "USD") {
+    return { rate: 1, symbol: "$", decimals: 0 };
+  }
+  if (currency === "KWD") {
+    return {
+      rate: rates?.kwd && rates.kwd > 0 ? rates.kwd : null,
+      symbol: "KWD ",
+      decimals: 2,
+    };
+  }
+  return {
+    rate: rates?.piPerUsd && rates.piPerUsd > 0 ? rates.piPerUsd : null,
+    symbol: "π ",
+    decimals: 1,
+  };
+}
 
-export function convertUsdPrice(amountUsd: number, currency: StayXCurrency): number {
-  const cfg = CURRENCY_RATES[currency];
+export function convertUsdPrice(
+  amountUsd: number,
+  currency: StayXCurrency,
+  rates?: LiveCurrencyRates | null,
+): number {
+  const cfg = getCurrencyMeta(currency, rates);
+  if (cfg.rate === null) {
+    return Math.round(amountUsd);
+  }
   const raw = amountUsd * cfg.rate;
   const factor = 10 ** cfg.decimals;
   return Math.round(raw * factor) / factor;
 }
 
-export function formatStayXPrice(amountUsd: number, currency: StayXCurrency): string {
-  const cfg = CURRENCY_RATES[currency];
-  const val = convertUsdPrice(amountUsd, currency);
+export function formatStayXPrice(
+  amountUsd: number,
+  currency: StayXCurrency,
+  rates?: LiveCurrencyRates | null,
+): string {
+  const cfg = getCurrencyMeta(currency, rates);
+  if (cfg.rate === null) {
+    return `$${Math.round(amountUsd).toLocaleString("en-US")}`;
+  }
+  const val = convertUsdPrice(amountUsd, currency, rates);
   return `${cfg.symbol}${val.toLocaleString("en-US", {
     minimumFractionDigits: cfg.decimals,
     maximumFractionDigits: cfg.decimals,
   })}`;
 }
 
-export const STAY_LISTINGS: readonly StayListing[] = [
-  {
-    id: "stay-kwi-marina",
-    kind: "stay",
-    cityCode: "KWI",
-    country: { en: "Kuwait", ar: "الكويت", zh: "科威特", hi: "कुवैत" },
-    city: { en: "Kuwait City", ar: "مدينة الكويت", zh: "科威特城", hi: "कुवैत सिटी" },
-    title: {
-      en: "Marina Crescent Panoramic Sea Penthouse",
-      ar: "بنتهاوس بانورامي مطل على الخليج — مارينا كريسنت",
-      zh: "海滨新月湾全景顶层公寓",
-      hi: "मरीना क्रिसेंट पैनोरमिक सी पेंटहाउस",
-    },
-    propertyType: { en: "Luxury Penthouse", ar: "بنتهاوس فاخر", zh: "豪华顶层套房", hi: "लक्ज़री पेंटहाउस" },
-    rating: 4.96,
-    reviews: 184,
-    maxGuests: 6,
-    bedrooms: 3,
-    pricePerNightUsd: 260,
-    superhost: true,
-    instantBook: true,
-    accentGradient: "from-rose-500/35 via-amber-500/20 to-cyan-500/20",
-    amenities: ["Sea View", "Private Pool", "Fast Wi-Fi", "Airport Pickup"],
-  },
-  {
-    id: "stay-dxb-downtown",
-    kind: "stay",
-    cityCode: "DXB",
-    country: { en: "UAE", ar: "الإمارات", zh: "阿联酋", hi: "यूएई" },
-    city: { en: "Dubai", ar: "دبي", zh: "迪拜", hi: "दुबई" },
-    title: {
-      en: "Downtown Burj View Sky Residence & Infinity Pool",
-      ar: "إقامة سكاي مطلة على برج خليفة مع مسبح إنفينيتي",
-      zh: "迪拜市中心哈利法塔景观无边泳池豪宅",
-      hi: "डाउनटाउन बुर्ज व्यू स्काई रेजिडेंस",
-    },
-    propertyType: { en: "Sky Villa", ar: "فيلا سماوية", zh: "空中别墅", hi: "स्काई विला" },
-    rating: 4.94,
-    reviews: 312,
-    maxGuests: 5,
-    bedrooms: 2,
-    pricePerNightUsd: 320,
-    superhost: true,
-    instantBook: true,
-    accentGradient: "from-amber-500/35 via-orange-500/20 to-purple-500/20",
-    amenities: ["Burj View", "Infinity Pool", "Concierge 24/7", "Free Parking"],
-  },
-  {
-    id: "stay-makkah-royal",
-    kind: "stay",
-    cityCode: "JED",
-    country: { en: "Saudi Arabia", ar: "السعودية", zh: "沙特阿拉伯", hi: "सऊदी अरब" },
-    city: { en: "Makkah", ar: "مكة المكرمة", zh: "麦加", hi: "मक्का" },
-    title: {
-      en: "Abraj Royal Sanctuary View Executive Suite",
-      ar: "جناح تنفيذي مطل مباشرة على الحرم المكي الشريف",
-      zh: "麦加皇家钟塔圣寺景观行政套房",
-      hi: "अबराज रॉयल हरम व्यू एग्जीक्यूटिव सुइट",
-    },
-    propertyType: { en: "5-Star Hotel Suite", ar: "جناح فندقي 5 نجوم", zh: "五星级酒店套房", hi: "5-स्टार होटल सुइट" },
-    rating: 4.98,
-    reviews: 429,
-    maxGuests: 4,
-    bedrooms: 2,
-    pricePerNightUsd: 295,
-    superhost: true,
-    instantBook: true,
-    accentGradient: "from-emerald-500/35 via-amber-500/20 to-teal-500/20",
-    amenities: ["Haram View", "Breakfast Included", "Direct Haram Access", "24/7 Room Service"],
-  },
-  {
-    id: "stay-cai-nile",
-    kind: "stay",
-    cityCode: "CAI",
-    country: { en: "Egypt", ar: "مصر", zh: "埃及", hi: "मिस्र" },
-    city: { en: "Cairo", ar: "القاهرة", zh: "开罗", hi: "काहिरा" },
-    title: {
-      en: "Zamalek Nile Front Boutique Suite & Terrace",
-      ar: "جناح بوتيك الزمالك المطل على النيل مباشرة مع تراس خاص",
-      zh: "开罗扎马雷克尼罗河畔精品露台套房",
-      hi: "ज़मालेक नाइल फ्रंट बुटीक सुइट",
-    },
-    propertyType: { en: "Boutique Hotel", ar: "فندق بوتيك", zh: "精品酒店", hi: "बुटीक होटल" },
-    rating: 4.89,
-    reviews: 215,
-    maxGuests: 3,
-    bedrooms: 1,
-    pricePerNightUsd: 145,
-    superhost: true,
-    instantBook: true,
-    accentGradient: "from-cyan-500/35 via-blue-500/20 to-amber-500/20",
-    amenities: ["Nile Terrace", "Breakfast Included", "Fast Wi-Fi", "Late Checkout"],
-  },
-  {
-    id: "stay-ist-bosphorus",
-    kind: "stay",
-    cityCode: "IST",
-    country: { en: "Türkiye", ar: "تركيا", zh: "土耳其", hi: "तुर्किये" },
-    city: { en: "Istanbul", ar: "إسطنبول", zh: "伊斯坦布尔", hi: "इस्तांबुल" },
-    title: {
-      en: "Bebek Bosphorus Waterfront Designer Loft",
-      ar: "لوفت مصمم على مضيق البوسفور مباشرة — بيبيك",
-      zh: "伊斯坦布尔博斯普鲁斯海峡水岸设计阁楼",
-      hi: "बेबेक बोस्फोरस वॉटरफ्रंट डिज़ाइनर लॉफ्ट",
-    },
-    propertyType: { en: "Waterfront Loft", ar: "شقة بحرية", zh: "海景阁楼", hi: "वॉटरफ्रंट लॉफ्ट" },
-    rating: 4.92,
-    reviews: 178,
-    maxGuests: 4,
-    bedrooms: 2,
-    pricePerNightUsd: 190,
-    superhost: false,
-    instantBook: true,
-    accentGradient: "from-indigo-500/35 via-rose-500/20 to-amber-500/20",
-    amenities: ["Bosphorus View", "Espresso Bar", "Smart Check-in", "Workspace"],
-  },
-  {
-    id: "stay-lon-mayfair",
-    kind: "stay",
-    cityCode: "LHR",
-    country: { en: "United Kingdom", ar: "المملكة المتحدة", zh: "英国", hi: "यूनाइटेड किंगडम" },
-    city: { en: "London", ar: "لندن", zh: "伦敦", hi: "लंदन" },
-    title: {
-      en: "Mayfair Park Lane Townhouse Residence",
-      ar: "إقامة تاون هاوس كلاسيكية في مايفير بارك لين",
-      zh: "伦敦梅费尔海德公园联排公寓",
-      hi: "मेफेयर पार्क लेन टाउनहाउस रेजिडेंस",
-    },
-    propertyType: { en: "Serviced Apartment", ar: "شقة فندقية مخدومة", zh: "服务式公寓", hi: "सर्विस्ड अपार्टमेंट" },
-    rating: 4.91,
-    reviews: 146,
-    maxGuests: 4,
-    bedrooms: 2,
-    pricePerNightUsd: 380,
-    superhost: true,
-    instantBook: true,
-    accentGradient: "from-violet-500/35 via-sky-500/20 to-emerald-500/20",
-    amenities: ["Hyde Park Walk", "Concierge", "Heating & AC", "Kitchen"],
-  },
-];
-
-export const FLIGHT_LISTINGS: readonly FlightListing[] = [
-  {
-    id: "flt-kwi-dxb-ek",
-    kind: "flight",
-    originCode: "KWI",
-    originCity: { en: "Kuwait City", ar: "الكويت", zh: "科威特城", hi: "कुवैत सिटी" },
-    destCode: "DXB",
-    destCity: { en: "Dubai", ar: "دبي", zh: "迪拜", hi: "दुबई" },
-    airline: "Emirates",
-    flightNumber: "EK 856",
-    departTime: "09:25",
-    arriveTime: "12:10",
-    duration: "1h 45m",
-    stops: 0,
-    cabin: "economy",
-    baggageKg: 30,
-    priceUsd: 185,
-    accentGradient: "from-rose-500/25 to-amber-500/20",
-  },
-  {
-    id: "flt-kwi-cai-ku",
-    kind: "flight",
-    originCode: "KWI",
-    originCity: { en: "Kuwait City", ar: "الكويت", zh: "科威特城", hi: "कुवैत सिटी" },
-    destCode: "CAI",
-    destCity: { en: "Cairo", ar: "القاهرة", zh: "开罗", hi: "काहिरा" },
-    airline: "Kuwait Airways",
-    flightNumber: "KU 541",
-    departTime: "11:30",
-    arriveTime: "13:35",
-    duration: "3h 05m",
-    stops: 0,
-    cabin: "economy",
-    baggageKg: 32,
-    priceUsd: 240,
-    accentGradient: "from-sky-500/25 to-cyan-500/20",
-  },
-  {
-    id: "flt-kwi-jed-sv",
-    kind: "flight",
-    originCode: "KWI",
-    originCity: { en: "Kuwait City", ar: "الكويت", zh: "科威特城", hi: "कुवैत सिटी" },
-    destCode: "JED",
-    destCity: { en: "Jeddah (Makkah)", ar: "جدة (مكة)", zh: "吉达 (麦加)", hi: "जेद्दाह (मक्का)" },
-    airline: "Saudia",
-    flightNumber: "SV 511",
-    departTime: "15:10",
-    arriveTime: "17:30",
-    duration: "2h 20m",
-    stops: 0,
-    cabin: "economy",
-    baggageKg: 23,
-    priceUsd: 210,
-    accentGradient: "from-emerald-500/25 to-teal-500/20",
-  },
-  {
-    id: "flt-kwi-ist-tk",
-    kind: "flight",
-    originCode: "KWI",
-    originCity: { en: "Kuwait City", ar: "الكويت", zh: "科威特城", hi: "कुवैत सिटी" },
-    destCode: "IST",
-    destCity: { en: "Istanbul", ar: "إسطنبول", zh: "伊斯坦布尔", hi: "इस्तांबुल" },
-    airline: "Turkish Airlines",
-    flightNumber: "TK 773",
-    departTime: "07:45",
-    arriveTime: "11:35",
-    duration: "3h 50m",
-    stops: 0,
-    cabin: "business",
-    baggageKg: 40,
-    priceUsd: 690,
-    accentGradient: "from-red-500/25 to-amber-500/20",
-  },
-  {
-    id: "flt-kwi-lhr-ku",
-    kind: "flight",
-    originCode: "KWI",
-    originCity: { en: "Kuwait City", ar: "الكويت", zh: "科威特城", hi: "कुवैत सिटी" },
-    destCode: "LHR",
-    destCity: { en: "London Heathrow", ar: "لندن هيثرو", zh: "伦敦希思罗", hi: "लंदन हीथ्रो" },
-    airline: "Kuwait Airways",
-    flightNumber: "KU 101",
-    departTime: "09:35",
-    arriveTime: "14:15",
-    duration: "6h 40m",
-    stops: 0,
-    cabin: "business",
-    baggageKg: 46,
-    priceUsd: 1290,
-    accentGradient: "from-violet-500/25 to-sky-500/20",
-  },
-];
-
-export const PACKAGE_LISTINGS: readonly PackageListing[] = [
-  {
-    id: "pkg-umrah-vip",
-    kind: "package",
-    destination: { en: "Makkah & Madinah", ar: "مكة المكرمة والمدينة المنورة", zh: "麦加与麦地那", hi: "मक्का और मदीना" },
-    title: {
-      en: "5-Night Sanctuary VIP Umrah Flight + 5★ Suite Package",
-      ar: "باقة عمرة VIP لمدة 5 ليالٍ شاملة الطيران وجناح مطل على الحرم",
-      zh: "5晚五星级圣寺景观套房与往返机票尊享套餐",
-      hi: "5-रात VIP उमराह फ़्लाइट + 5★ हरम सुइट पैकेज",
-    },
-    includes: {
-      en: "Direct KWI⇄JED Flights + Haram View Suite + Private Haramain Train + Breakfast",
-      ar: "طيران مباشر الكويت⇄جدة + جناح مطل على الحرم + قطار الحرمين + إفطار",
-      zh: "直飞往返机票 + 圣寺景观套房 + 高铁接驳 + 早餐",
-      hi: "सीधी KWI⇄JED फ़्लाइट + हरम व्यू सुइट + ट्रेन ट्रांसफर + नाश्ता",
-    },
-    nights: 5,
-    rating: 4.99,
-    priceUsd: 1490,
-    accentGradient: "from-emerald-500/35 via-amber-500/20 to-cyan-500/20",
-  },
-  {
-    id: "pkg-dubai-weekend",
-    kind: "package",
-    destination: { en: "Dubai Downtown", ar: "دبي داون تاون", zh: "迪拜市中心", hi: "दुबई डाउनटाउन" },
-    title: {
-      en: "3-Night Dubai Sky Villa + Direct Emirates Flights",
-      ar: "عطلة دبي 3 ليالٍ في سكاي فيلا مع طيران الإمارات المباشر",
-      zh: "3晚迪拜空中别墅 + 阿联酋航空直飞套餐",
-      hi: "3-रात दुबई स्काई विला + सीधी अमीरात फ़्लाइट",
-    },
-    includes: {
-      en: "Round-trip Flights + Burj View Villa + VIP Chauffeur Transfer",
-      ar: "تذاكر ذهاب وعودة + فيلا مطلة على البرج + استقبال مطار VIP",
-      zh: "往返机票 + 哈利法塔景观别墅 + 专车接机",
-      hi: "राउंड-ट्रिप फ़्लाइट + बुर्ज व्यू विला + VIP एयरपोर्ट ट्रांसफर",
-    },
-    nights: 3,
-    rating: 4.95,
-    priceUsd: 1090,
-    accentGradient: "from-rose-500/35 via-amber-500/20 to-purple-500/20",
-  },
-  {
-    id: "pkg-bosphorus-escape",
-    kind: "package",
-    destination: { en: "Istanbul Bosphorus", ar: "إسطنبول البوسفور", zh: "伊斯坦布尔博斯普鲁斯", hi: "इस्तांबुल बोस्फोरस" },
-    title: {
-      en: "4-Night Istanbul Waterfront Loft + Flights & Private Yacht Cruise",
-      ar: "رحلة إسطنبول 4 ليالٍ على البوسفور شاملة الطيران وجولة يخت خاصة",
-      zh: "4晚伊斯坦布尔海峡阁楼 + 机票与私人游艇巡游",
-      hi: "4-रात इस्तांबुल बोस्फोरस लॉफ्ट + फ़्लाइट और प्राइवेट यॉट क्रूज़",
-    },
-    includes: {
-      en: "Non-stop Flights + Bebek Loft + Private Bosphorus Sunset Yacht",
-      ar: "طيران مباشر + لوفت بيبيك البحري + جولة يخت غروب خاصة",
-      zh: "直飞机票 + 海景设计阁楼 + 私人日落游艇",
-      hi: "सीधी फ़्लाइट + बेबेक लॉफ्ट + प्राइवेट बोस्फोरस सनसेट क्रूज़",
-    },
-    nights: 4,
-    rating: 4.93,
-    priceUsd: 1180,
-    accentGradient: "from-indigo-500/35 via-rose-500/20 to-amber-500/20",
-  },
-];
-
 export interface StayXCopy {
+  brandName: string;
   brandSubtitle: string;
   searchPlaceholder: string;
   allDestinations: string;
+  originLabel: string;
+  checkInSearchLabel: string;
+  checkOutSearchLabel: string;
+  refreshLiveBtn: string;
+  liveFeedBadge: string;
+  loadingLiveOffers: string;
+  noLiveOffers: string;
+  liveErrorTitle: string;
+  retryBtn: string;
+  cabinEconomy: string;
+  cabinBusiness: string;
   tabStays: string;
   tabFlights: string;
   tabPackages: string;
@@ -391,6 +240,7 @@ export interface StayXCopy {
   perPassenger: string;
   perPackage: string;
   nonStop: string;
+  stopsLabel: string;
   superhost: string;
   instantBook: string;
   reserveBtn: string;
@@ -400,6 +250,8 @@ export interface StayXCopy {
   bedroomsLabel: string;
   baggageLabel: string;
   nightsLabel: string;
+  reviewsLabel: string;
+  liveRatesCompareLabel: string;
   emailBadge: string;
   conciergeTitle: string;
   conciergeSubtitle: string;
@@ -409,40 +261,63 @@ export interface StayXCopy {
   drawerTitle: string;
   guestNameLabel: string;
   guestEmailLabel: string;
-  guestPhoneLabel: string;
+  whatsappLabel: string;
+  whatsappHint: string;
   checkInLabel: string;
   checkOutLabel: string;
   guestsCountLabel: string;
   notesLabel: string;
   paymentMethodLabel: string;
-  payAtProperty: string;
-  payPiEscrow: string;
-  payInvoiceHold: string;
+  payZelle: string;
+  payZelleDesc: string;
+  payCreditCard: string;
+  payCreditCardDesc: string;
+  zelleSenderLabel: string;
+  zelleSenderPlaceholder: string;
+  cardBrandLabel: string;
+  cardholderNameLabel: string;
+  cardLast4Label: string;
+  pciSecurityNotice: string;
   confirmBookingBtn: string;
   submittingBtn: string;
   bookingConfirmedTitle: string;
   bookingRefLabel: string;
   emailAlertSentLabel: string;
+  emailAlertQueuedLabel: string;
   closeBtn: string;
   noBookingsYet: string;
+  ownerContactNotice: string;
 }
 
 export const STAYX_I18N: Record<Language, StayXCopy> = {
   en: {
-    brandSubtitle: "AI Travel Agency · Hotels, Flights & Cloudflare Email Concierge",
-    searchPlaceholder: "Search city, hotel, airline, or airport (e.g. Dubai, Makkah, Cairo, LHR)...",
+    brandName: "Alpha Travel",
+    brandSubtitle: "Live Hotels, Real-Time Flight Tickets & Personal Concierge",
+    searchPlaceholder: "Filter live results by hotel name, airline, or airport code...",
     allDestinations: "All Destinations",
+    originLabel: "From",
+    checkInSearchLabel: "Check-in",
+    checkOutSearchLabel: "Check-out",
+    refreshLiveBtn: "Refresh Live",
+    liveFeedBadge: "LIVE OTA & GDS RATES",
+    loadingLiveOffers: "Fetching live hotel rates & flight tickets...",
+    noLiveOffers: "No live offers returned for these dates. Try different dates or destination.",
+    liveErrorTitle: "Live travel feed temporarily unreachable.",
+    retryBtn: "Retry",
+    cabinEconomy: "Economy",
+    cabinBusiness: "Business",
     tabStays: "Stays & Hotels",
     tabFlights: "Flight Tickets",
-    tabPackages: "VIP Packages",
+    tabPackages: "Live Packages",
     tabConcierge: "AI Concierge",
-    myBookings: "Bookings",
+    myBookings: "My Requests",
     perNight: "/ night",
     perPassenger: "/ traveler",
     perPackage: "/ package",
     nonStop: "Non-stop",
-    superhost: "Superhost",
-    instantBook: "Instant Confirm",
+    stopsLabel: "stops",
+    superhost: "Top Rated",
+    instantBook: "Live Rate",
     reserveBtn: "Reserve Stay",
     bookFlightBtn: "Book Ticket",
     bookPackageBtn: "Book Package",
@@ -450,174 +325,265 @@ export const STAYX_I18N: Record<Language, StayXCopy> = {
     bedroomsLabel: "bedrooms",
     baggageLabel: "baggage",
     nightsLabel: "nights",
-    emailBadge: "Cloudflare Email Routing · travel@axiomid.app",
-    conciergeTitle: "StayX AI Travel Architect ($0 BYOK)",
-    conciergeSubtitle: "Describe your destination, budget, and dates — your browser AI builds a custom itinerary.",
-    conciergePlaceholder: "e.g. Plan a 4-day family trip from Kuwait to Dubai under $1,200 with Burj views...",
+    reviewsLabel: "reviews",
+    liveRatesCompareLabel: "Live OTA comparison",
+    emailBadge: "Concierge Email · travel@axiomid.app",
+    conciergeTitle: "Alpha Travel AI Architect ($0 BYOK)",
+    conciergeSubtitle: "Uses the live hotels & flights loaded above to plan your exact itinerary.",
+    conciergePlaceholder: "e.g. Build a 4-day trip plan using the cheapest live flight & top hotel...",
     conciergeAskBtn: "Generate Itinerary",
     connectAiBtn: "Connect Free AI (1-Click)",
-    drawerTitle: "Complete Your StayX Reservation",
+    drawerTitle: "Request Alpha Travel Reservation",
     guestNameLabel: "Traveler Full Name",
     guestEmailLabel: "Confirmation Email",
-    guestPhoneLabel: "Contact Phone (included in booking voucher)",
+    whatsappLabel: "WhatsApp Number (with country code)",
+    whatsappHint: "Used by Alpha Travel concierge to confirm & finalize your live booking.",
     checkInLabel: "Check-in / Departure Date",
     checkOutLabel: "Check-out Date",
     guestsCountLabel: "Guests / Travelers",
-    notesLabel: "Special Requests (late check-in, seat preference, halal meal)",
-    paymentMethodLabel: "Settlement Preference",
-    payAtProperty: "Pay on Confirmation / Arrival",
-    payPiEscrow: "Pi Network Sovereign Escrow (π)",
-    payInvoiceHold: "Agency Invoice Hold (travel@axiomid.app)",
-    confirmBookingBtn: "Confirm Booking & Dispatch Email Alert",
-    submittingBtn: "Confirming & Sending via Cloudflare Email...",
-    bookingConfirmedTitle: "Reservation Confirmed!",
+    notesLabel: "Special Requests (room type, seat preference, meal, luggage)",
+    paymentMethodLabel: "Preferred Payment Method",
+    payZelle: "Zelle Money Transfer",
+    payZelleDesc: "Send transfer after concierge confirms live availability on WhatsApp",
+    payCreditCard: "Credit Card (Secure Payment Link)",
+    payCreditCardDesc: "We send a secure PCI-compliant checkout link via WhatsApp / Email",
+    zelleSenderLabel: "Zelle Sender Name / Email (optional)",
+    zelleSenderPlaceholder: "e.g. John Doe or sender@email.com",
+    cardBrandLabel: "Card Network",
+    cardholderNameLabel: "Cardholder Name (optional)",
+    cardLast4Label: "Last 4 Digits Only (optional)",
+    pciSecurityNotice:
+      "For your security (PCI-DSS), never enter your full card number or CVV here. Our concierge will send an encrypted payment link or Zelle details on WhatsApp.",
+    confirmBookingBtn: "Submit Reservation Request",
+    submittingBtn: "Sending request to Alpha Travel Concierge...",
+    bookingConfirmedTitle: "Reservation Request Received!",
     bookingRefLabel: "Booking Reference",
-    emailAlertSentLabel: "Cloudflare Email Alert Dispatched",
+    emailAlertSentLabel: "Email notification delivered to concierge",
+    emailAlertQueuedLabel: "Request saved — concierge email delivery pending",
     closeBtn: "Done",
-    noBookingsYet: "No reservations recorded in this session yet.",
+    noBookingsYet: "No reservation requests in this browser session yet.",
+    ownerContactNotice: "Our team will message you on WhatsApp to confirm live availability and complete payment.",
   },
   ar: {
-    brandSubtitle: "وكالة السفر الذكية · حجز الفنادق وتذاكر الطيران عبر Cloudflare Email",
-    searchPlaceholder: "ابحث عن مدينة أو فندق أو مطار (مثل: دبي، مكة، القاهرة، لندن، إسطنبول)...",
+    brandName: "ألفا ترافل",
+    brandSubtitle: "أسعار فنادق وتذاكر طيران مباشرة لحظياً مع خدمة حجز شخصية",
+    searchPlaceholder: "تصفية النتائج الحية حسب اسم الفندق أو شركة الطيران أو المطار...",
     allDestinations: "كل الوجهات",
+    originLabel: "المغادرة من",
+    checkInSearchLabel: "الوصول",
+    checkOutSearchLabel: "المغادرة",
+    refreshLiveBtn: "تحديث الأسعار",
+    liveFeedBadge: "أسعار مباشرة حية",
+    loadingLiveOffers: "جاري جلب أسعار الفنادق وتذاكر الطيران المباشرة...",
+    noLiveOffers: "لا توجد عروض متاحة لهذه التواريخ حالياً. جرّب تواريخ أو وجهة أخرى.",
+    liveErrorTitle: "تعذّر الاتصال بمصدر الأسعار المباشرة مؤقتاً.",
+    retryBtn: "إعادة المحاولة",
+    cabinEconomy: "اقتصادية",
+    cabinBusiness: "رجال أعمال",
     tabStays: "الفنادق والإقامات",
     tabFlights: "تذاكر الطيران",
-    tabPackages: "باقات السفر",
+    tabPackages: "باقات مباشرة",
     tabConcierge: "مستشار السفر الذكي",
-    myBookings: "الحجوزات",
+    myBookings: "طلباتي",
     perNight: "/ ليلة",
     perPassenger: "/ مسافر",
     perPackage: "/ باقة",
     nonStop: "رحلة مباشرة",
-    superhost: "مضيف متميز",
-    instantBook: "تأكيد فوري",
-    reserveBtn: "احجز الإقامة",
-    bookFlightBtn: "احجز التذكرة",
-    bookPackageBtn: "احجز الباقة",
+    stopsLabel: "توقف",
+    superhost: "تقييم ممتاز",
+    instantBook: "سعر مباشر",
+    reserveBtn: "اطلب الحجز",
+    bookFlightBtn: "اطلب التذكرة",
+    bookPackageBtn: "اطلب الباقة",
     guestsLabel: "ضيوف",
-    bedroomsLabel: "غرف نوم",
+    bedroomsLabel: "غرف",
     baggageLabel: "أمتعة",
     nightsLabel: "ليالٍ",
-    emailBadge: "تنبيهات Cloudflare Email · travel@axiomid.app",
-    conciergeTitle: "مهندس الرحلات الذكي StayX (مجاني BYOK)",
-    conciergeSubtitle: "اكتب وجهتك وميزانيتك وتواريخ السفر ليصمم المساعد خطة رحلتك الكاملة فوراً.",
-    conciergePlaceholder: "مثال: خطط رحلة عائلية 4 أيام من الكويت إلى دبي أو مكة مع فندق مطل وطيران مباشر...",
+    reviewsLabel: "تقييم",
+    liveRatesCompareLabel: "مقارنة الأسعار المباشرة",
+    emailBadge: "بريد الحجوزات · travel@axiomid.app",
+    conciergeTitle: "مهندس الرحلات الذكي ألفا ترافل (مجاني BYOK)",
+    conciergeSubtitle: "يبني خطة رحلتك باستخدام الفنادق والرحلات الحية المعروضة أمامك.",
+    conciergePlaceholder: "مثال: اقترح لي خطة 4 أيام باستخدام أرخص رحلة مباشرة وأفضل فندق...",
     conciergeAskBtn: "صمّم خطة الرحلة",
     connectAiBtn: "ربط الذكاء الاصطناعي المجاني",
-    drawerTitle: "إتمام حجز السفر أو الفندق — StayX",
+    drawerTitle: "إرسال طلب حجز — ألفا ترافل",
     guestNameLabel: "الاسم الكامل للمسافر",
     guestEmailLabel: "البريد الإلكتروني للتأكيد",
-    guestPhoneLabel: "رقم الهاتف للتواصل (يُرفق في إشعار الحجز)",
+    whatsappLabel: "رقم واتساب (مع رمز الدولة)",
+    whatsappHint: "للتواصل معك عبر واتساب وتأكيد التوفر الفعلي وإتمام الدفع.",
     checkInLabel: "تاريخ الوصول / المغادرة",
     checkOutLabel: "تاريخ المغادرة (للفنادق)",
     guestsCountLabel: "عدد المسافرين / الضيوف",
-    notesLabel: "ملاحظات خاصة (تسجيل دخول متأخر، مقعد نافذة، إطلالة محددة)",
-    paymentMethodLabel: "طريقة التسوية المفضلة",
-    payAtProperty: "الدفع عند التأكيد / الوصول",
-    payPiEscrow: "ضمان شبكة Pi السيادي (π)",
-    payInvoiceHold: "حجز وكالة مبدئي عبر البريد (travel@axiomid.app)",
-    confirmBookingBtn: "تأكيد الحجز وإرسال التنبيه البريدي",
-    submittingBtn: "جاري تأكيد الحجز وإرسال البريد عبر Cloudflare...",
-    bookingConfirmedTitle: "تم تأكيد حجزك بنجاح!",
-    bookingRefLabel: "رقم مرجع الحجز",
-    emailAlertSentLabel: "حالة تنبيه البريد عبر Cloudflare",
+    notesLabel: "ملاحظات خاصة (نوع الغرفة، مقعد نافذة، أمتعة إضافية)",
+    paymentMethodLabel: "طريقة الدفع المفضلة",
+    payZelle: "تحويل مالي عبر Zelle",
+    payZelleDesc: "تحويل بنكي مباشر بعد تأكيد التوفر الفعلي على واتساب",
+    payCreditCard: "بطاقة ائتمان (رابط دفع آمن)",
+    payCreditCardDesc: "نرسل لك رابط دفع إلكتروني آمن ومشفّر عبر واتساب أو البريد",
+    zelleSenderLabel: "اسم أو بريد مرسل Zelle (اختياري)",
+    zelleSenderPlaceholder: "مثال: Mohamed أو name@email.com",
+    cardBrandLabel: "نوع البطاقة",
+    cardholderNameLabel: "الاسم على البطاقة (اختياري)",
+    cardLast4Label: "آخر 4 أرقام فقط (اختياري)",
+    pciSecurityNotice:
+      "لحمايتك وأمان بياناتك (PCI-DSS)، يُمنع إدخال رقم البطاقة الكامل أو رمز CVV هنا. سيتم إرسال رابط دفع آمن ومشفّر أو بيانات Zelle عبر واتساب.",
+    confirmBookingBtn: "تأكيد طلب الحجز وإرسال الإشعار",
+    submittingBtn: "جاري تسجيل الطلب وإرسال الإشعار...",
+    bookingConfirmedTitle: "تم استلام طلب حجزك بنجاح!",
+    bookingRefLabel: "رقم مرجع الطلب",
+    emailAlertSentLabel: "تم إرسال إشعار الحجز إلى بريد الإدارة بنجاح",
+    emailAlertQueuedLabel: "تم حفظ الطلب — إرسال البريد قيد المتابعة",
     closeBtn: "تم",
-    noBookingsYet: "لا توجد حجوزات مسجلة بعد.",
+    noBookingsYet: "لا توجد طلبات حجز مسجلة في هذه الجلسة بعد.",
+    ownerContactNotice: "سيتواصل معك فريق ألفا ترافل عبر واتساب لتأكيد السعر النهائي وإتمام الدفع.",
   },
   zh: {
-    brandSubtitle: "AI 智能旅行社 · 全球酒店、机票与 Cloudflare 邮件通知",
-    searchPlaceholder: "搜索城市、酒店、航空公司或机场代码 (如 Dubai, Makkah, LHR)...",
+    brandName: "Alpha 旅行",
+    brandSubtitle: "实时酒店房价、真实机票报价与专属礼宾预订",
+    searchPlaceholder: "按酒店名称、航空公司或机场代码筛选实时结果...",
     allDestinations: "全部目的地",
+    originLabel: "出发地",
+    checkInSearchLabel: "入住日期",
+    checkOutSearchLabel: "退房日期",
+    refreshLiveBtn: "刷新实时价",
+    liveFeedBadge: "实时 OTA 与航司报价",
+    loadingLiveOffers: "正在获取实时酒店房价与机票报价...",
+    noLiveOffers: "当前日期暂无实时报价，请尝试其他日期或目的地。",
+    liveErrorTitle: "暂时无法连接实时旅行数据源。",
+    retryBtn: "重试",
+    cabinEconomy: "经济舱",
+    cabinBusiness: "商务舱",
     tabStays: "酒店与民宿",
-    tabFlights: "特价机票",
-    tabPackages: "尊享套餐",
+    tabFlights: "实时机票",
+    tabPackages: "实时套餐",
     tabConcierge: "AI 行程管家",
-    myBookings: "我的预订",
+    myBookings: "我的申请",
     perNight: "/ 晚",
     perPassenger: "/ 乘客",
     perPackage: "/ 套餐",
     nonStop: "直飞",
-    superhost: "超赞房东",
-    instantBook: "即时确认",
-    reserveBtn: "预订住宿",
+    stopsLabel: "次中转",
+    superhost: "高分精选",
+    instantBook: "实时价",
+    reserveBtn: "申请预订",
     bookFlightBtn: "预订机票",
     bookPackageBtn: "预订套餐",
-    guestsLabel: "位房客",
+    guestsLabel: "位旅客",
     bedroomsLabel: "间卧室",
     baggageLabel: "行李额",
     nightsLabel: "晚",
-    emailBadge: "Cloudflare 邮件路由 · travel@axiomid.app",
-    conciergeTitle: "StayX 零成本 AI 行程规划师",
-    conciergeSubtitle: "输入目的地、预算与出行天数，浏览器端 AI 为您定制专属行程。",
-    conciergePlaceholder: "例如：规划从科威特飞往迪拜的 4 天家庭旅行，预算 $1200 以内...",
+    reviewsLabel: "条评价",
+    liveRatesCompareLabel: "实时平台比价",
+    emailBadge: "预订礼宾邮箱 · travel@axiomid.app",
+    conciergeTitle: "Alpha 旅行零成本 AI 规划师",
+    conciergeSubtitle: "基于上方加载的实时酒店与航班为您定制行程。",
+    conciergePlaceholder: "例如：结合最低价实时航班与高分酒店规划 4 天行程...",
     conciergeAskBtn: "生成专属行程",
     connectAiBtn: "一键连接免费 AI",
-    drawerTitle: "确认您的 StayX 旅行预订",
+    drawerTitle: "提交 Alpha 旅行预订申请",
     guestNameLabel: "旅客全名",
     guestEmailLabel: "确认电子邮箱",
-    guestPhoneLabel: "联系电话 (写入预订通知邮件)",
+    whatsappLabel: "WhatsApp 号码（含国家区号）",
+    whatsappHint: "我们将通过 WhatsApp 联系您确认实时房态/票价并完成支付。",
     checkInLabel: "入住 / 出发日期",
     checkOutLabel: "退房日期",
     guestsCountLabel: "旅客人数",
-    notesLabel: "特殊要求 (延迟退房、靠窗座位等)",
-    paymentMethodLabel: "结算方式",
-    payAtProperty: "到店 / 确认后付款",
-    payPiEscrow: "Pi Network 托管结算 (π)",
-    payInvoiceHold: "旅行社账单预留 (travel@axiomid.app)",
-    confirmBookingBtn: "确认预订并发送 Cloudflare 邮件通知",
-    submittingBtn: "正在提交预订并投递邮件...",
-    bookingConfirmedTitle: "预订已确认！",
+    notesLabel: "特殊要求（房型、靠窗座位、行李等）",
+    paymentMethodLabel: "首选支付方式",
+    payZelle: "Zelle 转账",
+    payZelleDesc: "礼宾在 WhatsApp 确认实时余位后通过 Zelle 转账",
+    payCreditCard: "信用卡（安全支付链接）",
+    payCreditCardDesc: "我们将通过 WhatsApp / 邮件发送 PCI 安全支付链接",
+    zelleSenderLabel: "Zelle 付款人姓名 / 邮箱（可选）",
+    zelleSenderPlaceholder: "例如：Zhang Wei 或 name@email.com",
+    cardBrandLabel: "卡组织",
+    cardholderNameLabel: "持卡人姓名（可选）",
+    cardLast4Label: "仅卡号后 4 位（可选）",
+    pciSecurityNotice:
+      "为保障资金安全（PCI-DSS），请勿在此输入完整卡号或 CVV。我们将通过 WhatsApp 发送加密支付链接或 Zelle 收款信息。",
+    confirmBookingBtn: "提交预订申请并通知管理员",
+    submittingBtn: "正在提交并发送邮件通知...",
+    bookingConfirmedTitle: "预订申请已收到！",
     bookingRefLabel: "预订编号",
-    emailAlertSentLabel: "Cloudflare 邮件通知状态",
+    emailAlertSentLabel: "邮件通知已成功投递至管理员邮箱",
+    emailAlertQueuedLabel: "申请已保存，邮件通知待处理",
     closeBtn: "完成",
-    noBookingsYet: "暂无预订记录。",
+    noBookingsYet: "当前浏览器会话暂无预订申请。",
+    ownerContactNotice: "我们的团队将通过 WhatsApp 与您确认最终价格并协助付款。",
   },
   hi: {
-    brandSubtitle: "AI ट्रैवल एजेंसी · होटल, फ़्लाइट टिकट और Cloudflare ईमेल अलर्ट",
-    searchPlaceholder: "शहर, होटल, एयरलाइन या एयरपोर्ट खोजें (जैसे Dubai, Makkah, Cairo, LHR)...",
+    brandName: "अल्फ़ा ट्रैवल",
+    brandSubtitle: "लाइव होटल दरें, रियल-टाइम फ़्लाइट टिकट और व्यक्तिगत कंसियर्ज",
+    searchPlaceholder: "होटल नाम, एयरलाइन या एयरपोर्ट कोड से लाइव परिणाम फ़िल्टर करें...",
     allDestinations: "सभी गंतव्य",
+    originLabel: "कहाँ से",
+    checkInSearchLabel: "चेक-इन",
+    checkOutSearchLabel: "चेक-आउट",
+    refreshLiveBtn: "लाइव रीफ़्रेश",
+    liveFeedBadge: "लाइव OTA और GDS दरें",
+    loadingLiveOffers: "लाइव होटल और फ़्लाइट दरें लोड हो रही हैं...",
+    noLiveOffers: "इन तारीखों के लिए कोई लाइव ऑफ़र नहीं मिला। दूसरी तारीखें या गंतव्य चुनें।",
+    liveErrorTitle: "लाइव ट्रैवल फ़ीड अस्थायी रूप से अनुपलब्ध है।",
+    retryBtn: "पुनः प्रयास करें",
+    cabinEconomy: "इकोनॉमी",
+    cabinBusiness: "बिज़नेस",
     tabStays: "होटल और स्टे",
     tabFlights: "फ़्लाइट टिकट",
-    tabPackages: "VIP पैकेज",
+    tabPackages: "लाइव पैकेज",
     tabConcierge: "AI कंसियर्ज",
-    myBookings: "बुकिंग्स",
+    myBookings: "मेरे अनुरोध",
     perNight: "/ रात",
     perPassenger: "/ यात्री",
     perPackage: "/ पैकेज",
     nonStop: "नॉन-स्टॉप",
-    superhost: "सुपरहोस्ट",
-    instantBook: "तुरंत पुष्टि",
-    reserveBtn: "स्टे बुक करें",
+    stopsLabel: "स्टॉप",
+    superhost: "शीर्ष रेटेड",
+    instantBook: "लाइव दर",
+    reserveBtn: "बुकिंग अनुरोध",
     bookFlightBtn: "टिकट बुक करें",
     bookPackageBtn: "पैकेज बुक करें",
     guestsLabel: "मेहमान",
     bedroomsLabel: "बेडरूम",
     baggageLabel: "बैगेज",
     nightsLabel: "रातें",
-    emailBadge: "Cloudflare ईमेल रूटिंग · travel@axiomid.app",
-    conciergeTitle: "StayX AI यात्रा योजनाकार ($0 BYOK)",
-    conciergeSubtitle: "अपना गंतव्य, बजट और तारीखें लिखें — AI तुरंत कस्टम यात्रा योजना बनाएगा।",
-    conciergePlaceholder: "उदाहरण: कुवैत से दुबई 4 दिन की पारिवारिक यात्रा की योजना बनाएं...",
+    reviewsLabel: "समीक्षाएँ",
+    liveRatesCompareLabel: "लाइव OTA तुलना",
+    emailBadge: "कंसियर्ज ईमेल · travel@axiomid.app",
+    conciergeTitle: "अल्फ़ा ट्रैवल AI आर्किटेक्ट ($0 BYOK)",
+    conciergeSubtitle: "ऊपर लोड किए गए लाइव होटल और फ़्लाइट्स के साथ आपकी यात्रा योजना बनाता है।",
+    conciergePlaceholder: "उदाहरण: सबसे सस्ती लाइव फ़्लाइट और शीर्ष होटल के साथ 4 दिन का प्लान बनाएं...",
     conciergeAskBtn: "यात्रा योजना बनाएं",
     connectAiBtn: "मुफ़्त AI कनेक्ट करें",
-    drawerTitle: "अपनी StayX बुकिंग पूरी करें",
+    drawerTitle: "अल्फ़ा ट्रैवल बुकिंग अनुरोध",
     guestNameLabel: "यात्री का पूरा नाम",
     guestEmailLabel: "पुष्टि ईमेल पता",
-    guestPhoneLabel: "संपर्क फ़ोन (बुकिंग ईमेल में शामिल)",
+    whatsappLabel: "WhatsApp नंबर (कंट्री कोड सहित)",
+    whatsappHint: "उपलब्धता की पुष्टि और भुगतान पूरा करने के लिए कंसियर्ज WhatsApp पर संपर्क करेगा।",
     checkInLabel: "चेक-इन / प्रस्थान तिथि",
     checkOutLabel: "चेक-आउट तिथि",
     guestsCountLabel: "यात्रियों की संख्या",
-    notesLabel: "विशेष अनुरोध",
-    paymentMethodLabel: "भुगतान विकल्प",
-    payAtProperty: "आगमन / पुष्टि पर भुगतान",
-    payPiEscrow: "Pi Network एस्क्रो (π)",
-    payInvoiceHold: "एजेंसी इनवॉइस होल्ड (travel@axiomid.app)",
-    confirmBookingBtn: "बुकिंग कन्फ़र्म करें और ईमेल अलर्ट भेजें",
-    submittingBtn: "Cloudflare ईमेल के माध्यम से भेजा जा रहा है...",
-    bookingConfirmedTitle: "बुकिंग कन्फ़र्म हो गई!",
+    notesLabel: "विशेष अनुरोध (कमरे का प्रकार, सीट पसंद, बैगेज)",
+    paymentMethodLabel: "पसंदीदा भुगतान विधि",
+    payZelle: "Zelle मनी ट्रांसफ़र",
+    payZelleDesc: "WhatsApp पर पुष्टि के बाद सीधे Zelle ट्रांसफ़र भेजें",
+    payCreditCard: "क्रेडिट कार्ड (सुरक्षित भुगतान लिंक)",
+    payCreditCardDesc: "हम WhatsApp / ईमेल द्वारा सुरक्षित PCI भुगतान लिंक भेजते हैं",
+    zelleSenderLabel: "Zelle प्रेषक नाम / ईमेल (वैकल्पिक)",
+    zelleSenderPlaceholder: "उदाहरण: Rahul Sharma या name@email.com",
+    cardBrandLabel: "कार्ड नेटवर्क",
+    cardholderNameLabel: "कार्डधारक नाम (वैकल्पिक)",
+    cardLast4Label: "केवल अंतिम 4 अंक (वैकल्पिक)",
+    pciSecurityNotice:
+      "आपकी सुरक्षा (PCI-DSS) के लिए, यहाँ कभी भी पूरा कार्ड नंबर या CVV दर्ज न करें। हमारा कंसियर्ज WhatsApp पर सुरक्षित भुगतान लिंक या Zelle विवरण भेजेगा।",
+    confirmBookingBtn: "बुकिंग अनुरोध सबमिट करें",
+    submittingBtn: "अल्फ़ा ट्रैवल कंसियर्ज को भेजा जा रहा है...",
+    bookingConfirmedTitle: "बुकिंग अनुरोध प्राप्त हुआ!",
     bookingRefLabel: "बुकिंग संदर्भ संख्या",
-    emailAlertSentLabel: "Cloudflare ईमेल अलर्ट स्थिति",
+    emailAlertSentLabel: "कंसियर्ज ईमेल अलर्ट सफलतापूर्वक भेजा गया",
+    emailAlertQueuedLabel: "अनुरोध सहेजा गया — ईमेल डिलीवरी लंबित",
     closeBtn: "पूर्ण",
-    noBookingsYet: "अभी तक कोई बुकिंग दर्ज नहीं है।",
+    noBookingsYet: "इस ब्राउज़र सत्र में अभी तक कोई बुकिंग अनुरोध नहीं है।",
+    ownerContactNotice: "हमारी टीम लाइव उपलब्धता की पुष्टि और भुगतान के लिए WhatsApp पर संपर्क करेगी।",
   },
 };
