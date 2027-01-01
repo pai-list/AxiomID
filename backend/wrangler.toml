@@ -4,6 +4,14 @@ compatibility_date = "2026-12-31"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
+[[routes]]
+pattern = "backend.axiomid.app"
+custom_domain = true
+
+[[routes]]
+pattern = "backend.axiomid.app/*"
+zone_name = "axiomid.app"
+
 [observability]
 enabled = true
 

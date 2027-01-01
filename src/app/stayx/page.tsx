@@ -2,25 +2,25 @@ import type { Metadata, Viewport } from "next";
 import { StayXAgencyApp } from "@/components/stayx/StayXAgencyApp";
 
 export const metadata: Metadata = {
-  title: "StayX — AI Travel Agency · Hotels, Flights & Concierge",
+  title: "Alpha Travel — Live Flights, Hotels & AI Concierge",
   description:
-    "Book hotels, luxury stays, flight tickets, and AI-planned travel packages inside Aura OS with real-time Cloudflare Email confirmations via travel@axiomid.app.",
+    "Compare live hotel OTA rates, real-time flight tickets, and book with personal WhatsApp concierge alerts via Alpha Travel on Aura OS.",
   alternates: {
-    canonical: "https://stayx.axiomid.app",
+    canonical: "https://axiomid.app/alpha-travel",
   },
   openGraph: {
-    title: "StayX — AI Travel Agency · Hotels & Flights",
+    title: "Alpha Travel — Live Flights, Hotels & Concierge",
     description:
-      "Sovereign AI travel agency for hotels, flight tickets, and VIP packages powered by Cloudflare Email Routing (travel@axiomid.app).",
-    url: "https://stayx.axiomid.app",
+      "Real-time hotel rates (Xotelo / TripAdvisor) and live flight tickets (Aviasales GDS) with instant WhatsApp & Email concierge alerts.",
+    url: "https://axiomid.app/alpha-travel",
     siteName: "AxiomID Aura OS",
     type: "website",
     images: [
       {
-        url: "https://axiomid.app/api/og?title=StayX%20%E2%80%94%20AI%20Travel%20Agency&domain=stayx.axiomid.app",
+        url: "https://axiomid.app/api/og?title=Alpha%20Travel%20%E2%80%94%20Live%20Flights%20%26%20Hotels&domain=axiomid.app/alpha-travel",
         width: 1200,
         height: 630,
-        alt: "StayX — AI Travel Agency",
+        alt: "Alpha Travel — Live Flights & Hotels",
       },
     ],
   },
