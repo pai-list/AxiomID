@@ -88,8 +88,15 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
     }));
 
     let raf = 0;
+    let pauseTimer: ReturnType<typeof setTimeout> | null = null;
     let lastDraw = 0;
     let pendingStaticRepaint = false;
+    const clearPauseTimer = () => {
+      if (pauseTimer !== null) {
+        clearTimeout(pauseTimer);
+        pauseTimer = null;
+      }
+    };
     const isOpaqueOverlayActive = () => {
       for (const opaque of activeOverlaysRef.current.values()) {
         if (opaque) return true;
@@ -97,6 +104,27 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
       return false;
     };
     const isAnyOverlayActive = () => activeOverlaysRef.current.size > 0;
+    const schedulePauseResume = (delayMs: number) => {
+      clearPauseTimer();
+      pauseTimer = setTimeout(() => {
+        pauseTimer = null;
+        resumeIfStopped();
+      }, Math.max(16, Math.ceil(delayMs)));
+      if (typeof pauseTimer === "object" && pauseTimer && "unref" in pauseTimer) {
+        (pauseTimer as { unref: () => void }).unref();
+      }
+    };
+    const yieldForInteraction = () => {
+      pauseUntilRef.current = Math.max(
+        pauseUntilRef.current,
+        performance.now() + INTERACTION_YIELD_MS,
+      );
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      schedulePauseResume(INTERACTION_YIELD_MS);
+    };
     const scheduleNext = () => {
       if (
         reducedMotion ||
@@ -124,7 +152,7 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
       const now = performance.now();
       if (!force) {
         if (now < pauseUntilRef.current) {
-          scheduleNext();
+          schedulePauseResume(pauseUntilRef.current - now);
           return;
         }
         const interval =
@@ -251,20 +279,18 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
       }
     };
     const onPointerDown = () => {
-      pauseUntilRef.current = Math.max(
-        pauseUntilRef.current,
-        performance.now() + INTERACTION_YIELD_MS,
-      );
+      yieldForInteraction();
+    };
+    const onPointerUp = () => {
+      yieldForInteraction();
     };
     const onClick = () => {
-      pauseUntilRef.current = Math.max(
-        pauseUntilRef.current,
-        performance.now() + INTERACTION_YIELD_MS,
-      );
+      yieldForInteraction();
     };
     window.addEventListener("resize", onResize);
     window.addEventListener("aura:surface-active", onSurfaceActive);
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    window.addEventListener("pointerup", onPointerUp, { passive: true });
     window.addEventListener("click", onClick, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
     if (reducedMotion) {
@@ -277,9 +303,11 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
       resumeRafRef.current = null;
       repaintStaticRef.current = null;
       if (raf) cancelAnimationFrame(raf);
+      clearPauseTimer();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("aura:surface-active", onSurfaceActive);
       window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("click", onClick);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };

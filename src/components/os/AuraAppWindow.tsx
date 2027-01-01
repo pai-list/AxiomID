@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { Language } from "@/app/context/language-context";
 import type { AuraWindowMode } from "./AuraWindowProvider";
+import { DeferredNewTabLink } from "./DeferredNewTabLink";
 import { APP_GRADIENTS, SubdomainIcon } from "./SubdomainIcons";
 
 const TILE_LABELS: Record<
@@ -585,10 +586,8 @@ export const AuraAppWindow = React.memo(function AuraAppWindow({
           )}
 
           {externalUrl && (
-            <a
+            <DeferredNewTabLink
               href={externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
               data-testid={`window-external-${appId}`}
               aria-label="Open in new tab"
               title="Open in new tab (↗)"
@@ -596,7 +595,7 @@ export const AuraAppWindow = React.memo(function AuraAppWindow({
             >
               <span className="hidden sm:inline">{labels.openTab}</span>
               <ExternalLink className="h-3.5 w-3.5 md:h-3 md:w-3 text-cyan-300" />
-            </a>
+            </DeferredNewTabLink>
           )}
         </div>
       </div>

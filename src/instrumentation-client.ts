@@ -16,6 +16,8 @@ if (posthogToken) {
     ui_host: "https://us.posthog.com",
     defaults: "2026-01-30",
     capture_exceptions: true,
+    autocapture: false,
+    rageclick: false,
     disable_session_recording: true,
     capture_dead_clicks: false,
     capture_heatmaps: false,
