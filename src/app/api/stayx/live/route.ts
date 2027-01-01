@@ -5,6 +5,7 @@ import { apiError } from "@/lib/errors";
 import {
   CITY_HUBS,
   CITY_HUB_BY_CODE,
+  computeDistanceKm,
   type FlightListing,
   type LiveCurrencyRates,
   type OtaQuote,
@@ -33,6 +34,7 @@ interface LiveTravelPayload {
     adults: number;
     cabin: "economy" | "business";
     oneWay: boolean;
+    sort: "best_value" | "popularity" | "distance";
     sources: {
       flights: string;
       hotels: string;
@@ -60,6 +62,7 @@ const LiveQuerySchema = z.object({
     .enum(["true", "false"])
     .optional()
     .transform((v) => v === "true"),
+  sort: z.enum(["best_value", "popularity", "distance"]).default("best_value"),
 });
 
 const GRADIENTS = [
@@ -186,6 +189,7 @@ interface XoteloHotelRaw {
   key?: string;
   accommodation_type?: string;
   url?: string;
+  geo?: { latitude?: number; longitude?: number };
   review_summary?: { rating?: number; count?: number };
   image?: string;
   merchandising_labels?: string[];
@@ -197,13 +201,14 @@ async function fetchHotelsForCity(
   checkOut: string,
   adults: number,
   limitPerCity: number,
+  sort: "best_value" | "popularity" | "distance",
 ): Promise<StayListing[]> {
   const hub = CITY_HUB_BY_CODE[cityCode];
   if (!hub) return [];
 
   const listUrl = `https://data.xotelo.com/api/list?location_key=${encodeURIComponent(
     hub.xoteloLocationKey,
-  )}&offset=0&limit=${limitPerCity}&sort=best_value`;
+  )}&offset=0&limit=${limitPerCity}&sort=${sort}`;
   const listJson = (await fetchJsonWithTimeout(listUrl)) as {
     result?: { list?: XoteloHotelRaw[] };
   };
@@ -240,6 +245,14 @@ async function fetchHotelsForCity(
         if (validQuotes.length === 0) return null;
 
         const best = validQuotes[0];
+        const highest = validQuotes[validQuotes.length - 1];
+        const highestOtaRateUsd = Math.round(highest.rateUsd);
+        const savingsUsd = Math.max(0, Math.round(highest.rateUsd - best.rateUsd));
+        const savingsPercent =
+          highest.rateUsd > best.rateUsd
+            ? Math.round(((highest.rateUsd - best.rateUsd) / highest.rateUsd) * 100)
+            : 0;
+
         const propType = prop.accommodation_type || "Hotel";
         const rating =
           typeof prop.review_summary?.rating === "number" ? prop.review_summary.rating : 0;
@@ -247,7 +260,7 @@ async function fetchHotelsForCity(
           typeof prop.review_summary?.count === "number" ? prop.review_summary.count : 0;
         const amenities = [
           ...(Array.isArray(prop.merchandising_labels)
-            ? prop.merchandising_labels.filter((m): m is string => typeof m === "string").slice(0, 3)
+            ? prop.merchandising_labels.filter((m): m is string => typeof m === "string").slice(0, 4)
             : []),
           best.provider,
         ];
@@ -259,8 +272,21 @@ async function fetchHotelsForCity(
             ? prop.image
             : undefined;
 
+        const rawLat = prop.geo?.latitude;
+        const rawLng = prop.geo?.longitude;
+        const hasValidGeo =
+          typeof rawLat === "number" &&
+          typeof rawLng === "number" &&
+          Number.isFinite(rawLat) &&
+          Number.isFinite(rawLng);
+        const geo = hasValidGeo ? { lat: rawLat, lng: rawLng } : undefined;
+        const distanceKm = hasValidGeo
+          ? computeDistanceKm(rawLat, rawLng, hub.centerLat, hub.centerLng)
+          : undefined;
+
         return {
           id: `xotelo-${hotelKey}`,
+          hotelKey,
           kind: "stay",
           cityCode: hub.code,
           country: hub.country,
@@ -289,7 +315,12 @@ async function fetchHotelsForCity(
           imageUrl: safeImage,
           tripAdvisorUrl: safeUrl,
           bestOta: best.provider,
-          otaQuotes: validQuotes.slice(0, 3),
+          otaQuotes: validQuotes.slice(0, 8),
+          geo,
+          distanceKm,
+          highestOtaRateUsd,
+          savingsUsd,
+          savingsPercent,
         };
       }),
   );
@@ -313,11 +344,14 @@ interface WhenToFlyOfferRaw {
   airline?: string;
   airline_name?: string;
   transfers?: number;
+  return_transfers?: number;
   cabin?: string;
   gate?: string;
   book_url?: string;
   outbound_departure_local?: string;
   outbound_arrival_local?: string;
+  return_departure_local?: string;
+  return_arrival_local?: string;
 }
 
 async function fetchFlightsForRoute(
@@ -344,7 +378,7 @@ async function fetchFlightsForRoute(
     latest,
   )}&min_days=${minDays}&max_days=${maxDays}&one_way=${String(
     oneWay,
-  )}&cabin=${cabin}&adults=${adults}&currency=USD&top_n=6&ch=alpha-travel`;
+  )}&cabin=${cabin}&adults=${adults}&currency=USD&top_n=8&ch=alpha-travel`;
 
   const json = (await fetchJsonWithTimeout(url)) as {
     results?: WhenToFlyOfferRaw[];
@@ -367,6 +401,21 @@ async function fetchFlightsForRoute(
         typeof offer.book_url === "string" && offer.book_url.startsWith("https://")
           ? offer.book_url
           : undefined;
+
+      const returnDepartTime =
+        !oneWay && offer.return_departure_local
+          ? extractTimeHHMM(offer.return_departure_local)
+          : undefined;
+      const returnArriveTime =
+        !oneWay && offer.return_arrival_local
+          ? extractTimeHHMM(offer.return_arrival_local)
+          : undefined;
+      const returnDuration =
+        !oneWay && offer.return_departure_local && offer.return_arrival_local
+          ? computeFlightDuration(offer.return_departure_local, offer.return_arrival_local, undefined)
+          : undefined;
+      const returnStops =
+        !oneWay && typeof offer.return_transfers === "number" ? offer.return_transfers : undefined;
 
       return {
         id: `wtf-${originCode}-${destCode}-${airlineCode}-${depDate}-${idx}`,
@@ -392,6 +441,10 @@ async function fetchFlightsForRoute(
         arriveTime: extractTimeHHMM(offer.outbound_arrival_local),
         departureDate: depDate,
         returnDate: retDate,
+        returnDepartTime,
+        returnArriveTime,
+        returnDuration,
+        returnStops,
         duration: computeFlightDuration(
           offer.outbound_departure_local,
           offer.outbound_arrival_local,
@@ -404,9 +457,27 @@ async function fetchFlightsForRoute(
         seller,
         oneWay,
         bookUrl: safeBookUrl,
+        badge: null,
         accentGradient: GRADIENTS[idx % GRADIENTS.length],
       };
     });
+}
+
+function tagFlightBadges(flights: FlightListing[]): FlightListing[] {
+  if (flights.length === 0) return flights;
+  const tagged = flights.map((flight) => ({ ...flight, badge: null as FlightListing["badge"] }));
+  tagged[0].badge = "cheapest";
+
+  const bestDirectIdx = tagged.findIndex(
+    (flight, idx) =>
+      idx !== 0 &&
+      flight.stops === 0 &&
+      (!flight.returnStops || flight.returnStops === 0),
+  );
+  if (bestDirectIdx > 0) {
+    tagged[bestDirectIdx].badge = "direct_best";
+  }
+  return tagged;
 }
 
 function buildLivePackages(
@@ -473,12 +544,12 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const { origin, adults, cabin, oneWay } = parsed.data;
+  const { origin, adults, cabin, oneWay, sort } = parsed.data;
   const rawCity = parsed.data.destination || parsed.data.city;
   const city = rawCity === "ALL" || CITY_HUB_BY_CODE[rawCity] ? rawCity : "DXB";
   const { checkIn, checkOut, nights } = clampDates(parsed.data.checkIn, parsed.data.checkOut);
 
-  const cacheKey = `${origin}:${city}:${checkIn}:${checkOut}:${adults}:${cabin}:${String(oneWay)}`;
+  const cacheKey = `${origin}:${city}:${checkIn}:${checkOut}:${adults}:${cabin}:${String(oneWay)}:${sort}`;
   const now = Date.now();
   const cached = responseCache.get(cacheKey);
   if (cached && cached.expiresAt > now) {
@@ -491,12 +562,8 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const targetCities =
-    city === "ALL"
-      ? ["DXB", "JED", "CAI", "IST"]
-      : [city];
-
-  const hotelLimitPerCity = city === "ALL" ? 3 : 6;
+  const targetCities = city === "ALL" ? ["DXB", "JED", "CAI", "IST"] : [city];
+  const hotelLimitPerCity = city === "ALL" ? 3 : 9;
   const flightDestinations =
     city === "ALL"
       ? CITY_HUBS.filter((h) => h.code !== origin)
@@ -507,7 +574,7 @@ export async function GET(request: NextRequest) {
   const [rates, hotelResults, flightResults] = await Promise.all([
     fetchLiveRates(),
     Promise.allSettled(
-      targetCities.map((c) => fetchHotelsForCity(c, checkIn, checkOut, adults, hotelLimitPerCity)),
+      targetCities.map((c) => fetchHotelsForCity(c, checkIn, checkOut, adults, hotelLimitPerCity, sort)),
     ),
     Promise.allSettled(
       flightDestinations.map((dest) =>
@@ -521,10 +588,12 @@ export async function GET(request: NextRequest) {
     .flatMap((r) => r.value)
     .sort((a, b) => a.pricePerNightUsd - b.pricePerNightUsd);
 
-  const flights = flightResults
+  const rawFlights = flightResults
     .filter((r): r is PromiseFulfilledResult<FlightListing[]> => r.status === "fulfilled")
     .flatMap((r) => r.value)
     .sort((a, b) => a.priceUsd - b.priceUsd);
+
+  const flights = tagFlightBadges(rawFlights);
 
   if (stays.length === 0 && flights.length === 0) {
     logger.warn("[ALPHA-TRAVEL-LIVE] Both upstream hotel and flight feeds returned empty", {
@@ -559,6 +628,7 @@ export async function GET(request: NextRequest) {
       adults,
       cabin,
       oneWay,
+      sort,
       sources: {
         flights: "Aviasales / Travelpayouts Live GDS",
         hotels: "Xotelo / TripAdvisor Live OTA Rates",
