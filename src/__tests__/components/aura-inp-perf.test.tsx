@@ -1205,4 +1205,74 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
       openSpy.mockRestore();
     }
   });
+
+  it("switches to window-tab-mcp without unmounting live OOPIF iframe, defers heavy studio subsections past Frame 0, and preserves studio DOM on tab round-trip", async () => {
+    let taskbarCommits = 0;
+    let securityCommits = 0;
+
+    render(
+      <AuraWindowProvider>
+        <DesktopCanvas />
+        <DesktopIcons labels={{ skills: "PAI Skills" }} />
+        <DesktopWindowManager />
+        <Profiler
+          id="taskbar-mcp-tab"
+          onRender={() => {
+            taskbarCommits += 1;
+          }}
+        >
+          <DesktopTaskbar />
+        </Profiler>
+        <Profiler
+          id="security-mcp-tab"
+          onRender={() => {
+            securityCommits += 1;
+          }}
+        >
+          <SecurityCenter />
+        </Profiler>
+      </AuraWindowProvider>,
+    );
+
+    // Open PAI Skills and wait for the live iframe to mount post-paint
+    fireEvent.click(screen.getByRole("link", { name: "PAI Skills" }));
+    const iframeBefore = await screen.findByTestId("live-app-iframe-skills");
+    expect(iframeBefore).toHaveAttribute("src", "https://skills.axiomid.app?embed=aura");
+
+    // Verify tab pill uses transition-colors (never transition-all)
+    const mcpTab = screen.getByTestId("window-tab-mcp");
+    expect(mcpTab.className).toContain("transition-colors");
+    expect(mcpTab.className).not.toContain("transition-all");
+
+    const taskbarBefore = taskbarCommits;
+    const securityBefore = securityCommits;
+
+    // Click MCP Studio tab: live iframe stays mounted (hidden), studio mounts Frame-0 hero + actions, heavy subsections defer
+    fireEvent.click(mcpTab);
+
+    expect(mcpTab).toHaveAttribute("aria-selected", "true");
+    const iframeStillMounted = screen.getByTestId("live-app-iframe-skills");
+    expect(iframeStillMounted).toBe(iframeBefore);
+    expect(iframeStillMounted.closest("[hidden]")).not.toBeNull();
+
+    const mcpStudio = screen.getByTestId("mcp-studio-skills");
+    expect(mcpStudio.className).toContain("[contain:layout_style]");
+    expect(screen.queryByTestId("skills-interactive-studio")).not.toBeInTheDocument();
+    expect(taskbarCommits).toBe(taskbarBefore);
+    expect(securityCommits).toBe(securityBefore);
+
+    // Post-paint (rAF -> setTimeout(0)): interactive Skills studio mounts cleanly
+    const skillsStudioBefore = await screen.findByTestId("skills-interactive-studio");
+    expect(skillsStudioBefore.className).toContain("[contain:layout_style]");
+
+    // Tab round-trip: live -> mcp preserves BOTH iframe and interactive studio DOM nodes
+    fireEvent.click(screen.getByTestId("window-tab-live"));
+    expect(screen.getByTestId("live-app-iframe-skills")).toBe(iframeBefore);
+    expect(screen.getByTestId("mcp-studio-skills")).toHaveAttribute("hidden");
+
+    fireEvent.click(screen.getByTestId("window-tab-mcp"));
+    expect(screen.getByTestId("live-app-iframe-skills")).toBe(iframeBefore);
+    expect(screen.getByTestId("skills-interactive-studio")).toBe(skillsStudioBefore);
+    expect(screen.getByTestId("mcp-studio-skills")).not.toHaveAttribute("hidden");
+  });
 });
