@@ -2,9 +2,11 @@
 
 import {
   memo,
+  startTransition,
   useCallback,
   useEffect,
   useMemo,
+  useOptimistic,
   useRef,
   useState,
   useSyncExternalStore,
@@ -1647,6 +1649,245 @@ const EveAssistantPane = memo(function EveAssistantPane({
   );
 });
 
+const SAMPLE_ARGS_CACHE = new WeakMap<object, string>();
+
+function formatSampleArgs(args: Record<string, string | number | boolean>): string {
+  const cached = SAMPLE_ARGS_CACHE.get(args);
+  if (cached !== undefined) return cached;
+  const serialized = JSON.stringify(args);
+  SAMPLE_ARGS_CACHE.set(args, serialized);
+  return serialized;
+}
+
+interface McpAppStudioPanelProps {
+  appId: DesktopAppId;
+  lang: Language;
+  visible: boolean;
+  mcpCalling: boolean;
+  onInvokeTool: (
+    appId: DesktopAppId,
+    toolName: string,
+    endpoint: string,
+    sampleArgs: Record<string, string | number | boolean>,
+  ) => void;
+  onSetLanguage: (lang: Language) => void;
+}
+
+const McpAppStudioPanel = memo(function McpAppStudioPanel({
+  appId,
+  lang,
+  visible,
+  mcpCalling,
+  onInvokeTool,
+  onSetLanguage,
+}: McpAppStudioPanelProps) {
+  const detailsReady = useAfterPaint();
+  const appSpec = MCP_APPS_CATALOG[appId];
+  const primaryProvider = ECOSYSTEM_PROVIDERS[appSpec.primaryEcosystem];
+  const secondaryProvider = ECOSYSTEM_PROVIDERS[appSpec.secondaryEcosystem];
+
+  const handleInvokeStudioTool = useCallback(
+    (
+      toolName: string,
+      endpoint: string,
+      sampleArgs: Record<string, string | number | boolean>,
+    ) => {
+      onInvokeTool(appId, toolName, endpoint, sampleArgs);
+    },
+    [appId, onInvokeTool],
+  );
+
+  return (
+    <div
+      data-testid={`mcp-studio-${appId}`}
+      hidden={!visible}
+      aria-hidden={!visible}
+      className={visible ? "space-y-4 [contain:layout_style]" : "hidden"}
+    >
+      {/* Frame-0 Hero Card */}
+      <div className="rounded-xl border border-cyan-400/25 bg-gradient-to-r from-cyan-500/10 via-indigo-500/10 to-emerald-500/10 p-3.5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-xs font-bold text-white">
+            {appSpec.locales[lang].name} · MCP App Studio
+          </span>
+          <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[10px] text-emerald-300">
+            JSON-RPC 2.0 READY
+          </span>
+        </div>
+        <p className="font-mono text-xs text-white/75 leading-relaxed">
+          {appSpec.locales[lang].mcpSummary}
+        </p>
+        <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-[10px] text-white/60">
+          <span className="rounded border border-white/10 bg-black/40 px-2 py-0.5">
+            {primaryProvider.shortBadge}: {primaryProvider.stackLabel}
+          </span>
+          <span className="rounded border border-white/10 bg-black/40 px-2 py-0.5">
+            {secondaryProvider.shortBadge}: {secondaryProvider.stackLabel}
+          </span>
+        </div>
+      </div>
+
+      {/* Post-Paint Interactive Skills / MCP Federation Studio */}
+      {detailsReady && (appId === "skills" || appId === "mcp") && (
+        <SkillsMcpStudioPanel
+          mode={appId}
+          lang={lang}
+          calling={mcpCalling}
+          onInvokeTool={handleInvokeStudioTool}
+        />
+      )}
+
+      {/* Frame-0 MCP Tool Invocations */}
+      <div className="space-y-2">
+        <div className="font-mono text-[10px] uppercase tracking-wider text-cyan-300/80">
+          MCP Tool Invocations ({appSpec.mcpServer})
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {appSpec.actions.map((action) => (
+            <div
+              key={action.id}
+              className="flex flex-col justify-between gap-2.5 rounded-xl border border-white/10 bg-black/45 p-3 hover:border-cyan-400/35 transition-colors [content-visibility:auto] [contain:layout_style_paint]"
+            >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-bold text-white">
+                    {action.label[lang]}
+                  </span>
+                  <span className="rounded border border-cyan-400/25 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[9px] text-cyan-300">
+                    {action.toolName}
+                  </span>
+                </div>
+                <p className="font-mono text-[11px] text-white/65">
+                  {action.description[lang]}
+                </p>
+                <div className="rounded bg-black/60 px-2 py-1 font-mono text-[10px] text-emerald-300/90 truncate">
+                  args: {formatSampleArgs(action.sampleArgs)}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+                <span className="font-mono text-[10px] text-white/45">{action.endpoint}</span>
+                <button
+                  type="button"
+                  disabled={mcpCalling}
+                  data-testid={`mcp-action-${action.id}`}
+                  onClick={() =>
+                    onInvokeTool(
+                      appId,
+                      action.toolName,
+                      action.endpoint,
+                      action.sampleArgs,
+                    )
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/20 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                >
+                  <Play className="h-3 w-3" />
+                  Execute
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Post-Paint Below-the-Fold Ecosystem Integrations */}
+      {detailsReady && (
+        <div className="space-y-2">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-white/55">
+            Ecosystem Integrations (Vercel · Cloudflare · Pi Network · Google)
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {appSpec.modules.map((mod) => {
+              const modProvider = ECOSYSTEM_PROVIDERS[mod.provider];
+              return (
+                <div
+                  key={mod.code}
+                  className="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-1.5 [content-visibility:auto] [contain:layout_style_paint]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`rounded border px-2 py-0.5 font-mono text-[9px] font-semibold ${modProvider.accentBorder} ${modProvider.accentBg} ${modProvider.accentText}`}
+                    >
+                      {modProvider.shortBadge} · {mod.code}
+                    </span>
+                    <span className="font-mono text-[10px] text-emerald-300">
+                      {mod.metric}
+                    </span>
+                  </div>
+                  <h3 className="font-mono text-xs font-bold text-white">
+                    {mod.title[lang]}
+                  </h3>
+                  <p className="font-mono text-[11px] text-white/65 leading-relaxed">
+                    {mod.detail[lang]}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {detailsReady && appId === "settings" && (
+        <div className="rounded-xl border border-white/10 bg-black/45 p-3.5 space-y-3 [content-visibility:auto] [contain:layout_style_paint]">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-cyan-300">
+            AuraOS Live Wallpaper & Quad-Lingual Preferences
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {WALLPAPERS.map((wp) => (
+              <button
+                key={wp.id}
+                type="button"
+                onClick={() => {
+                  try {
+                    window.localStorage.setItem(WALLPAPER_STORAGE_KEY, wp.id);
+                  } catch {
+                    // ignore restricted storage
+                  }
+                  window.dispatchEvent(
+                    new CustomEvent<string>("aura:wallpaper", { detail: wp.id }),
+                  );
+                }}
+                className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/85 hover:border-cyan-400/40 hover:bg-cyan-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                {wp.name}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {(["en", "ar", "zh", "hi"] as const).map((loc) => (
+              <button
+                key={loc}
+                type="button"
+                onClick={() => onSetLanguage(loc)}
+                className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                  lang === loc
+                    ? "border-cyan-400/50 bg-cyan-500/20 text-cyan-200"
+                    : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
+                }`}
+              >
+                {loc}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {appId === "code" && (
+        <div
+          data-testid="mcp-code-preview"
+          className="rounded-xl border border-white/10 bg-black/75 p-3 font-mono text-[11px] text-cyan-200 space-y-1"
+        >
+          <div className="text-[10px] text-white/45">
+            {"// Vercel AI SDK + Cloudflare MCP + Pi x402 + Google Gemini Tool Contract"}
+          </div>
+          <pre className="overflow-x-auto text-[10px] text-emerald-300">
+            {`const result = await mcp.callTool("pi_kyc_verify", { uid: "pioneer-710", runtime: "vercel+workerd" });`}
+          </pre>
+        </div>
+      )}
+    </div>
+  );
+});
+
 interface WindowAddressBarProps {
   appId: DesktopAppId;
   reloadTargetKey: string;
@@ -1685,6 +1926,7 @@ const WindowAddressBar = memo(function WindowAddressBar({
   onSelectTab,
 }: WindowAddressBarProps) {
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [optimisticTab, setOptimisticTab] = useOptimistic(activeTab);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -1774,7 +2016,7 @@ const WindowAddressBar = memo(function WindowAddressBar({
           aria-label="Window view mode"
         >
           {WINDOW_TAB_KEYS.map((tabKey) => {
-            const selected = activeTab === tabKey;
+            const selected = optimisticTab === tabKey;
             const label =
               tabKey === "live"
                 ? tabLiveLabel
@@ -1788,8 +2030,14 @@ const WindowAddressBar = memo(function WindowAddressBar({
                 role="tab"
                 aria-selected={selected}
                 data-testid={`window-tab-${tabKey}`}
-                onClick={() => onSelectTab(appId, tabKey)}
-                className={`rounded-full px-3 py-1 font-sans text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/50 ${
+                onClick={() => {
+                  if (tabKey === optimisticTab) return;
+                  startTransition(() => {
+                    setOptimisticTab(tabKey);
+                    onSelectTab(appId, tabKey);
+                  });
+                }}
+                className={`rounded-full px-3 py-1 font-sans text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/50 ${
                   selected
                     ? "bg-white/[0.14] text-white shadow-sm ring-1 ring-inset ring-white/15"
                     : "bg-transparent text-white/60 ring-0 hover:bg-white/[0.07] hover:text-white"
@@ -1917,6 +2165,7 @@ function DesktopWindowManagerInner({
 
   const [standaloneApp, setStandaloneApp] = useState<DesktopAppId | null>(initialApp);
   const [appTabs, setAppTabs] = useState<Partial<Record<DesktopAppId, WindowTab>>>({});
+  const [mcpVisitedApps, setMcpVisitedApps] = useState<Partial<Record<DesktopAppId, boolean>>>({});
   const [iframeReloadKeys, setIframeReloadKeys] = useState<Record<string, number>>({});
 
   useEffect(() => {
@@ -2022,6 +2271,12 @@ function DesktopWindowManagerInner({
       if (id === "subdomains") {
         setSelectedSubdomain(null);
       }
+      setMcpVisitedApps((prev) => {
+        if (!prev[id]) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
       if (standalone) {
         setStandaloneApp(null);
       } else {
@@ -2040,10 +2295,14 @@ function DesktopWindowManagerInner({
   }, [bumpFrameKey]);
 
   const handleSwitchToMcpTab = useCallback((id: DesktopAppId) => {
+    setMcpVisitedApps((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
     setAppTabs((prev) => ({ ...prev, [id]: "mcp" }));
   }, []);
 
   const handleSelectWindowTab = useCallback((id: DesktopAppId, tab: WindowTab) => {
+    if (tab === "mcp") {
+      setMcpVisitedApps((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+    }
     setAppTabs((prev) => (prev[id] === tab ? prev : { ...prev, [id]: tab }));
   }, []);
 
@@ -3203,14 +3462,17 @@ function DesktopWindowManagerInner({
           />
         )}
 
-        {/* Generic Live View for Embeddable Subdomain / Web Apps (including ?embed=aura iframe portals) */}
+        {/* Generic Live View for Embeddable Subdomain / Web Apps (stays mounted across tabs to avoid OOPIF teardown) */}
         {!isCustomCoreApp &&
           activeApp !== "assistant" &&
           activeApp !== "camera" &&
-          activeTab === "live" &&
           externalAppUrl &&
           (activeEmbeddable && embedIframeUrl ? (
-            <div className="flex flex-1 min-h-0 flex-col gap-2">
+            <div
+              hidden={activeTab !== "live"}
+              aria-hidden={activeTab !== "live"}
+              className={activeTab === "live" ? "flex flex-1 min-h-0 flex-col gap-2" : "hidden"}
+            >
               {activeApp === "gspace" && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/25 bg-black/50 px-3 py-2 font-mono text-[11px] shrink-0">
                   <span className={gspaceTelemetry.error ? "text-amber-200" : "text-cyan-200"}>
@@ -3246,7 +3508,7 @@ function DesktopWindowManagerInner({
                 registerIframe={auraCtx?.registerIframe}
               />
             </div>
-          ) : (
+          ) : activeTab === "live" ? (
             renderSecureLaunchCard({
               testId: `secure-launch-panel-${activeApp}`,
               iconId: activeApp,
@@ -3258,11 +3520,11 @@ function DesktopWindowManagerInner({
               policyCode: "X-Frame-Options: SAMEORIGIN",
               descSuffix: copy.axiomReset.descriptionSuffix,
             })
-          ))}
+          ) : null)}
 
         {/* Edge Health Tab (for any app with live URL) */}
         {activeTab === "health" && (
-          <div data-testid="edge-health-panel" className="space-y-3">
+          <div data-testid="edge-health-panel" className="space-y-3 [contain:layout_style]">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/25 bg-black/50 p-3.5">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 font-mono text-xs font-bold text-white">
@@ -3322,185 +3584,16 @@ function DesktopWindowManagerInner({
           </div>
         )}
 
-        {/* MCP Studio Tab (for non-core apps, OR non-core apps when switched to mcp tab) */}
-        {!isCustomCoreApp && activeTab === "mcp" && (
-          <div data-testid={`mcp-studio-${activeApp}`} className="space-y-4">
-            {(activeApp === "skills" || activeApp === "mcp") && (
-              <SkillsMcpStudioPanel
-                mode={activeApp}
-                lang={lang}
-                calling={mcpCalling}
-                onInvokeTool={(toolName, endpoint, sampleArgs) =>
-                  void invokeMcpTool(activeApp, toolName, endpoint, sampleArgs)
-                }
-              />
-            )}
-            <div className="rounded-xl border border-cyan-400/25 bg-gradient-to-r from-cyan-500/10 via-indigo-500/10 to-emerald-500/10 p-3.5 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-xs font-bold text-white">
-                  {appSpec.locales[lang].name} · MCP App Studio
-                </span>
-                <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[10px] text-emerald-300">
-                  JSON-RPC 2.0 READY
-                </span>
-              </div>
-              <p className="font-mono text-xs text-white/75 leading-relaxed">
-                {appSpec.locales[lang].mcpSummary}
-              </p>
-              <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-[10px] text-white/60">
-                <span className="rounded border border-white/10 bg-black/40 px-2 py-0.5">
-                  {primaryProvider.shortBadge}: {primaryProvider.stackLabel}
-                </span>
-                <span className="rounded border border-white/10 bg-black/40 px-2 py-0.5">
-                  {secondaryProvider.shortBadge}: {secondaryProvider.stackLabel}
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-cyan-300/80">
-                MCP Tool Invocations ({appSpec.mcpServer})
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {appSpec.actions.map((action) => (
-                  <div
-                    key={action.id}
-                    className="flex flex-col justify-between gap-2.5 rounded-xl border border-white/10 bg-black/45 p-3 hover:border-cyan-400/35 transition-colors"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold text-white">
-                          {action.label[lang]}
-                        </span>
-                        <span className="rounded border border-cyan-400/25 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[9px] text-cyan-300">
-                          {action.toolName}
-                        </span>
-                      </div>
-                      <p className="font-mono text-[11px] text-white/65">
-                        {action.description[lang]}
-                      </p>
-                      <div className="rounded bg-black/60 px-2 py-1 font-mono text-[10px] text-emerald-300/90 truncate">
-                        args: {JSON.stringify(action.sampleArgs)}
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
-                      <span className="font-mono text-[10px] text-white/45">{action.endpoint}</span>
-                      <button
-                        type="button"
-                        disabled={mcpCalling}
-                        data-testid={`mcp-action-${action.id}`}
-                        onClick={() =>
-                          void invokeMcpTool(
-                            activeApp,
-                            action.toolName,
-                            action.endpoint,
-                            action.sampleArgs,
-                          )
-                        }
-                        className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/20 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                      >
-                        <Play className="h-3 w-3" />
-                        Execute
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-white/55">
-                Ecosystem Integrations (Vercel · Cloudflare · Pi Network · Google)
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {appSpec.modules.map((mod) => {
-                  const modProvider = ECOSYSTEM_PROVIDERS[mod.provider];
-                  return (
-                    <div
-                      key={mod.code}
-                      className="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`rounded border px-2 py-0.5 font-mono text-[9px] font-semibold ${modProvider.accentBorder} ${modProvider.accentBg} ${modProvider.accentText}`}
-                        >
-                          {modProvider.shortBadge} · {mod.code}
-                        </span>
-                        <span className="font-mono text-[10px] text-emerald-300">
-                          {mod.metric}
-                        </span>
-                      </div>
-                      <h3 className="font-mono text-xs font-bold text-white">
-                        {mod.title[lang]}
-                      </h3>
-                      <p className="font-mono text-[11px] text-white/65 leading-relaxed">
-                        {mod.detail[lang]}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {activeApp === "settings" && (
-              <div className="rounded-xl border border-white/10 bg-black/45 p-3.5 space-y-3">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-cyan-300">
-                  AuraOS Live Wallpaper & Quad-Lingual Preferences
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {WALLPAPERS.map((wp) => (
-                    <button
-                      key={wp.id}
-                      type="button"
-                      onClick={() => {
-                        try {
-                          window.localStorage.setItem(WALLPAPER_STORAGE_KEY, wp.id);
-                        } catch {
-                          // ignore restricted storage
-                        }
-                        window.dispatchEvent(
-                          new CustomEvent<string>("aura:wallpaper", { detail: wp.id }),
-                        );
-                      }}
-                      className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/85 hover:border-cyan-400/40 hover:bg-cyan-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                    >
-                      {wp.name}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {(["en", "ar", "zh", "hi"] as const).map((loc) => (
-                    <button
-                      key={loc}
-                      type="button"
-                      onClick={() => setLanguage(loc)}
-                      className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                        lang === loc
-                          ? "border-cyan-400/50 bg-cyan-500/20 text-cyan-200"
-                          : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
-                      }`}
-                    >
-                      {loc}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {activeApp === "code" && (
-              <div
-                data-testid="mcp-code-preview"
-                className="rounded-xl border border-white/10 bg-black/75 p-3 font-mono text-[11px] text-cyan-200 space-y-1"
-              >
-                <div className="text-[10px] text-white/45">
-                  {"// Vercel AI SDK + Cloudflare MCP + Pi x402 + Google Gemini Tool Contract"}
-                </div>
-                <pre className="overflow-x-auto text-[10px] text-emerald-300">
-                  {`const result = await mcp.callTool("pi_kyc_verify", { uid: "pioneer-710", runtime: "vercel+workerd" });`}
-                </pre>
-              </div>
-            )}
-          </div>
+        {/* MCP Studio Tab (lazy-mounted on first visit, kept mounted with CSS containment) */}
+        {!isCustomCoreApp && (Boolean(mcpVisitedApps[activeApp]) || activeTab === "mcp") && (
+          <McpAppStudioPanel
+            appId={activeApp}
+            lang={lang}
+            visible={activeTab === "mcp"}
+            mcpCalling={mcpCalling}
+            onInvokeTool={invokeMcpTool}
+            onSetLanguage={setLanguage}
+          />
         )}
 
         {/* PAI Agent Session-Preserving Container (isolated memo boundary, User-Pays BYOK $0 server cost) */}

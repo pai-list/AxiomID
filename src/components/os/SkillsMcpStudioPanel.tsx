@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, Cpu, Play, Search, ShieldCheck, Sparkles, Terminal } from "lucide-react";
 import type { Language } from "@/app/context/language-context";
 
@@ -333,7 +333,7 @@ export interface SkillsMcpStudioPanelProps {
   ) => void;
 }
 
-export function SkillsMcpStudioPanel({
+export const SkillsMcpStudioPanel = memo(function SkillsMcpStudioPanel({
   mode,
   lang,
   calling,
@@ -344,6 +344,16 @@ export function SkillsMcpStudioPanel({
   const [category, setCategory] = useState<SkillCategory>("all");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [clientTab, setClientTab] = useState<McpClientTab>("antigravity");
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const filteredSkills = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -365,7 +375,11 @@ export function SkillsMcpStudioPanel({
         await navigator.clipboard.writeText(text);
       }
       setCopiedId(id);
-      setTimeout(() => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => {
+        copyTimerRef.current = null;
         setCopiedId((curr) => (curr === id ? null : curr));
       }, 1800);
     } catch {
@@ -375,7 +389,7 @@ export function SkillsMcpStudioPanel({
 
   if (mode === "skills") {
     return (
-      <div data-testid="skills-interactive-studio" className="space-y-3.5">
+      <div data-testid="skills-interactive-studio" className="space-y-3.5 [contain:layout_style]">
         <div className="rounded-2xl border border-emerald-400/25 bg-gradient-to-br from-emerald-500/12 via-cyan-500/8 to-transparent p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -417,7 +431,7 @@ export function SkillsMcpStudioPanel({
                   data-testid={`skills-cat-${cat}`}
                   aria-pressed={active}
                   onClick={() => setCategory(cat)}
-                  className={`rounded-full border px-2.5 py-1 font-mono text-[10px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                  className={`rounded-full border px-2.5 py-1 font-mono text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
                     active
                       ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
                       : "border-white/10 bg-white/[0.04] text-white/60 hover:bg-white/[0.09] hover:text-white"
@@ -441,7 +455,7 @@ export function SkillsMcpStudioPanel({
               <div
                 key={skill.id}
                 data-testid={`skill-card-${skill.id}`}
-                className="group flex flex-col justify-between gap-2.5 rounded-xl border border-white/10 bg-[#0b101d]/80 p-3.5 transition-all hover:border-emerald-400/35 hover:bg-[#0e1526]"
+                className="group flex flex-col justify-between gap-2.5 rounded-xl border border-white/10 bg-[#0b101d]/80 p-3.5 transition-colors hover:border-emerald-400/35 hover:bg-[#0e1526] [content-visibility:auto] [contain:layout_style_paint]"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
@@ -505,7 +519,7 @@ export function SkillsMcpStudioPanel({
   // Dedicated MCP Federation Studio (`mode === "mcp"`)
   const activeClient = UNIFIED_MCP_CONFIG[clientTab];
   return (
-    <div data-testid="mcp-federation-studio" className="space-y-3.5">
+    <div data-testid="mcp-federation-studio" className="space-y-3.5 [contain:layout_style]">
       {/* Official Pi Developers MCP Compatibility Hero */}
       <div className="rounded-2xl border border-purple-400/35 bg-gradient-to-br from-purple-500/15 via-indigo-500/10 to-cyan-500/10 p-4 space-y-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -635,4 +649,4 @@ export function SkillsMcpStudioPanel({
       </div>
     </div>
   );
-}
+});
