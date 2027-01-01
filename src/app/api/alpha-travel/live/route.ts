@@ -1,1 +1,2 @@
-export { GET, dynamic } from "@/app/api/stayx/live/route";
+export const dynamic = "force-dynamic";
+export { GET } from "@/app/api/stayx/live/route";

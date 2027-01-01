@@ -21,18 +21,18 @@ describe("/api/stayx/live (Alpha Travel)", () => {
 
   it("returns real normalized hotels, flights, dynamic packages & live FX/PI rates", async () => {
     jest.spyOn(global, "fetch").mockImplementation(async (input) => {
-      const url = String(input);
+      const parsed = new URL(String(input));
 
-      if (url.includes("open.er-api.com")) {
+      if (parsed.hostname === "open.er-api.com") {
         return new Response(JSON.stringify({ rates: { KWD: 0.3075 } }), { status: 200 });
       }
-      if (url.includes("okx.com")) {
+      if (parsed.hostname === "www.okx.com") {
         return new Response(
           JSON.stringify({ code: "0", data: [{ last: "0.05" }] }),
           { status: 200 },
         );
       }
-      if (url.includes("data.xotelo.com/api/list")) {
+      if (parsed.hostname === "data.xotelo.com" && parsed.pathname === "/api/list") {
         return new Response(
           JSON.stringify({
             result: {
@@ -52,7 +52,7 @@ describe("/api/stayx/live (Alpha Travel)", () => {
           { status: 200 },
         );
       }
-      if (url.includes("data.xotelo.com/api/rates")) {
+      if (parsed.hostname === "data.xotelo.com" && parsed.pathname === "/api/rates") {
         return new Response(
           JSON.stringify({
             result: {
@@ -66,7 +66,7 @@ describe("/api/stayx/live (Alpha Travel)", () => {
           { status: 200 },
         );
       }
-      if (url.includes("whentofly.io/search")) {
+      if (parsed.hostname === "whentofly.io" && parsed.pathname === "/search") {
         return new Response(
           JSON.stringify({
             results: [
