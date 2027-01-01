@@ -30,6 +30,8 @@ jest.mock("@/lib/ai/user-ai-store", () => ({
 }));
 
 import { StayXAgencyApp } from "@/components/stayx/StayXAgencyApp";
+import { InteractivePriceMap } from "@/components/stayx/InteractivePriceMap";
+import { STAYX_I18N, type StayListing } from "@/components/stayx/stayx-catalog";
 
 const MOCK_LIVE_RESPONSE = {
   rates: {
@@ -221,5 +223,39 @@ describe("Alpha Travel Airbnb + Booking.com UI/UX", () => {
       expect(screen.getByTestId("alpha-travel-root")).toHaveAttribute("dir", "rtl");
     });
     expect(screen.getByText("ألفا ترافل")).toBeInTheDocument();
+  });
+
+  it("separates overlapping map pins that share identical GPS coordinates", () => {
+    const baseStay = MOCK_LIVE_RESPONSE.stays[0] as StayListing;
+    const sameGeo = { lat: 25.2048, lng: 55.2708 };
+    const stays: StayListing[] = [
+      { ...baseStay, id: "stay-pin-a", pricePerNightUsd: 257, geo: sameGeo },
+      { ...baseStay, id: "stay-pin-b", pricePerNightUsd: 460, geo: sameGeo },
+    ];
+
+    render(
+      <InteractivePriceMap
+        stays={stays}
+        selectedCity="DXB"
+        currency="USD"
+        rates={MOCK_LIVE_RESPONSE.rates}
+        nights={3}
+        showTotal={false}
+        highlightedStayId={null}
+        language="en"
+        copy={STAYX_I18N.en}
+        theme="light"
+        onSelectPin={jest.fn()}
+        onInspect={jest.fn()}
+        onReserve={jest.fn()}
+      />,
+    );
+
+    const pinA = screen.getByTestId("map-pin-stay-pin-a");
+    const pinB = screen.getByTestId("map-pin-stay-pin-b");
+    const dx = Math.abs(parseFloat(pinA.style.left) - parseFloat(pinB.style.left));
+    const dy = Math.abs(parseFloat(pinA.style.top) - parseFloat(pinB.style.top));
+    expect(dx > 0 || dy > 0).toBe(true);
+    expect(dx >= 10 || dy >= 6).toBe(true);
   });
 });

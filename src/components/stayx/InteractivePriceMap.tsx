@@ -35,6 +35,75 @@ interface ProjectedPin {
   yPct: number;
 }
 
+const PIN_MIN_DX = 11;
+const PIN_MIN_DY = 6.5;
+
+function clampPin(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, val));
+}
+
+function pushAxisPair(
+  aVal: number,
+  bVal: number,
+  dir: number,
+  shift: number,
+  min: number,
+  max: number,
+): [number, number] {
+  const nextA = clampPin(aVal - dir * shift, min, max);
+  const nextB = clampPin(bVal + dir * shift, min, max);
+  const appliedA = Math.abs(nextA - aVal);
+  const appliedB = Math.abs(nextB - bVal);
+  const leftoverA = Math.max(0, shift - appliedA);
+  const leftoverB = Math.max(0, shift - appliedB);
+  return [
+    clampPin(nextA - dir * leftoverB, min, max),
+    clampPin(nextB + dir * leftoverA, min, max),
+  ];
+}
+
+function separateOverlappingPins(pins: ProjectedPin[]): ProjectedPin[] {
+  const result = pins.map((pin) => ({ ...pin }));
+  const maxIterations = 12;
+  for (let iter = 0; iter < maxIterations; iter += 1) {
+    let moved = false;
+    for (let i = 0; i < result.length; i += 1) {
+      for (let j = i + 1; j < result.length; j += 1) {
+        const a = result[i];
+        const b = result[j];
+        const dx = b.xPct - a.xPct;
+        const dy = b.yPct - a.yPct;
+        const absDx = Math.abs(dx);
+        const absDy = Math.abs(dy);
+        if (absDx < PIN_MIN_DX && absDy < PIN_MIN_DY) {
+          moved = true;
+          if (absDx < 0.01 && absDy < 0.01) {
+            const angle = ((i + j) * Math.PI) / 3;
+            const pushX = Math.cos(angle) * (PIN_MIN_DX / 2 + 0.5);
+            const pushY = Math.sin(angle) * (PIN_MIN_DY / 2 + 0.5);
+            [a.xPct, b.xPct] = pushAxisPair(a.xPct, b.xPct, pushX >= 0 ? 1 : -1, Math.abs(pushX), 9, 91);
+            [a.yPct, b.yPct] = pushAxisPair(a.yPct, b.yPct, pushY >= 0 ? 1 : -1, Math.abs(pushY), 13, 68);
+          } else {
+            const overlapX = PIN_MIN_DX - absDx;
+            const overlapY = PIN_MIN_DY - absDy;
+            const dirX = dx >= 0 ? 1 : -1;
+            const dirY = dy >= 0 ? 1 : -1;
+            if (overlapY <= overlapX) {
+              [a.yPct, b.yPct] = pushAxisPair(a.yPct, b.yPct, dirY, overlapY / 2 + 0.25, 13, 68);
+              [a.xPct, b.xPct] = pushAxisPair(a.xPct, b.xPct, dirX, overlapX * 0.15, 9, 91);
+            } else {
+              [a.xPct, b.xPct] = pushAxisPair(a.xPct, b.xPct, dirX, overlapX / 2 + 0.25, 9, 91);
+              [a.yPct, b.yPct] = pushAxisPair(a.yPct, b.yPct, dirY, overlapY * 0.15, 13, 68);
+            }
+          }
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  return result;
+}
+
 export const InteractivePriceMap = memo(function InteractivePriceMap({
   stays,
   selectedCity,
@@ -70,7 +139,7 @@ export const InteractivePriceMap = memo(function InteractivePriceMap({
       const latSpan = Math.max(0.015, maxLat - minLat);
       const lngSpan = Math.max(0.015, maxLng - minLng);
 
-      return stays.map((stay, idx) => {
+      const rawPins = stays.map((stay, idx) => {
         if (!stay.geo) {
           const angle = (idx / Math.max(1, stays.length)) * Math.PI * 2;
           return {
@@ -85,22 +154,25 @@ export const InteractivePriceMap = memo(function InteractivePriceMap({
         const centeredY = 44 + (rawY - 44) * zoom;
         return {
           stay,
-          xPct: Math.max(8, Math.min(92, centeredX)),
-          yPct: Math.max(12, Math.min(72, centeredY)),
+          xPct: clampPin(centeredX, 9, 91),
+          yPct: clampPin(centeredY, 13, 68),
         };
       });
+      return separateOverlappingPins(rawPins);
     }
 
-    return stays.map((stay, idx) => {
-      const angle = (idx / Math.max(1, stays.length)) * Math.PI * 2;
-      const radiusX = Math.min(34, 24 * zoom);
-      const radiusY = Math.min(26, 20 * zoom);
-      return {
-        stay,
-        xPct: 50 + Math.cos(angle) * radiusX,
-        yPct: 44 + Math.sin(angle) * radiusY,
-      };
-    });
+    return separateOverlappingPins(
+      stays.map((stay, idx) => {
+        const angle = (idx / Math.max(1, stays.length)) * Math.PI * 2;
+        const radiusX = Math.min(34, 24 * zoom);
+        const radiusY = Math.min(26, 20 * zoom);
+        return {
+          stay,
+          xPct: 50 + Math.cos(angle) * radiusX,
+          yPct: 44 + Math.sin(angle) * radiusY,
+        };
+      }),
+    );
   }, [stays, zoom]);
 
   const effectiveActiveId = highlightedStayId ?? activePinId ?? stays[0]?.id ?? null;

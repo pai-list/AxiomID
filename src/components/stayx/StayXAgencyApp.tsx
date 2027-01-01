@@ -137,7 +137,7 @@ export function StayXAgencyApp() {
   const [bookings, setBookings] = useState<BookingReceipt[]>([]);
 
   // $0 BYOK AI Concierge
-  const [aiConfig, setAiConfig] = useState<UserAIConfig | null>(() => getUserAIConfig());
+  const [aiConfig, setAiConfig] = useState<UserAIConfig | null>(null);
   const [connectAiOpen, setConnectAiOpen] = useState(false);
   const [conciergePrompt, setConciergePrompt] = useState("");
   const [conciergeReply, setConciergeReply] = useState<string | null>(null);
@@ -145,9 +145,10 @@ export function StayXAgencyApp() {
 
   const isLight = theme === "light";
 
-  // Hydrate theme & wishlist post-mount via microtask (React 19 strict effect rule)
+  // Hydrate theme, wishlist & BYOK AI config post-mount via microtask (SSR-safe & React 19 strict effect rule)
   useEffect(() => {
     const timer = setTimeout(() => {
+      setAiConfig(getUserAIConfig());
       try {
         const savedTheme = window.localStorage.getItem(THEME_PREF_ID);
         if (savedTheme === "light" || savedTheme === "dark") {
