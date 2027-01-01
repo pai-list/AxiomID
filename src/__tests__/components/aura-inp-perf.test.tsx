@@ -1275,4 +1275,77 @@ describe("AuraOS Desktop INP Render Optimizations", () => {
     expect(screen.getByTestId("skills-interactive-studio")).toBe(skillsStudioBefore);
     expect(screen.getByTestId("mcp-studio-skills")).not.toHaveAttribute("hidden");
   });
+
+  it("opens Alpha Travel via svg[data-testid='aura-icon-svg-stayx'] > g > circle with opaque compositor layer and zero mutations on untouched background window or icon tile", async () => {
+    const { container } = render(
+      <AuraWindowProvider>
+        <DesktopCanvas />
+        <DesktopIcons
+          labels={{
+            gspace: "PAI Gspace",
+            skills: "PAI Skills",
+            notes: "AI Notes",
+            stayx: "Alpha Travel",
+          }}
+        />
+        <DesktopWindowManager />
+        <DesktopTaskbar />
+        <SecurityCenter />
+      </AuraWindowProvider>,
+    );
+
+    const stayxCircle = container.querySelector(
+      'svg[data-testid="aura-icon-svg-stayx"] > g > circle',
+    );
+    expect(stayxCircle).not.toBeNull();
+    expect(screen.getByTestId("desktop-tooltip-notes")).toBeInTheDocument();
+
+    // Open gspace (becomes background inactive), then skills (active), then click stayx circle
+    fireEvent.click(screen.getByRole("link", { name: "PAI Gspace" }));
+    fireEvent.click(screen.getByRole("link", { name: "PAI Skills" }));
+
+    const gspaceWin = screen.getByTestId("desktop-window-gspace");
+    const notesTile = screen.getByTestId("desktop-icon-notes");
+    expect(gspaceWin).toHaveAttribute("data-window-active", "false");
+
+    let gspaceMutations = 0;
+    let notesMutations = 0;
+    const observer = new MutationObserver((records) => {
+      for (const rec of records) {
+        if (gspaceWin.contains(rec.target)) gspaceMutations += 1;
+        if (notesTile.contains(rec.target)) notesMutations += 1;
+      }
+    });
+    observer.observe(gspaceWin, { attributes: true, childList: true, subtree: true });
+    observer.observe(notesTile, { attributes: true, childList: true, subtree: true });
+
+    try {
+      fireEvent.click(stayxCircle!);
+
+      const trailing = observer.takeRecords();
+      for (const rec of trailing) {
+        if (gspaceWin.contains(rec.target)) gspaceMutations += 1;
+        if (notesTile.contains(rec.target)) notesMutations += 1;
+      }
+
+      // Alpha Travel window opens opaque with single shadow (no ring-inset double box-shadow)
+      const stayxWin = screen.getByTestId("desktop-window-stayx");
+      expect(stayxWin.className).toContain("bg-[#111522]");
+      expect(stayxWin.className).not.toContain("bg-[#111522]/[0.96]");
+      expect(stayxWin.className).not.toContain("ring-inset");
+      expect(screen.getByTestId("iframe-loading-skeleton-stayx")).toBeInTheDocument();
+      expect(screen.queryByTestId("live-app-iframe-stayx")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("desktop-tooltip-notes")).not.toBeInTheDocument();
+
+      // Zero DOM mutations on already-inactive background window and untouched icon tile
+      expect(gspaceMutations).toBe(0);
+      expect(notesMutations).toBe(0);
+
+      // Post-paint: Alpha Travel iframe mounts cleanly
+      const stayxIframe = await screen.findByTestId("live-app-iframe-stayx");
+      expect(stayxIframe).toHaveAttribute("src", "/alpha-travel?embed=aura");
+    } finally {
+      observer.disconnect();
+    }
+  });
 });

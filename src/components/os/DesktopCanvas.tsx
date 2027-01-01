@@ -225,6 +225,11 @@ export const DesktopCanvas = memo(function DesktopCanvas() {
       ) {
         return;
       }
+      const now = performance.now();
+      if (now < pauseUntilRef.current) {
+        schedulePauseResume(pauseUntilRef.current - now);
+        return;
+      }
       if (reducedMotion) {
         if (pendingStaticRepaint) tick(true);
         return;

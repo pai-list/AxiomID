@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useState, useRef } from "react";
+import { memo, useCallback, useEffect, useState, useRef } from "react";
 import { useLanguage, type Language } from "@/app/context/language-context";
 import {
   Building2,
@@ -176,9 +176,113 @@ const TaskbarClock = memo(function TaskbarClock({
   );
 });
 
+interface TaskbarAppPillProps {
+  appId: string;
+  label: string;
+  closeLabel: string;
+  isActive: boolean;
+  isMinimized: boolean;
+  hasClose: boolean;
+  onToggle: (appId: string) => void;
+  onClose: (appId: string) => void;
+}
+
+const TaskbarAppPill = memo(function TaskbarAppPill({
+  appId,
+  label,
+  closeLabel,
+  isActive,
+  isMinimized,
+  hasClose,
+  onToggle,
+  onClose,
+}: TaskbarAppPillProps) {
+  const handleActivate = useCallback(() => {
+    onToggle(appId);
+  }, [appId, onToggle]);
+
+  const handleClose = useCallback(() => {
+    onClose(appId);
+  }, [appId, onClose]);
+
+  return (
+    <div
+      className={`group/pill relative inline-flex shrink-0 items-center rounded-2xl border transition-colors ${
+        isActive
+          ? "border-white/25 bg-white/[0.14] text-white"
+          : isMinimized
+            ? "border-amber-300/20 bg-white/[0.04] text-white/60 hover:bg-white/[0.09]"
+            : "border-white/10 bg-white/[0.06] text-white/80 hover:bg-white/[0.11]"
+      }`}
+    >
+      <div
+        role="tab"
+        tabIndex={0}
+        aria-selected={isActive}
+        data-testid={`taskbar-pill-${appId}`}
+        data-minimized={isMinimized ? "true" : "false"}
+        onClick={handleActivate}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleActivate();
+          }
+        }}
+        className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 py-1.5 ps-2.5 pe-2 font-sans text-[11px] font-medium whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-s-2xl"
+      >
+        <SubdomainIcon id={appId} scope="taskbar" className="h-4 w-4 shrink-0" />
+        <span className="max-w-[84px] sm:max-w-[120px] truncate">{label}</span>
+      </div>
+      {hasClose && (
+        <button
+          type="button"
+          data-testid={`taskbar-close-${appId}`}
+          aria-label={`${closeLabel} ${label}`}
+          title={`${closeLabel} ${label}`}
+          onClick={handleClose}
+          className="me-1 inline-flex h-7 w-7 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      )}
+      {/* macOS Dock Running Dot */}
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 h-1 rounded-full transition-[width,background-color] ${
+          isActive
+            ? "w-3.5 bg-cyan-300"
+            : isMinimized
+              ? "w-1.5 bg-amber-300/80"
+              : "w-1.5 bg-white/50"
+        }`}
+      />
+    </div>
+  );
+});
+
 export const DesktopTaskbar = memo(function DesktopTaskbar() {
   const { t, language, setLanguage } = useLanguage();
   const auraWindows = useOptionalAuraWindows();
+  const toggleWindowFromTaskbar = auraWindows?.toggleWindowFromTaskbar;
+  const closeWindowFromTaskbar = auraWindows?.closeWindow;
+  const handleTogglePill = useCallback(
+    (appId: string) => {
+      if (toggleWindowFromTaskbar && isDesktopAppId(appId)) {
+        toggleWindowFromTaskbar(appId);
+      } else {
+        emit(BUS_EVENTS.openApp, appId);
+      }
+    },
+    [toggleWindowFromTaskbar],
+  );
+  const handleClosePill = useCallback(
+    (appId: string) => {
+      if (closeWindowFromTaskbar && isDesktopAppId(appId)) {
+        closeWindowFromTaskbar(appId);
+      }
+    },
+    [closeWindowFromTaskbar],
+  );
   const [cpu, setCpu] = useState<string | null>(null);
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [windowState, setWindowState] = useState<{
@@ -425,67 +529,19 @@ export const DesktopTaskbar = memo(function DesktopTaskbar() {
                   const label = translatedTitle !== titleKey ? translatedTitle : fallback;
                   const isMinimized = minimizedSet.has(appId);
                   const isActive = activeId === appId && !isMinimized;
-                  const handleActivate = () => {
-                    if (auraWindows && isDesktopAppId(appId)) {
-                      auraWindows.toggleWindowFromTaskbar(appId);
-                    } else {
-                      emit(BUS_EVENTS.openApp, appId);
-                    }
-                  };
 
                   return (
-                    <div
+                    <TaskbarAppPill
                       key={appId}
-                      className={`group/pill relative inline-flex shrink-0 items-center rounded-2xl border transition-all ${
-                        isActive
-                          ? "border-white/25 bg-white/[0.14] text-white"
-                          : isMinimized
-                            ? "border-amber-300/20 bg-white/[0.04] text-white/60 hover:bg-white/[0.09]"
-                            : "border-white/10 bg-white/[0.06] text-white/80 hover:bg-white/[0.11]"
-                      }`}
-                    >
-                      <div
-                        role="tab"
-                        tabIndex={0}
-                        aria-selected={isActive}
-                        data-testid={`taskbar-pill-${appId}`}
-                        data-minimized={isMinimized ? "true" : "false"}
-                        onClick={handleActivate}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            handleActivate();
-                          }
-                        }}
-                        className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 py-1.5 ps-2.5 pe-2 font-sans text-[11px] font-medium whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-s-2xl"
-                      >
-                        <SubdomainIcon id={appId} scope="taskbar" className="h-4 w-4 shrink-0" />
-                        <span className="max-w-[84px] sm:max-w-[120px] truncate">{label}</span>
-                      </div>
-                      {auraWindows && isDesktopAppId(appId) && (
-                        <button
-                          type="button"
-                          data-testid={`taskbar-close-${appId}`}
-                          aria-label={`${sectionLabels.closeApp} ${label}`}
-                          title={`${sectionLabels.closeApp} ${label}`}
-                          onClick={() => auraWindows.closeWindow(appId)}
-                          className="me-1 inline-flex h-7 w-7 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                        >
-                          <X className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      )}
-                      {/* macOS Dock Running Dot */}
-                      <span
-                        aria-hidden="true"
-                        className={`pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 h-1 rounded-full transition-all ${
-                          isActive
-                            ? "w-3.5 bg-cyan-300"
-                            : isMinimized
-                              ? "w-1.5 bg-amber-300/80"
-                              : "w-1.5 bg-white/50"
-                        }`}
-                      />
-                    </div>
+                      appId={appId}
+                      label={label}
+                      closeLabel={sectionLabels.closeApp}
+                      isActive={isActive}
+                      isMinimized={isMinimized}
+                      hasClose={Boolean(auraWindows && isDesktopAppId(appId))}
+                      onToggle={handleTogglePill}
+                      onClose={handleClosePill}
+                    />
                   );
                 })}
               </div>
