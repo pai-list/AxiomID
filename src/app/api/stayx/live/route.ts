@@ -14,8 +14,10 @@ import {
   type StayXCabin,
 } from "@/components/stayx/stayx-catalog";
 import {
+  fliGetBookingLinkMcp,
   getAirportLocalizedCity,
   isKnownIataAirport,
+  sanitizeGoogleFlightsUrl,
   searchGoogleFlightsForAlphaTravel,
 } from "@/lib/fli";
 
@@ -403,10 +405,32 @@ async function fetchAviasalesFlightsForRoute(
       const airlineName = offer.airline_name || airlineCode;
       const seller =
         typeof offer.gate === "string" && offer.gate.trim() ? offer.gate.trim() : "Aviasales GDS";
-      const safeBookUrl =
-        typeof offer.book_url === "string" && offer.book_url.startsWith("https://")
-          ? offer.book_url
+      const mappedCabin: StayXCabin =
+        offer.cabin === "business"
+          ? cabin === "first"
+            ? "first"
+            : "business"
+          : cabin === "premium_economy"
+            ? "premium_economy"
+            : "economy";
+      const fliLinkRes = fliGetBookingLinkMcp({
+        origin: originCode,
+        destination: destCode,
+        departure_date: depDate,
+        return_date: retDate ?? null,
+        cabin_class: mappedCabin.toUpperCase(),
+        passengers: adults,
+        currency: "USD",
+      });
+      const fliFallbackUrl =
+        typeof fliLinkRes.itinerary_booking_url === "string"
+          ? sanitizeGoogleFlightsUrl(fliLinkRes.itinerary_booking_url)
           : undefined;
+      const safeBookUrl =
+        fliFallbackUrl ??
+        (typeof offer.book_url === "string" && offer.book_url.startsWith("https://")
+          ? offer.book_url
+          : undefined);
 
       const returnDepartTime =
         !oneWay && offer.return_departure_local
@@ -426,15 +450,6 @@ async function fetchAviasalesFlightsForRoute(
           : undefined;
       const returnStops =
         !oneWay && typeof offer.return_transfers === "number" ? offer.return_transfers : undefined;
-
-      const mappedCabin: StayXCabin =
-        offer.cabin === "business"
-          ? cabin === "first"
-            ? "first"
-            : "business"
-          : cabin === "premium_economy"
-            ? "premium_economy"
-            : "economy";
 
       return {
         id: `wtf-${originCode}-${destCode}-${airlineCode}-${depDate}-${idx}`,

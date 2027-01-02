@@ -78,7 +78,7 @@ const mcpHandler = createMcpHandler(
           destination: args.destination,
           departure_date: args.departure_date,
         });
-        const result = await fliSearchFlightsMcp(args);
+        const result = await fliSearchFlightsMcp({ ...args, allow_gds_fallback: true });
         return {
           content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
         };
@@ -128,7 +128,7 @@ const mcpHandler = createMcpHandler(
           start_date: args.start_date,
           end_date: args.end_date,
         });
-        const result = await fliSearchDatesMcp(args);
+        const result = await fliSearchDatesMcp({ ...args, allow_gds_fallback: true });
         return {
           content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
         };
@@ -236,6 +236,7 @@ export async function GET(request: NextRequest) {
       passengers,
       top_n: 2,
       max_results: 6,
+      allow_gds_fallback: true,
     });
     return NextResponse.json(result, { status: 200 });
   }
@@ -256,6 +257,7 @@ export async function GET(request: NextRequest) {
       is_round_trip: isRoundTrip,
       trip_duration: tripDuration,
       sort_by_price: true,
+      allow_gds_fallback: true,
     });
     return NextResponse.json(result, { status: 200 });
   }

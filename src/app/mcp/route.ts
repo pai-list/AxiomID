@@ -87,7 +87,7 @@ const handler = createMcpHandler(
         }),
       },
       async (args) => {
-        const result = await fliSearchFlightsMcp(args);
+        const result = await fliSearchFlightsMcp({ ...args, allow_gds_fallback: true });
         return {
           content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
         };
@@ -110,7 +110,7 @@ const handler = createMcpHandler(
         }),
       },
       async (args) => {
-        const result = await fliSearchDatesMcp(args);
+        const result = await fliSearchDatesMcp({ ...args, allow_gds_fallback: true });
         return {
           content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
         };

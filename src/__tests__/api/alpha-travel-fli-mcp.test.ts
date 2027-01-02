@@ -264,4 +264,54 @@ describe("Alpha Travel & StayX fli Google Flights MCP & Travel Endpoints", () =>
     );
     expect(stayxRes.status).toBe(200);
   });
+
+  it("gracefully serves live GDS fares with fli Google Flights deep links when cloud datacenter IP receives stripped ds:1", async () => {
+    jest.spyOn(global, "fetch").mockImplementation(async (input) => {
+      const parsed = new URL(String(input));
+      if (parsed.hostname === "www.google.com" && parsed.pathname === "/travel/flights") {
+        // Cloud datacenter stripped 2-element ds:1 payload
+        const stripped = `<script>AF_initDataCallback({key: 'ds:1', hash: '2', data:[[null],[null]], sideChannel: {}});</script>`;
+        return new Response(stripped, { status: 200 });
+      }
+      if (parsed.hostname === "whentofly.io" && parsed.pathname === "/search") {
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                origin_airport: "KWI",
+                destination_airport: "DXB",
+                departure_date: "2027-03-20",
+                price: { amount: 92, currency: "USD" },
+                airline: "J9",
+                airline_name: "Jazeera Airways",
+                transfers: 0,
+                outbound_departure_local: "2027-03-20T14:00:00+03:00",
+                outbound_arrival_local: "2027-03-20T16:40:00+04:00",
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response("Not found", { status: 404 });
+    });
+
+    const res = await alphaMcpGet(
+      new NextRequest(
+        "https://axiomid.app/api/alpha-travel/mcp?tool=search_flights&origin=KWI&destination=DXB&departure_date=2027-03-20",
+      ),
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as {
+      success: boolean;
+      source: string;
+      count: number;
+      flights: Array<{ price: number; booking_url?: string }>;
+    };
+    expect(json.success).toBe(true);
+    expect(json.source).toBe("aviasales_gds_with_fli_links");
+    expect(json.count).toBe(1);
+    expect(json.flights[0]?.price).toBe(92);
+    expect(new URL(String(json.flights[0]?.booking_url)).hostname).toBe("www.google.com");
+  });
 });
