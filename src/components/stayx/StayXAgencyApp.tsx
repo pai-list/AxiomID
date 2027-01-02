@@ -30,6 +30,7 @@ import {
   type LiveCurrencyRates,
   type PackageListing,
   type StayListing,
+  type StayXCabin,
   type StayXCategory,
   type StayXCurrency,
   type TravelSortMode,
@@ -40,6 +41,7 @@ import { StayCard } from "./StayCard";
 import { InteractivePriceMap } from "./InteractivePriceMap";
 import { StayDetailModal } from "./StayDetailModal";
 import { FlightCard } from "./FlightCard";
+import { FlightPriceCalendarStrip } from "./FlightPriceCalendarStrip";
 import { BookingDrawer, type BookingReceipt } from "./BookingDrawer";
 
 const LANG_OPTIONS: readonly { id: Language; label: string }[] = [
@@ -82,8 +84,13 @@ interface LiveApiResponse {
     origin: string;
     city: string;
     adults: number;
-    cabin: "economy" | "business";
+    cabin: StayXCabin;
     oneWay: boolean;
+    sources?: {
+      flights?: string;
+      hotels?: string;
+      fx?: string;
+    };
   };
 }
 
@@ -105,7 +112,7 @@ export function StayXAgencyApp() {
   const [checkIn, setCheckIn] = useState<string>(defaults.checkIn);
   const [checkOut, setCheckOut] = useState<string>(defaults.checkOut);
   const [adults, setAdults] = useState<number>(2);
-  const [cabin, setCabin] = useState<"economy" | "business">("economy");
+  const [cabin, setCabin] = useState<StayXCabin>("economy");
   const [oneWay, setOneWay] = useState<boolean>(false);
 
   // Airbnb + Booking.com experience state
@@ -127,6 +134,7 @@ export function StayXAgencyApp() {
   const [livePackages, setLivePackages] = useState<PackageListing[]>([]);
   const [liveRates, setLiveRates] = useState<LiveCurrencyRates | null>(null);
   const [liveFetchedAt, setLiveFetchedAt] = useState<string | null>(null);
+  const [liveFlightsSource, setLiveFlightsSource] = useState<string>("Google Flights (fli MCP)");
   const [liveLoading, setLiveLoading] = useState<boolean>(true);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
@@ -263,6 +271,7 @@ export function StayXAgencyApp() {
         setLivePackages(Array.isArray(data.packages) ? data.packages : []);
         if (data.rates) setLiveRates(data.rates);
         if (data.meta?.fetchedAt) setLiveFetchedAt(data.meta.fetchedAt);
+        if (data.meta?.sources?.flights) setLiveFlightsSource(data.meta.sources.flights);
       } catch (err) {
         if (controller.signal.aborted) return;
         setLiveError(err instanceof Error ? err.message : copy.liveErrorTitle);
@@ -395,9 +404,11 @@ export function StayXAgencyApp() {
 
   const handleSelectCheckInFromHeatmap = useCallback(
     (newCheckIn: string) => {
-      setCheckIn(newCheckIn);
-      setCheckOut(addDays(newCheckIn, nights));
-      setInspectedStay(null);
+      startTransition(() => {
+        setCheckIn(newCheckIn);
+        setCheckOut(addDays(newCheckIn, nights));
+        setInspectedStay(null);
+      });
     },
     [nights],
   );
@@ -837,7 +848,24 @@ export function StayXAgencyApp() {
           )
         )}
 
-        {/* TAB 2: LIVE FLIGHTS (Boarding-Pass Dual-Leg Cards) */}
+        {/* TAB 2: LIVE FLIGHTS (Google Flights Cheapest Dates Strip + Boarding-Pass Dual-Leg Cards) */}
+        {category === "flights" && (
+          <FlightPriceCalendarStrip
+            origin={origin}
+            destination={selectedCity}
+            checkIn={checkIn}
+            nights={nights}
+            adults={adults}
+            cabin={cabin}
+            oneWay={oneWay}
+            currency={currency}
+            rates={liveRates}
+            copy={copy}
+            theme={theme}
+            onSelectDate={handleSelectCheckInFromHeatmap}
+          />
+        )}
+
         {category === "flights" && !liveLoading && !liveError && (
           filteredFlights.length === 0 ? (
             <div
@@ -1004,7 +1032,7 @@ export function StayXAgencyApp() {
         {/* Attribution footer */}
         <footer className={`flex flex-wrap items-center justify-between gap-2 px-1 text-[10px] font-mono ${isLight ? "text-zinc-500" : "text-zinc-500"}`}>
           <span>
-            Live Hotels: Xotelo / TripAdvisor · Live Flights: Aviasales / Travelpayouts · FX: ExchangeRate-API &amp; OKX PI/USDT
+            Live Hotels: Xotelo / TripAdvisor · Live Flights: {liveFlightsSource} · FX: ExchangeRate-API &amp; OKX PI/USDT
           </span>
           {liveFetchedAt && <span>Updated: {new Date(liveFetchedAt).toUTCString()}</span>}
         </footer>
@@ -1012,7 +1040,7 @@ export function StayXAgencyApp() {
 
       {/* Hotel Detail Modal with Full OTA Comparison + Live Heatmap */}
       <StayDetailModal
-        key={inspectedStay?.id ?? "closed"}
+        key={inspectedStay?.id ?? "stay-modal-closed"}
         stay={inspectedStay}
         currency={currency}
         rates={liveRates}
@@ -1031,7 +1059,7 @@ export function StayXAgencyApp() {
 
       {/* Upgraded Booking Drawer */}
       <BookingDrawer
-        key={selectedItem?.id ?? "closed"}
+        key={selectedItem?.id ?? "booking-drawer-closed"}
         item={selectedItem}
         currency={currency}
         rates={liveRates}

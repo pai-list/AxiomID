@@ -13,6 +13,7 @@ export function GET() {
 - /harness — Aura OS Harness Forge Terminal (/harness)
 - /memory — Aura OS 7-Layer AI Notes & WikiGraph Memory (/memory)
 - /camera — Aura OS AI Camera & Nano Banana Cam Studio (/camera)
+- /alpha-travel — Alpha Travel & StayX Live Google Flights (fli MCP), Hotels & AI Concierge (/alpha-travel, /stayx)
 - /dashboard — Control Center & Agent Fleet Management
 - /claim — Claim Sovereign Identity
 - /passport/{username} — Public Sovereign Passport & Verifiable Credentials
@@ -45,12 +46,14 @@ export function GET() {
 - https://site.axiomid.app — PAI Universe Public Landing & Portal
 - https://agency.axiomid.app — Axiom Web SaaS & Autonomous Studio Portal
 - https://trade.axiomid.app — AlphaQuanTopology Quantum Trading Telemetry Dashboard
-- https://travel.axiomid.app — Amrikyy Travel Agent AI Concierge
+- https://travel.axiomid.app — Alpha Travel Live Google Flights (fli MCP), Hotels & AI Concierge (-> https://axiomid.app/alpha-travel)
 - https://card.axiomid.app — Amrikyy AI Digital Identity & Interactive Card
 - https://camera.axiomid.app — AI Camera & Nano Banana Cam WebRTC Studio
 
 ## API & Protocol Endpoints
 - GET /api/telemetry — Aura OS Global Workspace (GWT) live edge telemetry
+- GET /api/alpha-travel/live — Alpha Travel & StayX live Google Flights (fli MCP) + Xotelo hotel rates
+- POST /api/alpha-travel/mcp — Streamable HTTP Google Flights MCP Server (search_flights, search_dates, find_airports, get_flight_booking_link)
 - GET /api/passport/{username} — Public passport data
 - GET /api/passport/demo — Demo passport
 - GET /api/leaderboard — Top users ranked by XP

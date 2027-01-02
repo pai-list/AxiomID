@@ -174,6 +174,102 @@ describe("/api/stayx/live (Alpha Travel)", () => {
     expect(data.packages[0].priceUsd).toBe(1688);
   });
 
+  it("prefers live Google Flights via fli MCP with real flight numbers, aircraft, CO2 tag & tfs deep link", async () => {
+    jest.spyOn(global, "fetch").mockImplementation(async (input) => {
+      const parsed = new URL(String(input));
+
+      if (parsed.hostname === "open.er-api.com") {
+        return new Response(JSON.stringify({ rates: { KWD: 0.308 } }), { status: 200 });
+      }
+      if (parsed.hostname === "www.okx.com") {
+        return new Response(JSON.stringify({ code: "0", data: [{ last: "0.05" }] }), {
+          status: 200,
+        });
+      }
+      if (parsed.hostname === "www.google.com" && parsed.pathname === "/travel/flights") {
+        const leg: unknown[] = [
+          "EK",
+          null,
+          null,
+          "KWI",
+          "Kuwait International Airport",
+          "Queen Alia International Airport",
+          "AMM",
+          null,
+          [10, 20],
+          null,
+          [12, 45],
+          145,
+          null,
+          null,
+          "32 in",
+          null,
+          1,
+          "Boeing 777",
+          null,
+          false,
+          [2027, 5, 10],
+          [2027, 5, 10],
+          ["EK", "858"],
+        ];
+        while (leg.length < 32) leg.push(null);
+        const detail: unknown[] = Array.from({ length: 25 }, () => null);
+        detail[0] = "EK";
+        detail[1] = ["Emirates"];
+        detail[2] = [leg];
+        detail[9] = 145;
+        const emBlock: unknown[] = Array.from({ length: 12 }, () => null);
+        emBlock[3] = -15;
+        emBlock[11] = 1; // "lower"
+        detail[22] = emBlock;
+
+        const row: unknown[] = Array.from({ length: 11 }, () => null);
+        row[0] = detail;
+        row[1] = [[null, 380], null]; // $380 total for 2 adults -> $190 per traveler
+        row[8] = "tok-ek858";
+
+        const ds1 = [[null, null, null, null, "sess-ek"], null, [[row]], null];
+        const html = `<script>AF_initDataCallback({key: 'ds:1', hash: '2', data:${JSON.stringify(
+          ds1,
+        )}, sideChannel: {}});</script>`;
+        return new Response(html, { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    });
+
+    const req = new NextRequest(
+      "https://axiomid.app/api/alpha-travel/live?city=AMM&origin=KWI&checkIn=2027-05-10&checkOut=2027-05-14&adults=2&cabin=economy&oneWay=true",
+    );
+    const res = await GET(req);
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as {
+      meta: { sources: { flights: string } };
+      flights: Array<{
+        airline: string;
+        flightNumber: string;
+        priceUsd: number;
+        aircraft?: string;
+        legroom?: string;
+        emissionsTag?: string;
+        emissionsDeltaPct?: number;
+        liveProvider?: string;
+        bookUrl?: string;
+      }>;
+    };
+
+    expect(data.meta.sources.flights).toBe("Google Flights (fli MCP)");
+    expect(data.flights).toHaveLength(1);
+    expect(data.flights[0].airline).toBe("Emirates");
+    expect(data.flights[0].flightNumber).toBe("EK 858");
+    expect(data.flights[0].priceUsd).toBe(190);
+    expect(data.flights[0].aircraft).toBe("Boeing 777");
+    expect(data.flights[0].legroom).toBe("32 in");
+    expect(data.flights[0].emissionsTag).toBe("lower");
+    expect(data.flights[0].emissionsDeltaPct).toBe(-15);
+    expect(data.flights[0].liveProvider).toBe("google_flights_fli");
+    expect(new URL(String(data.flights[0].bookUrl)).hostname).toBe("www.google.com");
+  });
+
   it("returns 503 when both upstream hotel and flight APIs fail", async () => {
     jest.spyOn(global, "fetch").mockRejectedValue(new Error("Upstream offline"));
 

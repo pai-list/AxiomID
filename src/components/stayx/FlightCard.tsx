@@ -1,7 +1,7 @@
 "use client";
 
 import React, { memo } from "react";
-import { Luggage, Plane, Sparkles, Tag } from "lucide-react";
+import { ExternalLink, Leaf, Luggage, Plane, Sparkles, Tag } from "lucide-react";
 import type { Language } from "@/app/context/language-context";
 import {
   formatStayXPrice,
@@ -24,6 +24,29 @@ interface FlightCardProps {
   onSelect: (flight: FlightListing) => void;
 }
 
+function getSafeExternalFlightUrl(rawUrl: string | undefined): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function isGoogleFlightsBookingUrl(safeUrl: string | null): boolean {
+  if (!safeUrl) return false;
+  try {
+    const parsed = new URL(safeUrl);
+    return parsed.hostname === "www.google.com" || parsed.hostname === "google.com";
+  } catch {
+    return false;
+  }
+}
+
 export const FlightCard = memo(function FlightCard({
   flight,
   adults,
@@ -40,6 +63,19 @@ export const FlightCard = memo(function FlightCard({
   const totalUsd = flight.priceUsd * Math.max(1, adults);
   const displayUsd = showTotal ? totalUsd : flight.priceUsd;
   const hasReturnLeg = Boolean(!flight.oneWay && flight.returnDate);
+  const safeBookUrl = getSafeExternalFlightUrl(flight.bookUrl);
+  const hasGoogleDeepLink = isGoogleFlightsBookingUrl(safeBookUrl);
+
+  const cabinLabel = flight.cabin.replace("_", " ").toUpperCase();
+  const aircraftInfo = [flight.aircraft, flight.legroom].filter(Boolean).join(" · ");
+  const layoverSummary =
+    flight.layovers && flight.layovers.length > 0
+      ? `${copy.layoverViaLabel} ${flight.layovers.map((l) => `${l.airport} (${l.duration})`).join(", ")}`
+      : null;
+  const returnLayoverSummary =
+    flight.returnLayovers && flight.returnLayovers.length > 0
+      ? `${copy.layoverViaLabel} ${flight.returnLayovers.map((l) => `${l.airport} (${l.duration})`).join(", ")}`
+      : null;
 
   return (
     <article
@@ -60,11 +96,25 @@ export const FlightCard = memo(function FlightCard({
                 {initials}
               </span>
               <div>
-                <p className={`text-sm font-bold leading-tight ${isLight ? "text-zinc-900" : "text-white"}`}>
-                  {flight.airline}
-                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className={`text-sm font-bold leading-tight ${isLight ? "text-zinc-900" : "text-white"}`}>
+                    {flight.airline}
+                  </p>
+                  {flight.flightNumber && (
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                        isLight
+                          ? "bg-zinc-100 text-zinc-700"
+                          : "bg-white/10 text-sky-200"
+                      }`}
+                    >
+                      {flight.flightNumber}
+                    </span>
+                  )}
+                </div>
                 <p className={`text-[10.5px] font-mono ${isLight ? "text-zinc-500" : "text-zinc-400"}`}>
-                  {flight.cabin.toUpperCase()} · {flight.seller || "Aviasales GDS"}
+                  {cabinLabel} · {flight.seller || "Google Flights (fli MCP)"}
+                  {aircraftInfo ? ` · ${aircraftInfo}` : ""}
                 </p>
               </div>
             </div>
@@ -80,6 +130,20 @@ export const FlightCard = memo(function FlightCard({
                 <span className="inline-flex items-center gap-1 rounded-full bg-sky-500 px-2.5 py-0.5 text-[10px] font-bold text-white">
                   <Sparkles className="h-2.5 w-2.5" />
                   {copy.bestDirectTag}
+                </span>
+              )}
+              {flight.emissionsTag === "lower" && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                    isLight
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                      : "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
+                  }`}
+                >
+                  <Leaf className="h-2.5 w-2.5" />
+                  {typeof flight.emissionsDeltaPct === "number" && flight.emissionsDeltaPct < 0
+                    ? `${flight.emissionsDeltaPct}% CO₂`
+                    : copy.lowerEmissionsTag}
                 </span>
               )}
               <span
@@ -124,11 +188,12 @@ export const FlightCard = memo(function FlightCard({
                 <span className={`h-px flex-1 ${isLight ? "bg-zinc-300" : "bg-white/25"}`} />
               </div>
               <span
-                className={`text-[9.5px] font-bold ${
+                className={`text-center text-[9.5px] font-bold ${
                   flight.stops === 0 ? "text-emerald-500" : "text-amber-500"
                 }`}
               >
                 {flight.stops === 0 ? copy.nonStop : `${flight.stops} ${copy.stopsLabel}`}
+                {layoverSummary ? ` · ${layoverSummary}` : ""}
                 {flight.departureDate ? ` · ${flight.departureDate}` : ""}
               </span>
             </div>
@@ -164,6 +229,7 @@ export const FlightCard = memo(function FlightCard({
                 </p>
                 <p className={`text-[10.5px] font-semibold ${isLight ? "text-zinc-500" : "text-zinc-400"}`}>
                   {flight.destCode}
+                  {flight.returnFlightNumber ? ` · ${flight.returnFlightNumber}` : ""}
                 </p>
               </div>
 
@@ -177,13 +243,14 @@ export const FlightCard = memo(function FlightCard({
                   <span className={`h-px flex-1 ${isLight ? "bg-zinc-300" : "bg-white/25"}`} />
                 </div>
                 <span
-                  className={`text-[9.5px] font-bold ${
+                  className={`text-center text-[9.5px] font-bold ${
                     (flight.returnStops ?? 0) === 0 ? "text-emerald-500" : "text-amber-500"
                   }`}
                 >
                   {(flight.returnStops ?? 0) === 0
                     ? copy.nonStop
                     : `${flight.returnStops} ${copy.stopsLabel}`}
+                  {returnLayoverSummary ? ` · ${returnLayoverSummary}` : ""}
                   {flight.returnDate ? ` · ${flight.returnDate}` : ""}
                 </span>
               </div>
@@ -202,7 +269,7 @@ export const FlightCard = memo(function FlightCard({
 
         {/* Dashed Ticket Stub Price Column */}
         <div
-          className={`flex md:flex-col items-center md:justify-center justify-between gap-2.5 border-t md:border-t-0 md:border-s border-dashed p-4 md:w-48 shrink-0 ${
+          className={`flex md:flex-col items-center md:justify-center justify-between gap-2.5 border-t md:border-t-0 md:border-s border-dashed p-4 md:w-52 shrink-0 ${
             isLight
               ? "border-zinc-200 bg-zinc-50/70"
               : "border-white/15 bg-black/25"
@@ -228,13 +295,32 @@ export const FlightCard = memo(function FlightCard({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => onSelect(flight)}
-            className="rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:opacity-95 transition-opacity md:w-full"
-          >
-            {copy.selectFlightBtn}
-          </button>
+          <div className="flex flex-col gap-1.5 md:w-full">
+            <button
+              type="button"
+              onClick={() => onSelect(flight)}
+              className="rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:opacity-95 transition-opacity md:w-full"
+            >
+              {copy.selectFlightBtn}
+            </button>
+
+            {safeBookUrl && hasGoogleDeepLink && (
+              <a
+                href={safeBookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid={`alpha-travel-google-flights-link-${flight.id}`}
+                className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-1.5 text-[10.5px] font-bold transition-colors md:w-full ${
+                  isLight
+                    ? "border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100"
+                    : "border-sky-400/30 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20"
+                }`}
+              >
+                <span>{copy.openGoogleFlightsBtn}</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
         </div>
       </div>
     </article>
