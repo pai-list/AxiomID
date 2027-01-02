@@ -138,12 +138,77 @@ const FILTER_COUNTS: Record<DesktopFilterCategory, number> = {
   identity: ALL_DESKTOP_ITEMS.filter((item) => APP_FILTER_CATEGORY[item.id] === "identity").length,
 };
 
+interface DesktopIconTooltipProps {
+  id: DesktopAppId;
+  label: string;
+  friendlyTagline: string;
+  hostHint: string;
+  providerShortBadge: string;
+  providerAccentBorder: string;
+  providerAccentBg: string;
+  providerAccentText: string;
+}
+
+const DesktopIconTooltip = memo(function DesktopIconTooltip({
+  id,
+  label,
+  friendlyTagline,
+  hostHint,
+  providerShortBadge,
+  providerAccentBorder,
+  providerAccentBg,
+  providerAccentText,
+}: DesktopIconTooltipProps) {
+  const { tooltipsVisible } = useAuraWindowSummary();
+  if (!tooltipsVisible) return null;
+
+  return (
+    <div
+      aria-hidden="true"
+      data-testid={`desktop-tooltip-${id}`}
+      className="hidden md:block pointer-events-none absolute left-1/2 top-full z-30 mt-2 w-56 -translate-x-1/2 rounded-2xl border border-white/15 bg-[#101422] p-3 opacity-0 ring-1 ring-inset ring-white/[0.08] [contain:layout_style_paint] transition-[opacity,transform] duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-hover:shadow-[0_20px_48px_rgba(0,0,0,0.75)] group-focus-within:opacity-100 group-focus-within:shadow-[0_20px_48px_rgba(0,0,0,0.75)]"
+    >
+      <div className="flex items-center justify-between gap-1.5">
+        <span className="font-sans text-xs font-semibold text-white truncate">
+          {label}
+        </span>
+        {(id === "skills" || id === "mcp") && (
+          <span
+            className={`shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase ${
+              id === "skills"
+                ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
+                : "border-purple-400/35 bg-purple-500/15 text-purple-200"
+            }`}
+          >
+            {id === "skills" ? "SKILL.md" : "Pi MCP"}
+          </span>
+        )}
+      </div>
+      <p className="mt-0.5 line-clamp-2 font-sans text-[10px] leading-snug text-white/65">
+        {friendlyTagline}
+      </p>
+      <div className="mt-2 flex items-center justify-between gap-1.5 border-t border-white/[0.08] pt-2 font-mono text-[9px]">
+        <span className="truncate text-white/50">{hostHint}</span>
+        <div className="flex shrink-0 items-center gap-1">
+          <span
+            className={`rounded-full border px-1.5 py-0.5 font-semibold ${providerAccentBorder} ${providerAccentBg} ${providerAccentText}`}
+          >
+            {providerShortBadge}
+          </span>
+          <span className="rounded-full border border-cyan-400/25 bg-cyan-500/15 px-1.5 py-0.5 font-bold uppercase text-cyan-200">
+            MCP
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+});
+
 interface DesktopIconTileProps {
   id: DesktopAppId;
   href: string;
   hostHint: string;
   isExternal?: boolean;
-  featured?: boolean;
   label: string;
   friendlyTagline: string;
   mcpTool: string;
@@ -154,7 +219,6 @@ interface DesktopIconTileProps {
   providerAccentText: string;
   isOpen: boolean;
   isActive: boolean;
-  showTooltip: boolean;
   onLaunch: (id: DesktopAppId, e: React.MouseEvent<HTMLAnchorElement>) => void;
 }
 
@@ -163,7 +227,6 @@ const DesktopIconTile = memo(function DesktopIconTile({
   href,
   hostHint,
   isExternal,
-  featured,
   label,
   friendlyTagline,
   mcpTool,
@@ -174,9 +237,16 @@ const DesktopIconTile = memo(function DesktopIconTile({
   providerAccentText,
   isOpen,
   isActive,
-  showTooltip,
   onLaunch,
 }: DesktopIconTileProps) {
+  const handleClick = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>) => onLaunch(id, e),
+    [id, onLaunch],
+  );
+  const handlePreconnect = useCallback(() => {
+    if (isExternal) preconnectOrigin(href);
+  }, [href, isExternal]);
+
   return (
     <div
       role="listitem"
@@ -193,19 +263,15 @@ const DesktopIconTile = memo(function DesktopIconTile({
         href={href}
         target={isExternal ? "_blank" : undefined}
         rel={isExternal ? "noopener noreferrer" : undefined}
-        onPointerEnter={isExternal ? () => preconnectOrigin(href) : undefined}
-        onFocus={isExternal ? () => preconnectOrigin(href) : undefined}
-        onClick={(e) => onLaunch(id, e)}
+        onPointerEnter={isExternal ? handlePreconnect : undefined}
+        onFocus={isExternal ? handlePreconnect : undefined}
+        onClick={handleClick}
         className="flex flex-col items-center gap-1.5 rounded-2xl transition-transform duration-200 ease-out active:scale-95 md:group-hover:scale-[1.06] md:group-hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
         aria-label={label}
       >
         <div
-          className={`relative flex h-14 w-14 sm:h-[62px] sm:w-[62px] items-center justify-center rounded-[16px] sm:rounded-[18px] transition-transform duration-200 ${
-            isActive
-              ? "ring-2 ring-cyan-300/60"
-              : featured
-                ? "shadow-md"
-                : "shadow-md"
+          className={`relative flex h-14 w-14 sm:h-[62px] sm:w-[62px] items-center justify-center rounded-[16px] sm:rounded-[18px] transition-transform duration-200 [contain:layout_style_paint] ${
+            isActive ? "ring-2 ring-cyan-300/60" : "shadow-md"
           }`}
         >
           <SubdomainIcon id={id} scope="desktop" className="h-full w-full" />
@@ -221,54 +287,22 @@ const DesktopIconTile = memo(function DesktopIconTile({
           aria-hidden="true"
           data-testid={`desktop-running-dot-${id}`}
           className={`h-1.5 rounded-full transition-[width,background-color] ${
-            isActive
-              ? "w-3.5 bg-cyan-300"
-              : "w-1.5 bg-white/75"
+            isActive ? "w-3.5 bg-cyan-300" : "w-1.5 bg-white/75"
           }`}
         />
       )}
 
-      {/* Friendly macOS Hover / Focus Preview Card (desktop only, suppressed when a window is open) */}
-      {showTooltip && (
-        <div
-          aria-hidden="true"
-          data-testid={`desktop-tooltip-${id}`}
-          className="hidden md:block pointer-events-none absolute left-1/2 top-full z-30 mt-2 w-56 -translate-x-1/2 rounded-2xl border border-white/15 bg-[#101422]/[0.96] p-3 opacity-0 ring-1 ring-inset ring-white/[0.08] [contain:layout_style_paint] transition-[opacity,transform] duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-hover:shadow-[0_20px_48px_rgba(0,0,0,0.75)] group-focus-within:opacity-100 group-focus-within:shadow-[0_20px_48px_rgba(0,0,0,0.75)]"
-        >
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="font-sans text-xs font-semibold text-white truncate">
-              {label}
-            </span>
-            {(id === "skills" || id === "mcp") && (
-              <span
-                className={`shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase ${
-                  id === "skills"
-                    ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
-                    : "border-purple-400/35 bg-purple-500/15 text-purple-200"
-                }`}
-              >
-                {id === "skills" ? "SKILL.md" : "Pi MCP"}
-              </span>
-            )}
-          </div>
-          <p className="mt-0.5 line-clamp-2 font-sans text-[10px] leading-snug text-white/65">
-            {friendlyTagline}
-          </p>
-          <div className="mt-2 flex items-center justify-between gap-1.5 border-t border-white/[0.08] pt-2 font-mono text-[9px]">
-            <span className="truncate text-white/50">{hostHint}</span>
-            <div className="flex shrink-0 items-center gap-1">
-              <span
-                className={`rounded-full border px-1.5 py-0.5 font-semibold ${providerAccentBorder} ${providerAccentBg} ${providerAccentText}`}
-              >
-                {providerShortBadge}
-              </span>
-              <span className="rounded-full border border-cyan-400/25 bg-cyan-500/15 px-1.5 py-0.5 font-bold uppercase text-cyan-200">
-                MCP
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Friendly macOS Hover / Focus Preview Card (self-subscribes to tooltipsVisible) */}
+      <DesktopIconTooltip
+        id={id}
+        label={label}
+        friendlyTagline={friendlyTagline}
+        hostHint={hostHint}
+        providerShortBadge={providerShortBadge}
+        providerAccentBorder={providerAccentBorder}
+        providerAccentBg={providerAccentBg}
+        providerAccentText={providerAccentText}
+      />
     </div>
   );
 });
@@ -280,7 +314,6 @@ type Props = {
 export const DesktopIcons = memo(function DesktopIcons({ labels }: Props) {
   const { t, language } = useLanguage();
   const auraWindows = useOptionalAuraWindows();
-  const { tooltipsVisible } = useAuraWindowSummary();
   const openWindow = auraWindows?.openWindow;
   const lang: Language = language === "ar" || language === "zh" || language === "hi" ? language : "en";
   const [filterCategory, setFilterCategory] = useState<DesktopFilterCategory>("all");
@@ -302,13 +335,46 @@ export const DesktopIcons = memo(function DesktopIcons({ labels }: Props) {
   const translatedNotes = t("desktop_notes");
   const useLiveTranslations = Boolean(translatedNotes && translatedNotes !== "desktop_notes");
 
-  const items = useMemo(
-    () =>
+  const staticTiles = useMemo(() => {
+    const filtered =
       filterCategory === "all"
         ? ALL_DESKTOP_ITEMS
-        : ALL_DESKTOP_ITEMS.filter((item) => APP_FILTER_CATEGORY[item.id] === filterCategory),
-    [filterCategory],
-  );
+        : ALL_DESKTOP_ITEMS.filter((item) => APP_FILTER_CATEGORY[item.id] === filterCategory);
+    return filtered.map(({ id, href, hostHint, isExternal }) => {
+      const translatedLabel = t(`desktop_${id}`);
+      const catalogLabel =
+        SUBDOMAIN_BY_ID[id]?.locales[lang]?.name ??
+        EXTRA_LABELS[id]?.[lang] ??
+        MCP_APPS_CATALOG[id]?.locales[lang]?.name;
+      const label =
+        useLiveTranslations && translatedLabel !== `desktop_${id}`
+          ? translatedLabel
+          : useLiveTranslations && catalogLabel
+            ? catalogLabel
+            : (labels[id] ??
+              SUBDOMAIN_BY_ID[id]?.locales.en.name ??
+              EXTRA_LABELS[id]?.en ??
+              id);
+      const appSpec = MCP_APPS_CATALOG[id];
+      const provider = ECOSYSTEM_PROVIDERS[appSpec.primaryEcosystem];
+      const friendlyTagline =
+        SUBDOMAIN_BY_ID[id]?.locales[lang]?.tagline ?? appSpec.locales[lang].subtitle;
+      return {
+        id,
+        href,
+        hostHint,
+        isExternal,
+        label,
+        friendlyTagline,
+        mcpTool: appSpec.mcpTool,
+        primaryEcosystem: appSpec.primaryEcosystem,
+        providerShortBadge: provider.shortBadge,
+        providerAccentBorder: provider.accentBorder,
+        providerAccentBg: provider.accentBg,
+        providerAccentText: provider.accentText,
+      };
+    });
+  }, [filterCategory, lang, labels, t, useLiveTranslations]);
 
   const windowById = useMemo(
     () => new Map((auraWindows?.windows ?? []).map((w) => [w.id, w])),
@@ -362,50 +428,30 @@ export const DesktopIcons = memo(function DesktopIcons({ labels }: Props) {
         role="list"
         aria-label="Aura OS desktop"
       >
-        {items.map(({ id, href, hostHint, isExternal, featured }) => {
-          const translatedLabel = t(`desktop_${id}`);
-          const catalogLabel =
-            SUBDOMAIN_BY_ID[id]?.locales[lang]?.name ??
-            EXTRA_LABELS[id]?.[lang] ??
-            MCP_APPS_CATALOG[id]?.locales[lang]?.name;
-          const label =
-            useLiveTranslations && translatedLabel !== `desktop_${id}`
-              ? translatedLabel
-              : useLiveTranslations && catalogLabel
-                ? catalogLabel
-                : (labels[id] ??
-                  SUBDOMAIN_BY_ID[id]?.locales.en.name ??
-                  EXTRA_LABELS[id]?.en ??
-                  id);
-          const appSpec = MCP_APPS_CATALOG[id];
-          const provider = ECOSYSTEM_PROVIDERS[appSpec.primaryEcosystem];
-          const openWindowState = windowById.get(id);
+        {staticTiles.map((tile) => {
+          const openWindowState = windowById.get(tile.id);
           const isOpen = Boolean(openWindowState);
           const isActive = Boolean(
-            openWindowState && !openWindowState.minimized && auraWindows?.activeWindowId === id,
+            openWindowState && !openWindowState.minimized && auraWindows?.activeWindowId === tile.id,
           );
-          const friendlyTagline =
-            SUBDOMAIN_BY_ID[id]?.locales[lang]?.tagline ?? appSpec.locales[lang].subtitle;
 
           return (
             <DesktopIconTile
-              key={id}
-              id={id}
-              href={href}
-              hostHint={hostHint}
-              isExternal={isExternal}
-              featured={featured}
-              label={label}
-              friendlyTagline={friendlyTagline}
-              mcpTool={appSpec.mcpTool}
-              primaryEcosystem={appSpec.primaryEcosystem}
-              providerShortBadge={provider.shortBadge}
-              providerAccentBorder={provider.accentBorder}
-              providerAccentBg={provider.accentBg}
-              providerAccentText={provider.accentText}
+              key={tile.id}
+              id={tile.id}
+              href={tile.href}
+              hostHint={tile.hostHint}
+              isExternal={tile.isExternal}
+              label={tile.label}
+              friendlyTagline={tile.friendlyTagline}
+              mcpTool={tile.mcpTool}
+              primaryEcosystem={tile.primaryEcosystem}
+              providerShortBadge={tile.providerShortBadge}
+              providerAccentBorder={tile.providerAccentBorder}
+              providerAccentBg={tile.providerAccentBg}
+              providerAccentText={tile.providerAccentText}
               isOpen={isOpen}
               isActive={isActive}
-              showTooltip={tooltipsVisible}
               onLaunch={handleLaunch}
             />
           );

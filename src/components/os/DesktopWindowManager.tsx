@@ -1649,6 +1649,102 @@ const EveAssistantPane = memo(function EveAssistantPane({
   );
 });
 
+interface GspaceTelemetryState {
+  attention: number | null;
+  consciousness: string | null;
+  activeAgents: number | null;
+  error: boolean;
+}
+
+interface McpCallResultState {
+  appId: DesktopAppId;
+  toolName: string;
+  endpoint: string;
+  ok: boolean;
+  status: number;
+  latencyMs: number;
+  envelope: string;
+}
+
+const EMPTY_PROBES: ProbeEntry[] = [];
+const EMPTY_TERMINAL_LINES: readonly TerminalLine[] = [];
+const EMPTY_FILTERED_NOTES: readonly { note: AiNote; score: number }[] = [];
+const EMPTY_GSPACE_TELEMETRY: GspaceTelemetryState = {
+  attention: null,
+  consciousness: null,
+  activeAgents: null,
+  error: false,
+};
+
+interface McpAppBottomToolbarProps {
+  appId: DesktopAppId;
+  mcpCalling: boolean;
+  onInvokeTool: (
+    appId: DesktopAppId,
+    toolName: string,
+    endpoint: string,
+    sampleArgs: Record<string, string | number | boolean>,
+  ) => void;
+}
+
+const McpAppBottomToolbar = memo(function McpAppBottomToolbar({
+  appId,
+  mcpCalling,
+  onInvokeTool,
+}: McpAppBottomToolbarProps) {
+  const appSpec = MCP_APPS_CATALOG[appId];
+  const primaryProvider = ECOSYSTEM_PROVIDERS[appSpec.primaryEcosystem];
+  const secondaryProvider = ECOSYSTEM_PROVIDERS[appSpec.secondaryEcosystem];
+
+  const handleRunDefault = useCallback(() => {
+    onInvokeTool(
+      appId,
+      appSpec.mcpTool,
+      appSpec.defaultEndpoint,
+      appSpec.defaultArgs,
+    );
+  }, [appId, appSpec.defaultArgs, appSpec.defaultEndpoint, appSpec.mcpTool, onInvokeTool]);
+
+  return (
+    <div
+      data-testid="mcp-app-toolbar"
+      className="flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-t border-white/[0.08] bg-[#0a0d17] px-3 sm:px-4 py-1.5 text-[10px] [contain:layout_style_paint]"
+    >
+      <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 shrink-0 font-mono">
+        <span
+          className={`rounded-full border px-2 py-0.5 text-[9px] font-medium ${primaryProvider.accentBorder} ${primaryProvider.accentBg} ${primaryProvider.accentText}`}
+        >
+          {primaryProvider.badge}
+        </span>
+        <span
+          className={`hidden sm:inline-flex rounded-full border px-2 py-0.5 text-[9px] ${secondaryProvider.accentBorder} ${secondaryProvider.accentBg} ${secondaryProvider.accentText}`}
+        >
+          {secondaryProvider.shortBadge}
+        </span>
+        <span className="hidden sm:inline-flex rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[9px] text-white/60">
+          {appSpec.mcpServer}
+        </span>
+        <span className="hidden md:inline-flex rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] text-emerald-300/90">
+          tool: {appSpec.mcpTool}
+        </span>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          data-testid="run-mcp-tool-btn"
+          disabled={mcpCalling}
+          onClick={handleRunDefault}
+          className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-0.5 font-sans text-[10px] font-medium text-cyan-200 transition-colors hover:border-cyan-400/35 hover:bg-cyan-500/20 hover:text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        >
+          <Play className="h-2.5 w-2.5" />
+          {mcpCalling ? "MCP Calling…" : `Run MCP: ${appSpec.mcpTool}`}
+        </button>
+      </div>
+    </div>
+  );
+});
+
 const SAMPLE_ARGS_CACHE = new WeakMap<object, string>();
 
 function formatSampleArgs(args: Record<string, string | number | boolean>): string {
@@ -1964,7 +2060,7 @@ const WindowAddressBar = memo(function WindowAddressBar({
   return (
     <div
       data-testid="window-address-bar"
-      className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101422]/95 px-3 sm:px-4 py-1.5 [contain:layout_style]"
+      className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101422] px-3 sm:px-4 py-1.5 [contain:layout_style]"
     >
       {activeTargetUrl && (
         <div className="flex flex-1 min-w-0 sm:min-w-[210px] items-center gap-2 rounded-full border border-white/[0.1] bg-black/35 px-3 py-1 transition-colors hover:border-white/20">
@@ -2050,6 +2146,941 @@ const WindowAddressBar = memo(function WindowAddressBar({
         </div>
       )}
     </div>
+  );
+});
+
+interface DesktopWindowItemProps {
+  win: AuraWindowState;
+  standalone: boolean;
+  isActive: boolean;
+  lang: Language;
+  dir: "ltr" | "rtl";
+  activeTab: WindowTab;
+  mcpVisited: boolean;
+  iframeReloadKey: number;
+  subdomainReloadKey: number;
+  mcpCalling: boolean;
+  appMcpCallResult: McpCallResultState | null;
+  healthProbes: ProbeEntry[];
+  probingHealth: boolean;
+  selectedSubdomain: SubdomainEntry | null;
+  subdomainsSession: ReturnType<typeof createSubdomainsSession>;
+  eveSession: ReturnType<typeof createEveSession>;
+  userAiConfig: UserAIConfig | null;
+  syncingGspace: boolean;
+  gspaceTelemetry: GspaceTelemetryState;
+  commandInput: string;
+  terminalRunning: boolean;
+  terminalLines: readonly TerminalLine[];
+  filteredNotes: readonly { note: AiNote; score: number }[];
+  noteQuery: string;
+  newTitle: string;
+  newContent: string;
+  newLayer: AiNote["layer"];
+  registerIframe?: AuraWindowContextValue["registerIframe"];
+  onDismissMcpResult: () => void;
+  onSelectSubdomain: (entry: SubdomainEntry | null) => void;
+  onProbeSubdomains: () => void;
+  onRunHealthProbe: (appId: DesktopAppId) => void;
+  onInvokeMcpTool: (
+    appId: DesktopAppId,
+    toolName: string,
+    endpoint: string,
+    sampleArgs: Record<string, string | number | boolean>,
+  ) => void;
+  onOpenApp: (id: DesktopAppId) => void;
+  onCloseApp: (id: DesktopAppId) => void;
+  onFocusWindow: (id: DesktopAppId) => void;
+  onMinimizeWindow: (id: DesktopAppId) => void;
+  onToggleMaximizeWindow: (id: DesktopAppId) => void;
+  onSnapWindow: (id: DesktopAppId, side: "split-left" | "split-right") => void;
+  onCenterWindow: (id: DesktopAppId) => void;
+  onReloadWindow: (id: DesktopAppId, targetKey: string) => void;
+  onPositionWindow: (id: DesktopAppId, x: number, y: number) => void;
+  onSizeWindow: (id: DesktopAppId, width: number, height: number) => void;
+  onBumpFrameKey: (key: string) => void;
+  onSelectWindowTab: (id: DesktopAppId, tab: WindowTab) => void;
+  onSwitchToMcpTab: (id: DesktopAppId) => void;
+  onReloadAssistant: () => void;
+  onOpenConnectAi: () => void;
+  onInvokeEveContextGet: () => void;
+  onRunCameraVisionMcp: (args: Record<string, string | number | boolean>) => void;
+  onSyncGspace: () => void;
+  onSetCommandInput: (value: string) => void;
+  onRunTerminalCommand: (cmd: string) => void;
+  onSetNoteQuery: (value: string) => void;
+  onSetNewLayer: (value: AiNote["layer"]) => void;
+  onSetNewTitle: (value: string) => void;
+  onSetNewContent: (value: string) => void;
+  onAddNote: (e: React.FormEvent) => void;
+  onDeleteNote: (id: string) => void;
+  onSetLanguage: (lang: Language) => void;
+}
+
+const DesktopWindowItem = memo(function DesktopWindowItem({
+  win,
+  standalone,
+  isActive,
+  lang,
+  dir,
+  activeTab,
+  mcpVisited,
+  iframeReloadKey,
+  subdomainReloadKey,
+  mcpCalling,
+  appMcpCallResult,
+  healthProbes,
+  probingHealth,
+  selectedSubdomain,
+  subdomainsSession,
+  eveSession,
+  userAiConfig,
+  syncingGspace,
+  gspaceTelemetry,
+  commandInput,
+  terminalRunning,
+  terminalLines,
+  filteredNotes,
+  noteQuery,
+  newTitle,
+  newContent,
+  newLayer,
+  registerIframe,
+  onDismissMcpResult,
+  onSelectSubdomain,
+  onProbeSubdomains,
+  onRunHealthProbe,
+  onInvokeMcpTool,
+  onOpenApp,
+  onCloseApp,
+  onFocusWindow,
+  onMinimizeWindow,
+  onToggleMaximizeWindow,
+  onSnapWindow,
+  onCenterWindow,
+  onReloadWindow,
+  onPositionWindow,
+  onSizeWindow,
+  onBumpFrameKey,
+  onSelectWindowTab,
+  onSwitchToMcpTab,
+  onReloadAssistant,
+  onOpenConnectAi,
+  onInvokeEveContextGet,
+  onRunCameraVisionMcp,
+  onSyncGspace,
+  onSetCommandInput,
+  onRunTerminalCommand,
+  onSetNoteQuery,
+  onSetNewLayer,
+  onSetNewTitle,
+  onSetNewContent,
+  onAddNote,
+  onDeleteNote,
+  onSetLanguage,
+}: DesktopWindowItemProps) {
+  const copy = COPY[lang];
+  const activeApp = win.id;
+  const appSpec = MCP_APPS_CATALOG[activeApp];
+  const primaryProvider = ECOSYSTEM_PROVIDERS[appSpec.primaryEcosystem];
+  const secondaryProvider = ECOSYSTEM_PROVIDERS[appSpec.secondaryEcosystem];
+  const coreApp = isCoreAuraAppId(activeApp) ? AURA_APPS[activeApp] : null;
+  const isIframeCoreApp = coreApp?.kind === "iframe";
+
+  const isCustomCoreApp =
+    activeApp === "notes" ||
+    activeApp === "subdomains" ||
+    (activeApp === "code" && standalone);
+
+  const inSubdomainPreview = activeApp === "subdomains" && selectedSubdomain !== null;
+  const externalAppUrl = isIframeCoreApp
+    ? coreApp.href
+    : appSpec.href.startsWith("http")
+      ? appSpec.href
+      : null;
+  const embedIframeUrl = isIframeCoreApp
+    ? (coreApp.embedUrl ?? buildAuraEmbedUrl(coreApp.href))
+    : externalAppUrl && appSpec.embeddable !== false
+      ? buildAuraEmbedUrl(externalAppUrl)
+      : null;
+  const activeTargetUrl = inSubdomainPreview
+    ? resolveSubdomainHref(selectedSubdomain.id)
+    : externalAppUrl;
+  const activeEmbeddable = inSubdomainPreview
+    ? selectedSubdomain.embeddable
+    : isIframeCoreApp || appSpec.embeddable !== false;
+  const showModeTabs = Boolean(externalAppUrl) && activeApp !== "subdomains";
+  const eveVisible = activeApp === "assistant" && activeTab === "live";
+  const hasIframe =
+    activeTab === "live" &&
+    activeApp !== "camera" &&
+    activeEmbeddable &&
+    (Boolean(embedIframeUrl) || activeApp === "assistant");
+
+  const title = inSubdomainPreview
+    ? selectedSubdomain.locales[lang].name
+    : activeApp === "code" && standalone
+      ? copy.terminal.title
+      : activeApp === "notes"
+        ? copy.notes.title
+        : activeApp === "subdomains"
+          ? copy.subdomains.title
+          : activeApp === "gspace"
+            ? copy.gspace.title
+            : appSpec.locales[lang].windowTitle;
+
+  const subtitle = inSubdomainPreview
+    ? `${selectedSubdomain.host} · ${selectedSubdomain.locales[lang].tagline}`
+    : activeApp === "code" && standalone
+      ? copy.terminal.subtitle
+      : activeApp === "notes"
+        ? copy.notes.subtitle
+        : activeApp === "subdomains"
+          ? copy.subdomains.subtitle
+          : activeApp === "gspace"
+            ? copy.gspace.subtitle
+            : appSpec.locales[lang].subtitle;
+
+  const titleIconId = inSubdomainPreview ? selectedSubdomain.id : activeApp;
+
+  const renderSecureLaunchCard = (opts: {
+    testId: string;
+    iconId: string;
+    heading: string;
+    subline: string;
+    href: string;
+    btnTestId?: string;
+    btnLabel: string;
+    descPrefix: string;
+    policyCode: string;
+    descSuffix: string;
+  }) => {
+    const [gStart, gEnd] = APP_GRADIENTS[opts.iconId] ?? ["#0A84FF", "#00C4B4"];
+    return (
+      <div
+        data-testid={opts.testId}
+        className="overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-white/[0.06] via-[#0e1322] to-white/[0.03] p-6 shadow-[0_18px_50px_rgba(0,0,0,0.45)] space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <span
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] border border-white/20 shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
+              style={{ background: `linear-gradient(135deg, ${gStart}40, ${gEnd}28)` }}
+            >
+              <SubdomainIcon id={opts.iconId} scope="preview" className="h-8 w-8" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-sans text-base font-semibold tracking-tight text-white">
+                  {opts.heading}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/15 px-2.5 py-0.5 font-sans text-[10px] font-medium text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                  {copy.axiomReset.statusReady}
+                </span>
+              </div>
+              <p className="mt-1 font-sans text-xs text-white/70">{opts.subline}</p>
+            </div>
+          </div>
+          <DeferredNewTabLink
+            href={opts.href}
+            data-testid={opts.btnTestId}
+            className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-gradient-to-r from-[#0A84FF] to-[#00C4B4] px-5 py-2.5 font-sans text-xs font-semibold text-white shadow-[0_8px_24px_rgba(10,132,255,0.35)] transition-colors hover:brightness-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+          >
+            {opts.btnLabel}
+            <ExternalLink className="h-3.5 w-3.5" />
+          </DeferredNewTabLink>
+        </div>
+        <p className="font-sans text-xs leading-relaxed text-white/65">
+          {opts.descPrefix}{" "}
+          <code className="rounded-md bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-cyan-200">
+            {opts.policyCode}
+          </code>
+          {opts.descSuffix}
+        </p>
+      </div>
+    );
+  };
+
+  const headerLeftExtra = inSubdomainPreview ? (
+    <button
+      type="button"
+      data-testid="subdomain-back-btn"
+      onClick={() => onSelectSubdomain(null)}
+      className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+    >
+      <ArrowLeft className="h-3 w-3" />
+      {copy.subdomains.backToDirectory}
+    </button>
+  ) : null;
+
+  const headerRightExtra = (
+    <>
+      {standalone &&
+        (activeApp === "camera" ? (
+          <a
+            href="https://axiomid.app"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            AuraOS Desktop
+          </a>
+        ) : (
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            AuraOS Desktop
+          </Link>
+        ))}
+      {activeApp === "notes" && !standalone && (
+        <a
+          href="/memory"
+          className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-purple-400/30 bg-purple-500/10 px-2 py-1 font-mono text-[10px] text-purple-200 hover:bg-purple-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        >
+          {copy.openFullPage}
+        </a>
+      )}
+    </>
+  );
+
+  const iframeKey = `${activeApp}-${win.reloadKey}-${iframeReloadKey}`;
+
+  const windowBody = (
+    <>
+      {(activeTargetUrl || showModeTabs) && (
+        <WindowAddressBar
+          appId={activeApp}
+          reloadTargetKey={inSubdomainPreview ? selectedSubdomain.id : activeApp}
+          activeTargetUrl={activeTargetUrl}
+          activeEmbeddable={activeEmbeddable}
+          showModeTabs={showModeTabs}
+          activeTab={activeTab}
+          copyUrlLabel={copy.windowChrome.copyUrl}
+          copiedLabel={copy.windowChrome.copied}
+          reloadFrameLabel={copy.windowChrome.reloadFrame}
+          openNewTabLabel={SPLASH_COPY[lang].openNewTab}
+          tabLiveLabel={copy.windowChrome.tabLive}
+          tabMcpLabel={copy.windowChrome.tabMcp}
+          tabHealthLabel={copy.windowChrome.tabHealth}
+          onReloadFrame={onBumpFrameKey}
+          onSelectTab={onSelectWindowTab}
+        />
+      )}
+
+      <div
+        className={
+          hasIframe
+            ? "flex-1 min-h-0 flex flex-col overflow-hidden p-2 sm:p-2.5 gap-2"
+            : "flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4"
+        }
+      >
+        {appMcpCallResult && (
+          <div
+            data-testid="mcp-jsonrpc-output"
+            className="rounded-xl border border-cyan-400/30 bg-black/80 p-3 font-mono text-[11px] space-y-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                    appMcpCallResult.ok
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "bg-rose-500/20 text-rose-300"
+                  }`}
+                >
+                  {appMcpCallResult.ok
+                    ? `JSON-RPC 2.0 OK (${appMcpCallResult.status})`
+                    : `ERR (${appMcpCallResult.status})`}
+                </span>
+                <span className="text-cyan-300 font-semibold">{appMcpCallResult.toolName}</span>
+                <span className="text-white/50">
+                  {appMcpCallResult.endpoint} · {appMcpCallResult.latencyMs}ms
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onDismissMcpResult}
+                className="rounded border border-white/10 px-2 py-0.5 text-[10px] text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                Dismiss
+              </button>
+            </div>
+            <pre className="max-h-40 overflow-x-auto whitespace-pre-wrap break-all text-[10px] text-slate-300">
+              {appMcpCallResult.envelope}
+            </pre>
+          </div>
+        )}
+
+        {activeApp === "code" && standalone && activeTab === "mcp" && (
+          <>
+            <div className="flex flex-wrap gap-1.5">
+              {(["help", "status", "truth-check", "evals", "sandbox", "memory", "pai", "clear"] as const).map(
+                (preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    disabled={terminalRunning}
+                    onClick={() => onRunTerminalCommand(preset)}
+                    className="rounded-lg border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                  >
+                    {preset}
+                  </button>
+                ),
+              )}
+            </div>
+
+            <div
+              role="log"
+              aria-live="polite"
+              className="min-h-[180px] max-h-[260px] overflow-y-auto rounded-xl border border-white/10 bg-black/70 p-3 font-mono text-[11px] space-y-1"
+            >
+              {terminalLines.map((line) => (
+                <div
+                  key={line.id}
+                  className={
+                    line.kind === "cmd"
+                      ? "text-cyan-300 font-semibold"
+                      : line.kind === "ok"
+                        ? "text-emerald-300"
+                        : line.kind === "err"
+                          ? "text-rose-300"
+                          : "text-white/75"
+                  }
+                >
+                  {line.id === "init" ? copy.terminal.welcome : line.text}
+                </div>
+              ))}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onRunTerminalCommand(commandInput);
+              }}
+              className="flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={commandInput}
+                onChange={(e) => onSetCommandInput(e.target.value)}
+                placeholder={copy.terminal.promptPlaceholder}
+                aria-label="Harness terminal command"
+                className="flex-1 rounded-xl border border-white/15 bg-black/50 px-3 py-2 font-mono text-xs text-white placeholder:text-white/35 focus:border-cyan-400/60 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={terminalRunning}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/20 px-3.5 py-2 font-mono text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                <Play className="h-3.5 w-3.5" />
+                {copy.terminal.run}
+              </button>
+            </form>
+
+            <div>
+              <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-white/50">
+                {copy.terminal.evalsLabel}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {copy.terminal.suites.map((suite) => (
+                  <div key={suite.title} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                    <div className="font-mono text-xs font-semibold text-amber-300">{suite.title}</div>
+                    <div className="mt-1 font-mono text-[10px] text-white/60">{suite.desc}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {activeApp === "notes" && activeTab === "mcp" && (
+          <>
+            <div className="relative">
+              <Search className="pointer-events-none absolute start-3 top-2.5 h-3.5 w-3.5 text-white/55" />
+              <input
+                type="search"
+                value={noteQuery}
+                onChange={(e) => onSetNoteQuery(e.target.value)}
+                placeholder={copy.notes.searchPlaceholder}
+                aria-label={copy.notes.searchPlaceholder}
+                className="w-full rounded-xl border border-white/15 bg-black/50 ps-9 pe-3 py-2 font-mono text-xs text-white placeholder:text-white/45 focus:border-purple-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+              />
+            </div>
+
+            <form onSubmit={onAddNote} className="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-2">
+              <div className="flex flex-wrap gap-2">
+                <select
+                  value={newLayer}
+                  onChange={(e) => onSetNewLayer(e.target.value as AiNote["layer"])}
+                  aria-label="Memory layer"
+                  className="rounded-lg border border-white/15 bg-black/70 px-2.5 py-1.5 font-mono text-xs text-purple-200 focus:outline-none"
+                >
+                  {(["L1", "L2", "L3", "L4", "L5", "L6", "L7"] as const).map((layer) => (
+                    <option key={layer} value={layer}>
+                      {layer}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={newTitle}
+                  onChange={(e) => onSetNewTitle(e.target.value)}
+                  placeholder={copy.notes.newTitlePlaceholder}
+                  className="flex-1 min-w-[180px] rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 font-mono text-xs text-white placeholder:text-white/40 focus:border-purple-400/60 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1 rounded-lg border border-purple-400/40 bg-purple-500/20 px-3 py-1.5 font-mono text-xs font-semibold text-purple-200 hover:bg-purple-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {copy.notes.addNote}
+                </button>
+              </div>
+              <textarea
+                rows={2}
+                value={newContent}
+                onChange={(e) => onSetNewContent(e.target.value)}
+                placeholder={copy.notes.newBodyPlaceholder}
+                className="w-full rounded-lg border border-white/15 bg-black/50 px-3 py-2 font-mono text-xs text-white placeholder:text-white/40 focus:border-purple-400/60 focus:outline-none"
+              />
+            </form>
+
+            <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
+              <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-purple-300">
+                <Database className="h-3.5 w-3.5" />
+                <span>{copy.notes.graphTitle}</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {["L1 Episodic", "L2 Working", "L3 Semantic", "L4 Procedural", "L5 Vector", "L6 Graph", "L7 TrustChain"].map(
+                  (node) => (
+                    <span
+                      key={node}
+                      className="rounded-md border border-purple-400/20 bg-purple-500/10 px-2 py-0.5 font-mono text-[10px] text-purple-200"
+                    >
+                      {node}
+                    </span>
+                  ),
+                )}
+              </div>
+            </div>
+
+            {filteredNotes.length === 0 ? (
+              <div className="rounded-xl border border-white/10 bg-black/40 p-4 text-center font-mono text-xs text-white/50">
+                {copy.notes.empty}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-2">
+                {filteredNotes.map(({ note, score }) => (
+                  <article
+                    key={note.id}
+                    className="rounded-xl border border-white/10 bg-black/45 p-3 flex items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded border border-purple-400/30 bg-purple-500/15 px-1.5 py-0.5 font-mono text-[10px] text-purple-200">
+                          {note.layer}
+                        </span>
+                        <h3 className="font-mono text-xs font-semibold text-white">{note.title}</h3>
+                        {noteQuery.trim() && (
+                          <span className="font-mono text-[10px] text-emerald-300">
+                            {copy.notes.matchLabel}: {score}%
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-mono text-[11px] text-white/70">{note.content}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteNote(note.id)}
+                      aria-label={`Delete ${note.title}`}
+                      className="rounded-lg p-1.5 text-white/40 hover:bg-rose-500/15 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {activeApp === "gspace" && activeTab === "mcp" && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={syncingGspace}
+                  onClick={onSyncGspace}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/20 px-3 py-2 font-mono text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${syncingGspace ? "animate-spin" : ""}`} />
+                  {syncingGspace ? copy.gspace.syncing : copy.gspace.syncBtn}
+                </button>
+                <a
+                  href={resolveSubdomainHref("gspace")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3 py-2 font-mono text-xs text-emerald-200 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                  {copy.gspace.openPortal}
+                </a>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onOpenApp("code")}
+                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                >
+                  <Terminal className="h-3.5 w-3.5" />
+                  Harness
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenApp("notes")}
+                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                >
+                  <NotebookPen className="h-3.5 w-3.5" />
+                  Memory
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenApp("subdomains")}
+                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  Subdomains
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-xl border border-cyan-400/20 bg-cyan-500/5 p-3">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-white/55">
+                  {copy.gspace.attentionLabel}
+                </div>
+                <div className="mt-1 font-mono text-lg font-bold text-cyan-300 tabular-nums">
+                  {gspaceTelemetry.attention !== null ? `${gspaceTelemetry.attention}%` : "—"}
+                </div>
+              </div>
+              <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/5 p-3">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-white/55">
+                  {copy.gspace.consciousnessLabel}
+                </div>
+                <div className="mt-1 font-mono text-lg font-bold text-emerald-300">
+                  {gspaceTelemetry.consciousness ?? (syncingGspace ? copy.gspace.syncing : "—")}
+                </div>
+              </div>
+              <div className="rounded-xl border border-indigo-400/20 bg-indigo-500/5 p-3">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-white/55">
+                  {copy.gspace.peersLabel}
+                </div>
+                <div className="mt-1 font-mono text-lg font-bold text-indigo-300 tabular-nums">
+                  {gspaceTelemetry.activeAgents !== null
+                    ? `${gspaceTelemetry.activeAgents} live probes`
+                    : "—"}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-cyan-300/80">
+                {copy.gspace.channelsTitle}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {copy.gspace.channels.map((ch) => (
+                  <div
+                    key={ch.layer}
+                    className="rounded-xl border border-white/10 bg-black/45 p-3 space-y-1 hover:border-cyan-400/30 transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded border border-cyan-400/25 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] text-cyan-300">
+                        {ch.layer}
+                      </span>
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                    </div>
+                    <div className="font-mono text-xs font-bold text-white">{ch.name}</div>
+                    <div className="font-mono text-[10px] text-white/60">{ch.detail}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {activeApp === "subdomains" && (
+          <>
+            {selectedSubdomain && (
+              <div data-testid={`subdomain-live-view-${selectedSubdomain.id}`} className="space-y-3">
+                {selectedSubdomain.embeddable ? (
+                  <DeferredSubdomainIframe
+                    key={subdomainReloadKey}
+                    subdomainId={selectedSubdomain.id}
+                    src={resolveSubdomainHref(selectedSubdomain.id)}
+                    title={selectedSubdomain.locales[lang].name}
+                    allow={selectedSubdomain.id === "camera" ? "camera; microphone; clipboard-write" : undefined}
+                    openingLabel={SPLASH_COPY[lang].opening}
+                    readyHint={SPLASH_COPY[lang].readyHint}
+                  />
+                ) : (
+                  renderSecureLaunchCard({
+                    testId: `secure-launch-panel-${selectedSubdomain.id}`,
+                    iconId: selectedSubdomain.id,
+                    heading: selectedSubdomain.locales[lang].name,
+                    subline: `${selectedSubdomain.host} · ${selectedSubdomain.locales[lang].tagline}`,
+                    href: resolveSubdomainHref(selectedSubdomain.id),
+                    btnLabel: copy.windowChrome.launchSecureBtn,
+                    descPrefix: copy.axiomReset.descriptionPrefix,
+                    policyCode:
+                      selectedSubdomain.id === "reset"
+                        ? "X-Frame-Options: SAMEORIGIN"
+                        : "X-Frame-Options: DENY / Access",
+                    descSuffix: copy.axiomReset.descriptionSuffix,
+                  })
+                )}
+              </div>
+            )}
+            <div hidden={Boolean(selectedSubdomain)} className={selectedSubdomain ? "hidden" : ""}>
+              <SubdomainsExplorerPanel
+                session={subdomainsSession}
+                lang={lang}
+                copy={copy.subdomains}
+                probingHealth={probingHealth}
+                healthProbes={healthProbes}
+                onProbeAll={onProbeSubdomains}
+                onOpenApp={onOpenApp}
+                onSelectSubdomain={onSelectSubdomain}
+              />
+            </div>
+          </>
+        )}
+
+        {activeApp === "camera" && activeTab === "live" && (
+          <AiCameraStudioPanel
+            lang={lang}
+            isMinimized={win.minimized}
+            onRunVisionMcp={onRunCameraVisionMcp}
+          />
+        )}
+
+        {!isCustomCoreApp &&
+          activeApp !== "assistant" &&
+          activeApp !== "camera" &&
+          externalAppUrl &&
+          (activeEmbeddable && embedIframeUrl ? (
+            <div
+              hidden={activeTab !== "live"}
+              aria-hidden={activeTab !== "live"}
+              className={activeTab === "live" ? "flex flex-1 min-h-0 flex-col gap-2" : "hidden"}
+            >
+              {activeApp === "gspace" && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/25 bg-black/50 px-3 py-2 font-mono text-[11px] shrink-0">
+                  <span className={gspaceTelemetry.error ? "text-amber-200" : "text-cyan-200"}>
+                    {copy.gspace.attentionLabel}:{" "}
+                    <strong className="tabular-nums">
+                      {gspaceTelemetry.attention !== null ? `${gspaceTelemetry.attention}%` : "—"}
+                    </strong>{" "}
+                    · {gspaceTelemetry.consciousness ?? (syncingGspace ? copy.gspace.syncing : "—")}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={syncingGspace}
+                    onClick={onSyncGspace}
+                    className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/20 px-2.5 py-1 text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50"
+                  >
+                    {syncingGspace ? copy.gspace.syncing : copy.gspace.syncBtn}
+                  </button>
+                </div>
+              )}
+              <LiveIframePane
+                key={iframeKey}
+                appId={activeApp}
+                embedIframeUrl={embedIframeUrl}
+                title={appSpec.locales[lang].windowTitle}
+                appName={appSpec.locales[lang].name}
+                appSubtitle={appSpec.locales[lang].subtitle}
+                openingLabel={SPLASH_COPY[lang].opening}
+                readyHint={SPLASH_COPY[lang].readyHint}
+                openNewTabLabel={SPLASH_COPY[lang].openNewTab}
+                activeTargetUrl={activeTargetUrl}
+                showMcpButton={!isCustomCoreApp}
+                onSwitchToMcp={onSwitchToMcpTab}
+                registerIframe={registerIframe}
+              />
+            </div>
+          ) : activeTab === "live" ? (
+            renderSecureLaunchCard({
+              testId: `secure-launch-panel-${activeApp}`,
+              iconId: activeApp,
+              heading: appSpec.locales[lang].name,
+              subline: appSpec.locales[lang].subtitle,
+              href: externalAppUrl,
+              btnLabel: copy.windowChrome.launchSecureBtn,
+              descPrefix: copy.axiomReset.descriptionPrefix,
+              policyCode: "X-Frame-Options: SAMEORIGIN",
+              descSuffix: copy.axiomReset.descriptionSuffix,
+            })
+          ) : null)}
+
+        {activeTab === "health" && (
+          <div data-testid="edge-health-panel" className="space-y-3 [contain:layout_style]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/25 bg-black/50 p-3.5">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 font-mono text-xs font-bold text-white">
+                  <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                  <span>{copy.windowChrome.healthTitle}</span>
+                </div>
+                <div className="font-mono text-[10px] text-cyan-300/80">
+                  {activeEmbeddable ? copy.windowChrome.embeddablePolicy : copy.windowChrome.secureTabPolicy}
+                </div>
+              </div>
+              <button
+                type="button"
+                data-testid="run-health-probe-btn"
+                disabled={probingHealth}
+                onClick={() => onRunHealthProbe(activeApp)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/20 px-3 py-1.5 font-mono text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              >
+                <Activity className="h-3.5 w-3.5" />
+                {probingHealth ? copy.windowChrome.probingHealth : copy.windowChrome.runHealthProbe}
+              </button>
+            </div>
+
+            {healthProbes.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {healthProbes.map((p) => (
+                  <div
+                    key={p.endpoint}
+                    className="flex items-center justify-between rounded-xl border border-white/10 bg-black/45 px-3 py-2 font-mono text-[11px]"
+                  >
+                    <span className="text-white/85">{p.endpoint}</span>
+                    <span
+                      className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                        p.ok ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"
+                      }`}
+                    >
+                      HTTP {p.status} · {p.latencyMs}ms
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 font-mono text-[11px] space-y-1">
+                <span className={`inline-block rounded border px-2 py-0.5 text-[10px] font-semibold ${primaryProvider.accentBorder} ${primaryProvider.accentBg} ${primaryProvider.accentText}`}>
+                  {primaryProvider.badge}
+                </span>
+                <div className="text-white/70">{primaryProvider.stackLabel}</div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 font-mono text-[11px] space-y-1">
+                <span className={`inline-block rounded border px-2 py-0.5 text-[10px] font-semibold ${secondaryProvider.accentBorder} ${secondaryProvider.accentBg} ${secondaryProvider.accentText}`}>
+                  {secondaryProvider.badge}
+                </span>
+                <div className="text-white/70">{secondaryProvider.stackLabel}</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {!isCustomCoreApp && (mcpVisited || activeTab === "mcp") && (
+          <McpAppStudioPanel
+            appId={activeApp}
+            lang={lang}
+            visible={activeTab === "mcp"}
+            mcpCalling={mcpCalling}
+            onInvokeTool={onInvokeMcpTool}
+            onSetLanguage={onSetLanguage}
+          />
+        )}
+
+        {activeApp === "assistant" && (
+          <EveAssistantPane
+            session={eveSession}
+            visible={eveVisible}
+            userAiConfig={userAiConfig}
+            copy={copy.eve}
+            openingLabel={SPLASH_COPY[lang].opening}
+            readyHint={SPLASH_COPY[lang].readyHint}
+            mcpCalling={mcpCalling}
+            reloadKey={win.reloadKey + iframeReloadKey}
+            onOpenConnectAi={onOpenConnectAi}
+            onReload={onReloadAssistant}
+            onInvokeContextGet={onInvokeEveContextGet}
+            registerIframe={registerIframe}
+          />
+        )}
+      </div>
+
+      <McpAppBottomToolbar
+        appId={activeApp}
+        mcpCalling={mcpCalling}
+        onInvokeTool={onInvokeMcpTool}
+      />
+    </>
+  );
+
+  if (standalone) {
+    return (
+      <section
+        dir={dir}
+        role="region"
+        aria-label={title}
+        data-testid={`desktop-window-${activeApp}`}
+        className="mx-auto flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#0b0d15] shadow-[0_24px_70px_rgba(0,0,0,0.85)]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/50 px-4 py-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {headerLeftExtra}
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-cyan-500/10">
+              <SubdomainIcon id={titleIconId} scope="window" className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="truncate font-mono text-xs font-bold text-white">{title}</h2>
+              <p className="truncate font-mono text-[10px] text-white/50">{subtitle}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">{headerRightExtra}</div>
+        </div>
+        {windowBody}
+      </section>
+    );
+  }
+
+  return (
+    <AuraWindowSlot
+      appId={activeApp}
+      reloadKeyTarget={inSubdomainPreview ? selectedSubdomain.id : activeApp}
+      iconId={titleIconId}
+      title={title}
+      subtitle={subtitle}
+      lang={lang}
+      dir={dir}
+      mode={win.mode}
+      minimized={win.minimized}
+      isActive={isActive}
+      zIndex={win.zIndex}
+      position={win.position}
+      size={win.size}
+      externalUrl={activeTargetUrl}
+      hasIframe={hasIframe}
+      headerLeftExtra={headerLeftExtra}
+      headerRightExtra={headerRightExtra}
+      onFocusApp={onFocusWindow}
+      onCloseApp={onCloseApp}
+      onMinimizeApp={onMinimizeWindow}
+      onToggleMaximizeApp={onToggleMaximizeWindow}
+      onSnapApp={onSnapWindow}
+      onCenterApp={onCenterWindow}
+      onReloadApp={hasIframe ? onReloadWindow : undefined}
+      onPositionApp={onPositionWindow}
+      onSizeApp={onSizeWindow}
+    >
+      {windowBody}
+    </AuraWindowSlot>
   );
 });
 
@@ -2850,6 +3881,40 @@ function DesktopWindowManagerInner({
     [invokeMcpTool],
   );
 
+  const handleDismissMcpResult = useCallback(() => {
+    setMcpCallResult(null);
+  }, []);
+
+  const handleSyncGspace = useCallback(() => {
+    void syncGspaceTelemetry();
+  }, [syncGspaceTelemetry]);
+
+  const handleRunHealthProbeForWindow = useCallback(
+    (appId: DesktopAppId) => {
+      void runHealthProbe(appId);
+    },
+    [runHealthProbe],
+  );
+
+  const handleRunTerminalForWindow = useCallback(
+    (cmd: string) => {
+      void runTerminalCommand(cmd);
+    },
+    [runTerminalCommand],
+  );
+
+  const handleInvokeMcpForWindow = useCallback(
+    (
+      appId: DesktopAppId,
+      toolName: string,
+      endpoint: string,
+      sampleArgs: Record<string, string | number | boolean>,
+    ) => {
+      void invokeMcpTool(appId, toolName, endpoint, sampleArgs);
+    },
+    [invokeMcpTool],
+  );
+
   const windowsToRender: AuraWindowState[] = standalone
     ? standaloneApp
       ? [
@@ -2867,866 +3932,83 @@ function DesktopWindowManagerInner({
 
   if (windowsToRender.length === 0) return null;
 
-  const renderSecureLaunchCard = (opts: {
-    testId: string;
-    iconId: string;
-    heading: string;
-    subline: string;
-    href: string;
-    btnTestId?: string;
-    btnLabel: string;
-    descPrefix: string;
-    policyCode: string;
-    descSuffix: string;
-  }) => {
-    const [gStart, gEnd] = APP_GRADIENTS[opts.iconId] ?? ["#0A84FF", "#00C4B4"];
-    return (
-      <div
-        data-testid={opts.testId}
-        className="overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-white/[0.06] via-[#0e1322]/95 to-white/[0.03] p-6 shadow-[0_18px_50px_rgba(0,0,0,0.45)] ring-1 ring-inset ring-white/[0.06] space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <span
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] border border-white/20 shadow-[0_10px_28px_rgba(0,0,0,0.45)] ring-1 ring-inset ring-white/20"
-              style={{ background: `linear-gradient(135deg, ${gStart}40, ${gEnd}28)` }}
-            >
-              <SubdomainIcon id={opts.iconId} scope="preview" className="h-8 w-8" />
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-sans text-base font-semibold tracking-tight text-white">
-                  {opts.heading}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/15 px-2.5 py-0.5 font-sans text-[10px] font-medium text-emerald-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                  {copy.axiomReset.statusReady}
-                </span>
-              </div>
-              <p className="mt-1 font-sans text-xs text-white/70">{opts.subline}</p>
-            </div>
-          </div>
-          <DeferredNewTabLink
-            href={opts.href}
-            data-testid={opts.btnTestId}
-            className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-gradient-to-r from-[#0A84FF] to-[#00C4B4] px-5 py-2.5 font-sans text-xs font-semibold text-white shadow-[0_8px_24px_rgba(10,132,255,0.35)] transition-all hover:brightness-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
-          >
-            {opts.btnLabel}
-            <ExternalLink className="h-3.5 w-3.5" />
-          </DeferredNewTabLink>
-        </div>
-        <p className="font-sans text-xs leading-relaxed text-white/65">
-          {opts.descPrefix}{" "}
-          <code className="rounded-md bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-cyan-200">
-            {opts.policyCode}
-          </code>
-          {opts.descSuffix}
-        </p>
-      </div>
-    );
-  };
-
-  const renderWindow = (win: AuraWindowState) => {
+  const renderWindowItem = (win: AuraWindowState) => {
     const activeApp = win.id;
     const isActive = standalone ? true : auraCtx?.activeWindowId === activeApp && !win.minimized;
-    const appSpec = MCP_APPS_CATALOG[activeApp];
-    const primaryProvider = ECOSYSTEM_PROVIDERS[appSpec.primaryEcosystem];
-    const secondaryProvider = ECOSYSTEM_PROVIDERS[appSpec.secondaryEcosystem];
-    const coreApp = isCoreAuraAppId(activeApp) ? AURA_APPS[activeApp] : null;
-    const isIframeCoreApp = coreApp?.kind === "iframe";
-
-    // The 3 native modals stay native; the 8 navigating icons (gspace, skills, mcp, earn, learn, settings, trading, agency) open as iframe windows
-    const isCustomCoreApp =
-      activeApp === "notes" ||
-      activeApp === "subdomains" ||
-      (activeApp === "code" && standalone);
-
     const activeTab: WindowTab = appTabs[activeApp] ?? getDefaultWindowTab(activeApp);
-    const inSubdomainPreview = activeApp === "subdomains" && selectedSubdomain !== null;
-    const externalAppUrl = isIframeCoreApp
-      ? coreApp.href
-      : appSpec.href.startsWith("http")
-        ? appSpec.href
-        : null;
-    const embedIframeUrl = isIframeCoreApp
-      ? (coreApp.embedUrl ?? buildAuraEmbedUrl(coreApp.href))
-      : externalAppUrl && appSpec.embeddable !== false
-        ? buildAuraEmbedUrl(externalAppUrl)
-        : null;
-    const activeTargetUrl = inSubdomainPreview
-      ? resolveSubdomainHref(selectedSubdomain.id)
-      : externalAppUrl;
-    const activeEmbeddable = inSubdomainPreview
-      ? selectedSubdomain.embeddable
-      : isIframeCoreApp || appSpec.embeddable !== false;
-    const showModeTabs = Boolean(externalAppUrl) && activeApp !== "subdomains";
-    const eveVisible = activeApp === "assistant" && activeTab === "live";
-    const hasIframe =
-      activeTab === "live" &&
-      activeApp !== "camera" &&
-      activeEmbeddable &&
-      (Boolean(embedIframeUrl) || activeApp === "assistant");
-
-    const title = inSubdomainPreview
-      ? selectedSubdomain.locales[lang].name
-      : activeApp === "code" && standalone
-        ? copy.terminal.title
-        : activeApp === "notes"
-          ? copy.notes.title
-          : activeApp === "subdomains"
-            ? copy.subdomains.title
-            : activeApp === "gspace"
-              ? copy.gspace.title
-              : appSpec.locales[lang].windowTitle;
-
-    const subtitle = inSubdomainPreview
-      ? `${selectedSubdomain.host} · ${selectedSubdomain.locales[lang].tagline}`
-      : activeApp === "code" && standalone
-        ? copy.terminal.subtitle
-        : activeApp === "notes"
-          ? copy.notes.subtitle
-          : activeApp === "subdomains"
-            ? copy.subdomains.subtitle
-            : activeApp === "gspace"
-              ? copy.gspace.subtitle
-              : appSpec.locales[lang].subtitle;
-
-    const titleIconId = inSubdomainPreview ? selectedSubdomain.id : activeApp;
-
-    const headerLeftExtra = inSubdomainPreview ? (
-      <button
-        type="button"
-        data-testid="subdomain-back-btn"
-        onClick={() => setSelectedSubdomain(null)}
-        className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-      >
-        <ArrowLeft className="h-3 w-3" />
-        {copy.subdomains.backToDirectory}
-      </button>
-    ) : null;
-
-    const headerRightExtra = (
-      <>
-        {standalone && (
-          activeApp === "camera" ? (
-            <a
-              href="https://axiomid.app"
-              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              AuraOS Desktop
-            </a>
-          ) : (
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              AuraOS Desktop
-            </Link>
-          )
-        )}
-        {activeApp === "notes" && !standalone && (
-          <a
-            href="/memory"
-            className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-purple-400/30 bg-purple-500/10 px-2 py-1 font-mono text-[10px] text-purple-200 hover:bg-purple-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-          >
-            {copy.openFullPage}
-          </a>
-        )}
-      </>
-    );
-
-    const healthProbes = healthProbesByApp[activeApp] ?? [];
-    const iframeKey = `${activeApp}-${win.reloadKey}-${iframeReloadKeys[activeApp] ?? 0}`;
-
-    const windowBody = (
-      <>
-
-      {/* macOS Safari-style Compact Pill Address Bar + Segmented View Switcher */}
-      {(activeTargetUrl || showModeTabs) && (
-        <WindowAddressBar
-          appId={activeApp}
-          reloadTargetKey={inSubdomainPreview ? selectedSubdomain.id : activeApp}
-          activeTargetUrl={activeTargetUrl}
-          activeEmbeddable={activeEmbeddable}
-          showModeTabs={showModeTabs}
-          activeTab={activeTab}
-          copyUrlLabel={copy.windowChrome.copyUrl}
-          copiedLabel={copy.windowChrome.copied}
-          reloadFrameLabel={copy.windowChrome.reloadFrame}
-          openNewTabLabel={SPLASH_COPY[lang].openNewTab}
-          tabLiveLabel={copy.windowChrome.tabLive}
-          tabMcpLabel={copy.windowChrome.tabMcp}
-          tabHealthLabel={copy.windowChrome.tabHealth}
-          onReloadFrame={bumpFrameKey}
-          onSelectTab={handleSelectWindowTab}
-        />
-      )}
-
-      {/* App Body */}
-      <div
-        className={
-          hasIframe
-            ? "flex-1 min-h-0 flex flex-col overflow-hidden p-2 sm:p-2.5 gap-2"
-            : "flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4"
-        }
-      >
-        {mcpCallResult && mcpCallResult.appId === activeApp && (
-          <div
-            data-testid="mcp-jsonrpc-output"
-            className="rounded-xl border border-cyan-400/30 bg-black/80 p-3 font-mono text-[11px] space-y-2"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                    mcpCallResult.ok
-                      ? "bg-emerald-500/20 text-emerald-300"
-                      : "bg-rose-500/20 text-rose-300"
-                  }`}
-                >
-                  {mcpCallResult.ok ? `JSON-RPC 2.0 OK (${mcpCallResult.status})` : `ERR (${mcpCallResult.status})`}
-                </span>
-                <span className="text-cyan-300 font-semibold">{mcpCallResult.toolName}</span>
-                <span className="text-white/50">
-                  {mcpCallResult.endpoint} · {mcpCallResult.latencyMs}ms
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMcpCallResult(null)}
-                className="rounded border border-white/10 px-2 py-0.5 text-[10px] text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                Dismiss
-              </button>
-            </div>
-            <pre className="max-h-40 overflow-x-auto whitespace-pre-wrap break-all text-[10px] text-slate-300">
-              {mcpCallResult.envelope}
-            </pre>
-          </div>
-        )}
-
-        {/* Custom Core App: Standalone Harness Forge Shell (/harness) */}
-        {activeApp === "code" && standalone && activeTab === "mcp" && (
-          <>
-            <div className="flex flex-wrap gap-1.5">
-              {(["help", "status", "truth-check", "evals", "sandbox", "memory", "pai", "clear"] as const).map(
-                (preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    disabled={terminalRunning}
-                    onClick={() => void runTerminalCommand(preset)}
-                    className="rounded-lg border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10px] text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                  >
-                    {preset}
-                  </button>
-                ),
-              )}
-            </div>
-
-            <div
-              role="log"
-              aria-live="polite"
-              className="min-h-[180px] max-h-[260px] overflow-y-auto rounded-xl border border-white/10 bg-black/70 p-3 font-mono text-[11px] space-y-1"
-            >
-              {terminalLines.map((line) => (
-                <div
-                  key={line.id}
-                  className={
-                    line.kind === "cmd"
-                      ? "text-cyan-300 font-semibold"
-                      : line.kind === "ok"
-                        ? "text-emerald-300"
-                        : line.kind === "err"
-                          ? "text-rose-300"
-                          : "text-white/75"
-                  }
-                >
-                  {line.id === "init" ? copy.terminal.welcome : line.text}
-                </div>
-              ))}
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void runTerminalCommand(commandInput);
-              }}
-              className="flex items-center gap-2"
-            >
-              <input
-                type="text"
-                value={commandInput}
-                onChange={(e) => setCommandInput(e.target.value)}
-                placeholder={copy.terminal.promptPlaceholder}
-                aria-label="Harness terminal command"
-                className="flex-1 rounded-xl border border-white/15 bg-black/50 px-3 py-2 font-mono text-xs text-white placeholder:text-white/35 focus:border-cyan-400/60 focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={terminalRunning}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/20 px-3.5 py-2 font-mono text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-              >
-                <Play className="h-3.5 w-3.5" />
-                {copy.terminal.run}
-              </button>
-            </form>
-
-            <div>
-              <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-white/50">
-                {copy.terminal.evalsLabel}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {copy.terminal.suites.map((suite) => (
-                  <div key={suite.title} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                    <div className="font-mono text-xs font-semibold text-amber-300">{suite.title}</div>
-                    <div className="mt-1 font-mono text-[10px] text-white/60">{suite.desc}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Custom Core App: AI Notes */}
-        {activeApp === "notes" && activeTab === "mcp" && (
-          <>
-            <div className="relative">
-              <Search className="pointer-events-none absolute start-3 top-2.5 h-3.5 w-3.5 text-white/55" />
-              <input
-                type="search"
-                value={noteQuery}
-                onChange={(e) => setNoteQuery(e.target.value)}
-                placeholder={copy.notes.searchPlaceholder}
-                aria-label={copy.notes.searchPlaceholder}
-                className="w-full rounded-xl border border-white/15 bg-black/50 ps-9 pe-3 py-2 font-mono text-xs text-white placeholder:text-white/45 focus:border-purple-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
-              />
-            </div>
-
-            <form onSubmit={handleAddNote} className="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-2">
-              <div className="flex flex-wrap gap-2">
-                <select
-                  value={newLayer}
-                  onChange={(e) => setNewLayer(e.target.value as AiNote["layer"])}
-                  aria-label="Memory layer"
-                  className="rounded-lg border border-white/15 bg-black/70 px-2.5 py-1.5 font-mono text-xs text-purple-200 focus:outline-none"
-                >
-                  {(["L1", "L2", "L3", "L4", "L5", "L6", "L7"] as const).map((layer) => (
-                    <option key={layer} value={layer}>
-                      {layer}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder={copy.notes.newTitlePlaceholder}
-                  className="flex-1 min-w-[180px] rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 font-mono text-xs text-white placeholder:text-white/40 focus:border-purple-400/60 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1 rounded-lg border border-purple-400/40 bg-purple-500/20 px-3 py-1.5 font-mono text-xs font-semibold text-purple-200 hover:bg-purple-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  {copy.notes.addNote}
-                </button>
-              </div>
-              <textarea
-                rows={2}
-                value={newContent}
-                onChange={(e) => setNewContent(e.target.value)}
-                placeholder={copy.notes.newBodyPlaceholder}
-                className="w-full rounded-lg border border-white/15 bg-black/50 px-3 py-2 font-mono text-xs text-white placeholder:text-white/40 focus:border-purple-400/60 focus:outline-none"
-              />
-            </form>
-
-            <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
-              <div className="mb-2 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-purple-300">
-                <Database className="h-3.5 w-3.5" />
-                <span>{copy.notes.graphTitle}</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {["L1 Episodic", "L2 Working", "L3 Semantic", "L4 Procedural", "L5 Vector", "L6 Graph", "L7 TrustChain"].map(
-                  (node) => (
-                    <span
-                      key={node}
-                      className="rounded-md border border-purple-400/20 bg-purple-500/10 px-2 py-0.5 font-mono text-[10px] text-purple-200"
-                    >
-                      {node}
-                    </span>
-                  ),
-                )}
-              </div>
-            </div>
-
-            {filteredNotes.length === 0 ? (
-              <div className="rounded-xl border border-white/10 bg-black/40 p-4 text-center font-mono text-xs text-white/50">
-                {copy.notes.empty}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-2">
-                {filteredNotes.map(({ note, score }) => (
-                  <article
-                    key={note.id}
-                    className="rounded-xl border border-white/10 bg-black/45 p-3 flex items-start justify-between gap-3"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded border border-purple-400/30 bg-purple-500/15 px-1.5 py-0.5 font-mono text-[10px] text-purple-200">
-                          {note.layer}
-                        </span>
-                        <h3 className="font-mono text-xs font-semibold text-white">{note.title}</h3>
-                        {noteQuery.trim() && (
-                          <span className="font-mono text-[10px] text-emerald-300">
-                            {copy.notes.matchLabel}: {score}%
-                          </span>
-                        )}
-                      </div>
-                      <p className="font-mono text-[11px] text-white/70">{note.content}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteNote(note.id)}
-                      aria-label={`Delete ${note.title}`}
-                      className="rounded-lg p-1.5 text-white/40 hover:bg-rose-500/15 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </article>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-
-        {/* Custom Core App: PAI Gspace */}
-        {activeApp === "gspace" && activeTab === "mcp" && (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={syncingGspace}
-                  onClick={() => void syncGspaceTelemetry()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/20 px-3 py-2 font-mono text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${syncingGspace ? "animate-spin" : ""}`} />
-                  {syncingGspace ? copy.gspace.syncing : copy.gspace.syncBtn}
-                </button>
-                <a
-                  href={resolveSubdomainHref("gspace")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3 py-2 font-mono text-xs text-emerald-200 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-                >
-                  <Globe className="h-3.5 w-3.5" />
-                  {copy.gspace.openPortal}
-                </a>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => openApp("code")}
-                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                >
-                  <Terminal className="h-3.5 w-3.5" />
-                  Harness
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openApp("notes")}
-                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                >
-                  <NotebookPen className="h-3.5 w-3.5" />
-                  Memory
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openApp("subdomains")}
-                  className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                >
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                  Subdomains
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="rounded-xl border border-cyan-400/20 bg-cyan-500/5 p-3">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-white/55">
-                  {copy.gspace.attentionLabel}
-                </div>
-                <div className="mt-1 font-mono text-lg font-bold text-cyan-300 tabular-nums">
-                  {gspaceTelemetry.attention !== null ? `${gspaceTelemetry.attention}%` : "—"}
-                </div>
-              </div>
-              <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/5 p-3">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-white/55">
-                  {copy.gspace.consciousnessLabel}
-                </div>
-                <div className="mt-1 font-mono text-lg font-bold text-emerald-300">
-                  {gspaceTelemetry.consciousness ?? (syncingGspace ? copy.gspace.syncing : "—")}
-                </div>
-              </div>
-              <div className="rounded-xl border border-indigo-400/20 bg-indigo-500/5 p-3">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-white/55">
-                  {copy.gspace.peersLabel}
-                </div>
-                <div className="mt-1 font-mono text-lg font-bold text-indigo-300 tabular-nums">
-                  {gspaceTelemetry.activeAgents !== null
-                    ? `${gspaceTelemetry.activeAgents} live probes`
-                    : "—"}
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-cyan-300/80">
-                {copy.gspace.channelsTitle}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {copy.gspace.channels.map((ch) => (
-                  <div
-                    key={ch.layer}
-                    className="rounded-xl border border-white/10 bg-black/45 p-3 space-y-1 hover:border-cyan-400/30 transition-colors"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded border border-cyan-400/25 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] text-cyan-300">
-                        {ch.layer}
-                      </span>
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                    </div>
-                    <div className="font-mono text-xs font-bold text-white">{ch.name}</div>
-                    <div className="font-mono text-[10px] text-white/60">{ch.detail}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Custom Core App: 26-Entry Subdomains Explorer (progressive Frame 0 + kept mounted on preview Back) */}
-        {activeApp === "subdomains" && (
-          <>
-            {selectedSubdomain && (
-              <div data-testid={`subdomain-live-view-${selectedSubdomain.id}`} className="space-y-3">
-                {selectedSubdomain.embeddable ? (
-                  <DeferredSubdomainIframe
-                    key={iframeReloadKeys[selectedSubdomain.id] ?? 0}
-                    subdomainId={selectedSubdomain.id}
-                    src={resolveSubdomainHref(selectedSubdomain.id)}
-                    title={selectedSubdomain.locales[lang].name}
-                    allow={selectedSubdomain.id === "camera" ? "camera; microphone; clipboard-write" : undefined}
-                    openingLabel={SPLASH_COPY[lang].opening}
-                    readyHint={SPLASH_COPY[lang].readyHint}
-                  />
-                ) : (
-                  renderSecureLaunchCard({
-                    testId: `secure-launch-panel-${selectedSubdomain.id}`,
-                    iconId: selectedSubdomain.id,
-                    heading: selectedSubdomain.locales[lang].name,
-                    subline: `${selectedSubdomain.host} · ${selectedSubdomain.locales[lang].tagline}`,
-                    href: resolveSubdomainHref(selectedSubdomain.id),
-                    btnLabel: copy.windowChrome.launchSecureBtn,
-                    descPrefix: copy.axiomReset.descriptionPrefix,
-                    policyCode: selectedSubdomain.id === "reset" ? "X-Frame-Options: SAMEORIGIN" : "X-Frame-Options: DENY / Access",
-                    descSuffix: copy.axiomReset.descriptionSuffix,
-                  })
-                )}
-              </div>
-            )}
-            <div hidden={Boolean(selectedSubdomain)} className={selectedSubdomain ? "hidden" : ""}>
-              <SubdomainsExplorerPanel
-                session={subdomainsSession}
-                lang={lang}
-                copy={copy.subdomains}
-                probingHealth={probingHealth}
-                healthProbes={healthProbes}
-                onProbeAll={handleProbeSubdomains}
-                onOpenApp={openApp}
-                onSelectSubdomain={setSelectedSubdomain}
-              />
-            </div>
-          </>
-        )}
-
-        {/* Custom Core App: Live AI Camera (Nano Banana Cam Liquid-Glass Design + Permission Guide) */}
-        {activeApp === "camera" && activeTab === "live" && (
-          <AiCameraStudioPanel
-            lang={lang}
-            isMinimized={win.minimized}
-            onRunVisionMcp={handleRunCameraVisionMcp}
-          />
-        )}
-
-        {/* Generic Live View for Embeddable Subdomain / Web Apps (stays mounted across tabs to avoid OOPIF teardown) */}
-        {!isCustomCoreApp &&
-          activeApp !== "assistant" &&
-          activeApp !== "camera" &&
-          externalAppUrl &&
-          (activeEmbeddable && embedIframeUrl ? (
-            <div
-              hidden={activeTab !== "live"}
-              aria-hidden={activeTab !== "live"}
-              className={activeTab === "live" ? "flex flex-1 min-h-0 flex-col gap-2" : "hidden"}
-            >
-              {activeApp === "gspace" && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/25 bg-black/50 px-3 py-2 font-mono text-[11px] shrink-0">
-                  <span className={gspaceTelemetry.error ? "text-amber-200" : "text-cyan-200"}>
-                    {copy.gspace.attentionLabel}:{" "}
-                    <strong className="tabular-nums">
-                      {gspaceTelemetry.attention !== null ? `${gspaceTelemetry.attention}%` : "—"}
-                    </strong>{" "}
-                    · {gspaceTelemetry.consciousness ?? (syncingGspace ? copy.gspace.syncing : "—")}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={syncingGspace}
-                    onClick={() => void syncGspaceTelemetry()}
-                    className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/20 px-2.5 py-1 text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50"
-                  >
-                    {syncingGspace ? copy.gspace.syncing : copy.gspace.syncBtn}
-                  </button>
-                </div>
-              )}
-              <LiveIframePane
-                key={iframeKey}
-                appId={activeApp}
-                embedIframeUrl={embedIframeUrl}
-                title={appSpec.locales[lang].windowTitle}
-                appName={appSpec.locales[lang].name}
-                appSubtitle={appSpec.locales[lang].subtitle}
-                openingLabel={SPLASH_COPY[lang].opening}
-                readyHint={SPLASH_COPY[lang].readyHint}
-                openNewTabLabel={SPLASH_COPY[lang].openNewTab}
-                activeTargetUrl={activeTargetUrl}
-                showMcpButton={!isCustomCoreApp}
-                onSwitchToMcp={handleSwitchToMcpTab}
-                registerIframe={auraCtx?.registerIframe}
-              />
-            </div>
-          ) : activeTab === "live" ? (
-            renderSecureLaunchCard({
-              testId: `secure-launch-panel-${activeApp}`,
-              iconId: activeApp,
-              heading: appSpec.locales[lang].name,
-              subline: appSpec.locales[lang].subtitle,
-              href: externalAppUrl,
-              btnLabel: copy.windowChrome.launchSecureBtn,
-              descPrefix: copy.axiomReset.descriptionPrefix,
-              policyCode: "X-Frame-Options: SAMEORIGIN",
-              descSuffix: copy.axiomReset.descriptionSuffix,
-            })
-          ) : null)}
-
-        {/* Edge Health Tab (for any app with live URL) */}
-        {activeTab === "health" && (
-          <div data-testid="edge-health-panel" className="space-y-3 [contain:layout_style]">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/25 bg-black/50 p-3.5">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 font-mono text-xs font-bold text-white">
-                  <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                  <span>{copy.windowChrome.healthTitle}</span>
-                </div>
-                <div className="font-mono text-[10px] text-cyan-300/80">
-                  {activeEmbeddable ? copy.windowChrome.embeddablePolicy : copy.windowChrome.secureTabPolicy}
-                </div>
-              </div>
-              <button
-                type="button"
-                data-testid="run-health-probe-btn"
-                disabled={probingHealth}
-                onClick={() => void runHealthProbe(activeApp)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/20 px-3 py-1.5 font-mono text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-              >
-                <Activity className="h-3.5 w-3.5" />
-                {probingHealth ? copy.windowChrome.probingHealth : copy.windowChrome.runHealthProbe}
-              </button>
-            </div>
-
-            {healthProbes.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {healthProbes.map((p) => (
-                  <div
-                    key={p.endpoint}
-                    className="flex items-center justify-between rounded-xl border border-white/10 bg-black/45 px-3 py-2 font-mono text-[11px]"
-                  >
-                    <span className="text-white/85">{p.endpoint}</span>
-                    <span
-                      className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
-                        p.ok ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"
-                      }`}
-                    >
-                      HTTP {p.status} · {p.latencyMs}ms
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 font-mono text-[11px] space-y-1">
-                <span className={`inline-block rounded border px-2 py-0.5 text-[10px] font-semibold ${primaryProvider.accentBorder} ${primaryProvider.accentBg} ${primaryProvider.accentText}`}>
-                  {primaryProvider.badge}
-                </span>
-                <div className="text-white/70">{primaryProvider.stackLabel}</div>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 font-mono text-[11px] space-y-1">
-                <span className={`inline-block rounded border px-2 py-0.5 text-[10px] font-semibold ${secondaryProvider.accentBorder} ${secondaryProvider.accentBg} ${secondaryProvider.accentText}`}>
-                  {secondaryProvider.badge}
-                </span>
-                <div className="text-white/70">{secondaryProvider.stackLabel}</div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* MCP Studio Tab (lazy-mounted on first visit, kept mounted with CSS containment) */}
-        {!isCustomCoreApp && (Boolean(mcpVisitedApps[activeApp]) || activeTab === "mcp") && (
-          <McpAppStudioPanel
-            appId={activeApp}
-            lang={lang}
-            visible={activeTab === "mcp"}
-            mcpCalling={mcpCalling}
-            onInvokeTool={invokeMcpTool}
-            onSetLanguage={setLanguage}
-          />
-        )}
-
-        {/* PAI Agent Session-Preserving Container (isolated memo boundary, User-Pays BYOK $0 server cost) */}
-        {activeApp === "assistant" && (
-          <EveAssistantPane
-            session={eveSession}
-            visible={eveVisible}
-            userAiConfig={userAiConfig}
-            copy={copy.eve}
-            openingLabel={SPLASH_COPY[lang].opening}
-            readyHint={SPLASH_COPY[lang].readyHint}
-            mcpCalling={mcpCalling}
-            reloadKey={win.reloadKey + (iframeReloadKeys.assistant ?? 0)}
-            onOpenConnectAi={handleOpenConnectAi}
-            onReload={handleReloadAssistant}
-            onInvokeContextGet={handleInvokeEveContextGet}
-            registerIframe={auraCtx?.registerIframe}
-          />
-        )}
-      </div>
-
-      {/* macOS Finder-style Bottom Status Bar & MCP JSON-RPC 2.0 Quick Action */}
-      <div
-        data-testid="mcp-app-toolbar"
-        className="flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-t border-white/[0.08] bg-[#0a0d17]/90 px-3 sm:px-4 py-1.5 text-[10px]"
-      >
-        <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 shrink-0 font-mono">
-          <span
-            className={`rounded-full border px-2 py-0.5 text-[9px] font-medium ${primaryProvider.accentBorder} ${primaryProvider.accentBg} ${primaryProvider.accentText}`}
-          >
-            {primaryProvider.badge}
-          </span>
-          <span
-            className={`hidden sm:inline-flex rounded-full border px-2 py-0.5 text-[9px] ${secondaryProvider.accentBorder} ${secondaryProvider.accentBg} ${secondaryProvider.accentText}`}
-          >
-            {secondaryProvider.shortBadge}
-          </span>
-          <span className="hidden sm:inline-flex rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[9px] text-white/60">
-            {appSpec.mcpServer}
-          </span>
-          <span className="hidden md:inline-flex rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] text-emerald-300/90">
-            tool: {appSpec.mcpTool}
-          </span>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            data-testid="run-mcp-tool-btn"
-            disabled={mcpCalling}
-            onClick={() =>
-              void invokeMcpTool(
-                activeApp,
-                appSpec.mcpTool,
-                appSpec.defaultEndpoint,
-                appSpec.defaultArgs,
-              )
-            }
-            className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-0.5 font-sans text-[10px] font-medium text-cyan-200 transition-colors hover:border-cyan-400/35 hover:bg-cyan-500/20 hover:text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-          >
-            <Play className="h-2.5 w-2.5" />
-            {mcpCalling ? "MCP Calling…" : `Run MCP: ${appSpec.mcpTool}`}
-          </button>
-        </div>
-      </div>
-      </>
-    );
-
-    if (standalone) {
-      return (
-        <section
-          key={activeApp}
-          dir={dir}
-          role="region"
-          aria-label={title}
-          data-testid={`desktop-window-${activeApp}`}
-          className="mx-auto flex w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#0b0d15]/[0.97] shadow-[0_24px_70px_rgba(0,0,0,0.85)]"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/50 px-4 py-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {headerLeftExtra}
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-cyan-500/10">
-                <SubdomainIcon id={titleIconId} scope="window" className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <h2 className="truncate font-mono text-xs font-bold text-white">{title}</h2>
-                <p className="truncate font-mono text-[10px] text-white/50">{subtitle}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5">{headerRightExtra}</div>
-          </div>
-          {windowBody}
-        </section>
-      );
-    }
+    const appSelectedSubdomain = activeApp === "subdomains" ? selectedSubdomain : null;
+    const subdomainReloadKey =
+      appSelectedSubdomain ? (iframeReloadKeys[appSelectedSubdomain.id] ?? 0) : 0;
 
     return (
-      <AuraWindowSlot
+      <DesktopWindowItem
         key={activeApp}
-        appId={activeApp}
-        reloadKeyTarget={inSubdomainPreview ? selectedSubdomain.id : activeApp}
-        iconId={titleIconId}
-        title={title}
-        subtitle={subtitle}
+        win={win}
+        standalone={standalone}
+        isActive={isActive}
         lang={lang}
         dir={dir}
-        mode={win.mode}
-        minimized={win.minimized}
-        isActive={isActive}
-        zIndex={win.zIndex}
-        position={win.position}
-        size={win.size}
-        externalUrl={activeTargetUrl}
-        hasIframe={hasIframe}
-        headerLeftExtra={headerLeftExtra}
-        headerRightExtra={headerRightExtra}
-        onFocusApp={handleFocusWindow}
+        activeTab={activeTab}
+        mcpVisited={Boolean(mcpVisitedApps[activeApp])}
+        iframeReloadKey={iframeReloadKeys[activeApp] ?? 0}
+        subdomainReloadKey={subdomainReloadKey}
+        mcpCalling={mcpCalling}
+        appMcpCallResult={mcpCallResult?.appId === activeApp ? mcpCallResult : null}
+        healthProbes={healthProbesByApp[activeApp] ?? EMPTY_PROBES}
+        probingHealth={probingHealth}
+        selectedSubdomain={appSelectedSubdomain}
+        subdomainsSession={subdomainsSession}
+        eveSession={eveSession}
+        userAiConfig={activeApp === "assistant" ? userAiConfig : null}
+        syncingGspace={activeApp === "gspace" ? syncingGspace : false}
+        gspaceTelemetry={activeApp === "gspace" ? gspaceTelemetry : EMPTY_GSPACE_TELEMETRY}
+        commandInput={activeApp === "code" && standalone ? commandInput : ""}
+        terminalRunning={activeApp === "code" && standalone ? terminalRunning : false}
+        terminalLines={activeApp === "code" && standalone ? terminalLines : EMPTY_TERMINAL_LINES}
+        filteredNotes={activeApp === "notes" ? filteredNotes : EMPTY_FILTERED_NOTES}
+        noteQuery={activeApp === "notes" ? noteQuery : ""}
+        newTitle={activeApp === "notes" ? newTitle : ""}
+        newContent={activeApp === "notes" ? newContent : ""}
+        newLayer={activeApp === "notes" ? newLayer : "L3"}
+        registerIframe={auraCtx?.registerIframe}
+        onDismissMcpResult={handleDismissMcpResult}
+        onSelectSubdomain={setSelectedSubdomain}
+        onProbeSubdomains={handleProbeSubdomains}
+        onRunHealthProbe={handleRunHealthProbeForWindow}
+        onInvokeMcpTool={handleInvokeMcpForWindow}
+        onOpenApp={openApp}
         onCloseApp={closeApp}
-        onMinimizeApp={handleMinimizeWindow}
-        onToggleMaximizeApp={handleToggleMaximizeWindow}
-        onSnapApp={handleSnapWindow}
-        onCenterApp={handleCenterWindow}
-        onReloadApp={hasIframe ? handleReloadWindow : undefined}
-        onPositionApp={handlePositionWindow}
-        onSizeApp={handleSizeWindow}
-      >
-        {windowBody}
-      </AuraWindowSlot>
+        onFocusWindow={handleFocusWindow}
+        onMinimizeWindow={handleMinimizeWindow}
+        onToggleMaximizeWindow={handleToggleMaximizeWindow}
+        onSnapWindow={handleSnapWindow}
+        onCenterWindow={handleCenterWindow}
+        onReloadWindow={handleReloadWindow}
+        onPositionWindow={handlePositionWindow}
+        onSizeWindow={handleSizeWindow}
+        onBumpFrameKey={bumpFrameKey}
+        onSelectWindowTab={handleSelectWindowTab}
+        onSwitchToMcpTab={handleSwitchToMcpTab}
+        onReloadAssistant={handleReloadAssistant}
+        onOpenConnectAi={handleOpenConnectAi}
+        onInvokeEveContextGet={handleInvokeEveContextGet}
+        onRunCameraVisionMcp={handleRunCameraVisionMcp}
+        onSyncGspace={handleSyncGspace}
+        onSetCommandInput={setCommandInput}
+        onRunTerminalCommand={handleRunTerminalForWindow}
+        onSetNoteQuery={setNoteQuery}
+        onSetNewLayer={setNewLayer}
+        onSetNewTitle={setNewTitle}
+        onSetNewContent={setNewContent}
+        onAddNote={handleAddNote}
+        onDeleteNote={handleDeleteNote}
+        onSetLanguage={setLanguage}
+      />
     );
   };
 
   if (standalone) {
-    return renderWindow(windowsToRender[0]);
+    return renderWindowItem(windowsToRender[0]);
   }
 
   return (
@@ -3735,7 +4017,7 @@ function DesktopWindowManagerInner({
         data-testid="aura-window-stage"
         className="fixed inset-x-0 top-11 bottom-[calc(4rem+env(safe-area-inset-bottom))] pointer-events-none z-30 [contain:layout_style]"
       >
-        {windowsToRender.map((win) => renderWindow(win))}
+        {windowsToRender.map((win) => renderWindowItem(win))}
       </div>
       {connectAiOpen && (
         <ConnectUserAIModal

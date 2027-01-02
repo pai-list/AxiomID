@@ -308,8 +308,8 @@ export const AuraAppWindow = React.memo(function AuraAppWindow({
       style={inlineStyle}
       className={`ph-no-capture aura-macos-window-enter pointer-events-auto absolute flex flex-col overflow-hidden rounded-[20px] border [contain:layout_style_paint] max-md:!inset-0 max-md:!w-full max-md:!h-full max-md:!transform-none max-md:rounded-none ${layoutClass} ${
         isActive
-          ? "border-white/20 bg-[#111522]/[0.96] ring-1 ring-inset ring-white/[0.1] shadow-[0_10px_22px_rgba(0,0,0,0.65)]"
-          : "border-white/[0.1] bg-[#0c0f1a]/[0.94] ring-1 ring-inset ring-white/[0.04] shadow-[0_8px_18px_rgba(0,0,0,0.55)]"
+          ? "border-white/20 bg-[#111522] shadow-[0_10px_22px_rgba(0,0,0,0.65)]"
+          : "border-white/[0.1] bg-[#0c0f1a] shadow-[0_8px_18px_rgba(0,0,0,0.55)]"
       } ${minimized ? "hidden" : ""}`}
     >
       {/* Subtle macOS Top Specular Highlight */}
@@ -348,7 +348,7 @@ export const AuraAppWindow = React.memo(function AuraAppWindow({
               onClick={onClose}
               aria-label="Close window"
               title={labels.close}
-              className={`flex h-6 w-6 md:h-3.5 md:w-3.5 items-center justify-center rounded-full ring-1 ring-black/25 transition-all duration-150 active:scale-90 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 ${
+              className={`flex h-6 w-6 md:h-3.5 md:w-3.5 items-center justify-center rounded-full ring-1 ring-black/25 transition-colors duration-150 active:scale-90 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 ${
                 isActive
                   ? "bg-[#FF5F56]"
                   : "bg-white/20 group-hover/lights:bg-[#FF5F56]"
@@ -377,7 +377,7 @@ export const AuraAppWindow = React.memo(function AuraAppWindow({
               onClick={onMinimize}
               aria-label="Minimize window"
               title={labels.minimize}
-              className={`flex h-6 w-6 md:h-3.5 md:w-3.5 items-center justify-center rounded-full ring-1 ring-black/25 transition-all duration-150 active:scale-90 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+              className={`flex h-6 w-6 md:h-3.5 md:w-3.5 items-center justify-center rounded-full ring-1 ring-black/25 transition-colors duration-150 active:scale-90 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                 isActive
                   ? "bg-[#FFBD2E]"
                   : "bg-white/20 group-hover/lights:bg-[#FFBD2E]"
@@ -416,7 +416,7 @@ export const AuraAppWindow = React.memo(function AuraAppWindow({
                 }}
                 aria-label={mode === "maximized" ? "Restore window size" : "Maximize window"}
                 title={mode === "maximized" ? labels.restore : labels.maximize}
-                className={`flex h-3.5 w-3.5 items-center justify-center rounded-full ring-1 ring-black/25 transition-all duration-150 active:scale-90 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 ${
+                className={`flex h-3.5 w-3.5 items-center justify-center rounded-full ring-1 ring-black/25 transition-colors duration-150 active:scale-90 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 ${
                   isActive
                     ? "bg-[#27C93F]"
                     : "bg-white/20 group-hover/lights:bg-[#27C93F]"
