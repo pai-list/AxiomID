@@ -99,13 +99,17 @@ async function fetchFallbackDateCalendar(
   const timer = setTimeout(() => controller.abort(), FALLBACK_TIMEOUT_MS);
   try {
     const gdsCabin = cabin === "business" || cabin === "first" ? "business" : "economy";
+    const latestReturnDate = addDaysUtcIso(
+      endDate,
+      oneWay ? 14 : Math.max(14, tripDuration + 14),
+    );
+    const minDays = oneWay ? 1 : Math.max(1, tripDuration - 1);
+    const maxDays = oneWay ? 1 : Math.min(30, tripDuration + 3);
     const url = `https://whentofly.io/search?from=airport:${encodeURIComponent(
       origin,
     )}&to=airport:${encodeURIComponent(destination)}&earliest=${encodeURIComponent(
       startDate,
-    )}&latest=${encodeURIComponent(endDate)}&min_days=${
-      oneWay ? 1 : tripDuration
-    }&max_days=${oneWay ? 1 : tripDuration}&one_way=${String(
+    )}&latest=${encodeURIComponent(latestReturnDate)}&min_days=${minDays}&max_days=${maxDays}&one_way=${String(
       oneWay,
     )}&cabin=${gdsCabin}&adults=${adults}&currency=USD&top_n=24&ch=alpha-travel-dates`;
 

@@ -673,21 +673,25 @@ async function fetchGdsFallbackForMcpFlights(
         ? Math.max(1, Math.min(30, Math.round((retMs - depMs) / 86_400_000)))
         : 3;
     const latestIso = !Number.isNaN(depMs)
-      ? new Date(depMs + 14 * 86_400_000).toISOString().slice(0, 10)
+      ? new Date(depMs + (oneWay ? 18 : Math.max(21, tripDays + 18)) * 86_400_000)
+          .toISOString()
+          .slice(0, 10)
       : input.departure_date;
     const cabinUpper = (input.cabin_class ?? "ECONOMY").toUpperCase();
     const gdsCabin = cabinUpper === "BUSINESS" || cabinUpper === "FIRST" ? "business" : "economy";
     const adults = Math.max(1, Math.min(9, input.passengers ?? 1));
+    const minDays = oneWay ? 1 : Math.max(1, tripDays - 1);
+    const maxDays = oneWay ? 1 : Math.min(30, tripDays + 3);
 
     const url = `https://whentofly.io/search?from=airport:${encodeURIComponent(
       origin,
     )}&to=airport:${encodeURIComponent(destination)}&earliest=${encodeURIComponent(
       input.departure_date,
-    )}&latest=${encodeURIComponent(latestIso)}&min_days=${oneWay ? 1 : tripDays}&max_days=${
-      oneWay ? 1 : tripDays + 2
-    }&one_way=${String(oneWay)}&cabin=${gdsCabin}&adults=${adults}&currency=USD&top_n=${Math.min(
-      12,
-      input.max_results ?? 8,
+    )}&latest=${encodeURIComponent(latestIso)}&min_days=${minDays}&max_days=${maxDays}&one_way=${String(
+      oneWay,
+    )}&cabin=${gdsCabin}&adults=${adults}&currency=USD&top_n=${Math.min(
+      20,
+      input.max_results ?? 10,
     )}&ch=alpha-travel-mcp`;
 
     const res = await fetch(url, {
@@ -971,6 +975,88 @@ function assignPriceTiers(
   });
 }
 
+async function tryBuildGdsFallbackDates(input: FliMcpSearchDatesInput): Promise<{
+  success: true;
+  source: string;
+  dates: FliDateTierEntry[];
+  count: number;
+  cheapest_date: string | null;
+  cheapest_price: number | null;
+  trip_type: string;
+  date_range: string;
+  duration: number | null;
+} | null> {
+  const tripDur = Math.max(1, Math.min(30, input.trip_duration ?? 3));
+  const startMs = Date.parse(`${input.start_date}T00:00:00Z`);
+  const syntheticReturn =
+    input.is_round_trip && !Number.isNaN(startMs)
+      ? new Date(startMs + tripDur * 86_400_000).toISOString().slice(0, 10)
+      : null;
+
+  const gdsFlights = await fetchGdsFallbackForMcpFlights({
+    origin: input.origin,
+    destination: input.destination,
+    departure_date: input.start_date,
+    return_date: syntheticReturn,
+    cabin_class: input.cabin_class,
+    passengers: input.passengers,
+    currency: input.currency,
+    max_results: 20,
+  });
+
+  const fallbackList = Array.isArray(gdsFlights?.flights)
+    ? (gdsFlights.flights as Array<{
+        per_passenger_price?: number;
+        price?: number;
+        booking_url?: string;
+        legs?: Array<{ departure_time?: string }>;
+      }>)
+    : [];
+  if (fallbackList.length === 0) return null;
+
+  const byDate = new Map<string, { perPax: number; total: number; url?: string }>();
+  for (const item of fallbackList) {
+    const iso = String(item.legs?.[0]?.departure_time ?? "").slice(0, 10);
+    const perPax = item.per_passenger_price ?? item.price ?? 0;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || perPax <= 0) continue;
+    const prev = byDate.get(iso);
+    if (!prev || perPax < prev.perPax) {
+      byDate.set(iso, { perPax, total: item.price ?? perPax, url: item.booking_url });
+    }
+  }
+
+  const tiered = assignPriceTiers(
+    [...byDate.entries()].map(([date, v]) => ({
+      date,
+      return_date: null,
+      price: v.total,
+      per_passenger_price: v.perPax,
+      currency: "USD",
+      ...(v.url ? { booking_url: v.url } : {}),
+    })),
+  );
+  if (tiered.length === 0) return null;
+
+  if (input.sort_by_price) {
+    tiered.sort((a, b) => a.per_passenger_price - b.per_passenger_price);
+  } else {
+    tiered.sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  const cheapest = [...tiered].sort((a, b) => a.per_passenger_price - b.per_passenger_price)[0];
+  return {
+    success: true,
+    source: "aviasales_gds_with_fli_links",
+    dates: tiered,
+    count: tiered.length,
+    cheapest_date: cheapest?.date ?? null,
+    cheapest_price: cheapest?.per_passenger_price ?? null,
+    trip_type: input.is_round_trip ? "ROUND_TRIP" : "ONE_WAY",
+    date_range: `${input.start_date} to ${input.end_date}`,
+    duration: input.is_round_trip ? tripDur : null,
+  };
+}
+
 export async function fliSearchDatesMcp(
   input: FliMcpSearchDatesInput,
 ): Promise<{
@@ -1038,6 +1124,10 @@ export async function fliSearchDatesMcp(
     const tripTypeName = tripType === TripType.ROUND_TRIP ? "ROUND_TRIP" : "ONE_WAY";
 
     if (!rawDates || rawDates.length === 0) {
+      if (input.allow_gds_fallback) {
+        const gdsDates = await tryBuildGdsFallbackDates(input);
+        if (gdsDates) return gdsDates;
+      }
       return {
         success: true,
         source: "google_flights_fli",
@@ -1101,60 +1191,8 @@ export async function fliSearchDatesMcp(
   } catch (err) {
     const classified = classifyFliError(err);
     if (input.allow_gds_fallback && classified.retryable) {
-      const gdsFlights = await fetchGdsFallbackForMcpFlights({
-        origin: input.origin,
-        destination: input.destination,
-        departure_date: input.start_date,
-        return_date: input.is_round_trip ? input.end_date : null,
-        cabin_class: input.cabin_class,
-        passengers: input.passengers,
-        currency: input.currency,
-        max_results: 16,
-      });
-      const fallbackList = Array.isArray(gdsFlights?.flights)
-        ? (gdsFlights.flights as Array<{
-            per_passenger_price?: number;
-            price?: number;
-            booking_url?: string;
-            legs?: Array<{ departure_time?: string }>;
-          }>)
-        : [];
-      if (fallbackList.length > 0) {
-        const byDate = new Map<string, { perPax: number; total: number; url?: string }>();
-        for (const item of fallbackList) {
-          const iso = String(item.legs?.[0]?.departure_time ?? "").slice(0, 10);
-          const perPax = item.per_passenger_price ?? item.price ?? 0;
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || perPax <= 0) continue;
-          const prev = byDate.get(iso);
-          if (!prev || perPax < prev.perPax) {
-            byDate.set(iso, { perPax, total: item.price ?? perPax, url: item.booking_url });
-          }
-        }
-        const tiered = assignPriceTiers(
-          [...byDate.entries()].map(([date, v]) => ({
-            date,
-            return_date: null,
-            price: v.total,
-            per_passenger_price: v.perPax,
-            currency: "USD",
-            ...(v.url ? { booking_url: v.url } : {}),
-          })),
-        );
-        if (tiered.length > 0) {
-          const cheapest = [...tiered].sort((a, b) => a.per_passenger_price - b.per_passenger_price)[0];
-          return {
-            success: true,
-            source: "aviasales_gds_with_fli_links",
-            dates: tiered,
-            count: tiered.length,
-            cheapest_date: cheapest?.date ?? null,
-            cheapest_price: cheapest?.per_passenger_price ?? null,
-            trip_type: input.is_round_trip ? "ROUND_TRIP" : "ONE_WAY",
-            date_range: `${input.start_date} to ${input.end_date}`,
-            duration: input.is_round_trip ? (input.trip_duration ?? 3) : null,
-          };
-        }
-      }
+      const gdsDates = await tryBuildGdsFallbackDates(input);
+      if (gdsDates) return gdsDates;
     }
     return {
       success: false,
