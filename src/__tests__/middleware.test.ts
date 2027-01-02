@@ -638,4 +638,22 @@ describe("middleware — legacy /passport/ subdomain 308 redirects", () => {
       expect(res.headers.get("location")).toBe("https://pai.axiomid.app/");
     }
   });
+
+  it("redirects travel.axiomid.app (root, subpaths & query params) permanently (308) to https://axiomid.app/alpha-travel", () => {
+    for (const [host, pathAndQuery, expected] of [
+      ["travel.axiomid.app", "/", "https://axiomid.app/alpha-travel"],
+      ["travel.axiomid.app", "/login", "https://axiomid.app/alpha-travel"],
+      ["TRAVEL.axiomid.app", "/flights?origin=KWI&city=DXB", "https://axiomid.app/alpha-travel?origin=KWI&city=DXB"],
+      ["www.axiomid.app", "/passport/travel", "https://axiomid.app/alpha-travel"],
+      ["axiomid.app", "/passport/stayx?lang=ar", "https://axiomid.app/alpha-travel?lang=ar"],
+      ["axiomid.app", "/passport/alpha-travel/", "https://axiomid.app/alpha-travel"],
+    ] as const) {
+      const req = makeRequest(`https://${host}${pathAndQuery}`, {
+        headers: { host },
+      });
+      const res = middleware(req);
+      expect(res.status).toBe(308);
+      expect(res.headers.get("location")).toBe(expected);
+    }
+  });
 });

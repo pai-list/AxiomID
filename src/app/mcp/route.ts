@@ -1,5 +1,6 @@
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
+import { fliFindAirports, fliSearchDatesMcp, fliSearchFlightsMcp } from "@/lib/fli";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,8 @@ const handler = createMcpHandler(
             "pai-mcp": "https://mcp.axiomid.app/mcp",
             "pi-developers": "https://developers.minepi.com/mcp",
             "skills-registry": "https://skills.axiomid.app/.well-known/mcp.json",
+            "alpha-travel-fli": "https://axiomid.app/api/alpha-travel/mcp",
+            "stayx-fli": "https://axiomid.app/api/stayx/mcp",
           },
           filter: ecosystem ?? "all",
         };
@@ -62,6 +65,72 @@ const handler = createMcpHandler(
               ),
             },
           ],
+        };
+      }
+    );
+
+    server.registerTool(
+      "fli_search_flights",
+      {
+        title: "Alpha Travel & StayX — Google Flights Search (fli MCP)",
+        description:
+          "Search live Google Flights itineraries and fares via Moeabdelaziz007/fli MCP integration.",
+        inputSchema: z.object({
+          origin: z.string().min(3).describe("Departure IATA code(s)"),
+          destination: z.string().min(3).describe("Arrival IATA code(s)"),
+          departure_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          return_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+          cabin_class: z
+            .enum(["ECONOMY", "PREMIUM_ECONOMY", "BUSINESS", "FIRST"])
+            .default("ECONOMY"),
+          passengers: z.number().int().min(1).max(9).default(1),
+        }),
+      },
+      async (args) => {
+        const result = await fliSearchFlightsMcp(args);
+        return {
+          content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
+        };
+      }
+    );
+
+    server.registerTool(
+      "fli_search_dates",
+      {
+        title: "Alpha Travel & StayX — Google Flights Cheapest Dates (fli MCP)",
+        description:
+          "Find the cheapest travel dates across a date window on Google Flights via Moeabdelaziz007/fli.",
+        inputSchema: z.object({
+          origin: z.string().min(3),
+          destination: z.string().min(3),
+          start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          is_round_trip: z.boolean().default(false),
+          trip_duration: z.number().int().min(1).max(30).default(3),
+        }),
+      },
+      async (args) => {
+        const result = await fliSearchDatesMcp(args);
+        return {
+          content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
+        };
+      }
+    );
+
+    server.registerTool(
+      "fli_find_airports",
+      {
+        title: "Alpha Travel & StayX — Airport Finder (fli MCP)",
+        description: "Search 3,000+ global airports by city, name, or IATA code via fli.",
+        inputSchema: z.object({
+          query: z.string().min(1),
+          limit: z.number().int().min(1).max(30).default(10),
+        }),
+      },
+      async ({ query, limit }) => {
+        const result = fliFindAirports(query, limit);
+        return {
+          content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
         };
       }
     );

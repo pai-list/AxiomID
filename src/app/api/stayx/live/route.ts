@@ -11,7 +11,13 @@ import {
   type OtaQuote,
   type PackageListing,
   type StayListing,
+  type StayXCabin,
 } from "@/components/stayx/stayx-catalog";
+import {
+  getAirportLocalizedCity,
+  isKnownIataAirport,
+  searchGoogleFlightsForAlphaTravel,
+} from "@/lib/fli";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +38,7 @@ interface LiveTravelPayload {
     origin: string;
     city: string;
     adults: number;
-    cabin: "economy" | "business";
+    cabin: StayXCabin;
     oneWay: boolean;
     sort: "best_value" | "popularity" | "distance";
     sources: {
@@ -57,7 +63,7 @@ const LiveQuerySchema = z.object({
   checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   adults: z.coerce.number().int().min(1).max(9).default(2),
-  cabin: z.enum(["economy", "business"]).default("economy"),
+  cabin: z.enum(["economy", "premium_economy", "business", "first"]).default("economy"),
   oneWay: z
     .enum(["true", "false"])
     .optional()
@@ -354,13 +360,13 @@ interface WhenToFlyOfferRaw {
   return_arrival_local?: string;
 }
 
-async function fetchFlightsForRoute(
+async function fetchAviasalesFlightsForRoute(
   origin: string,
   dest: string,
   checkIn: string,
   nights: number,
   adults: number,
-  cabin: "economy" | "business",
+  cabin: StayXCabin,
   oneWay: boolean,
 ): Promise<FlightListing[]> {
   if (origin === dest) return [];
@@ -369,6 +375,7 @@ async function fetchFlightsForRoute(
   const latest = addDaysIso(new Date(`${checkIn}T00:00:00Z`), 21);
   const minDays = oneWay ? 1 : Math.max(1, nights - 1);
   const maxDays = oneWay ? 1 : Math.min(30, nights + 2);
+  const gdsCabin = cabin === "business" || cabin === "first" ? "business" : "economy";
 
   const url = `https://whentofly.io/search?from=airport:${encodeURIComponent(
     origin,
@@ -378,14 +385,12 @@ async function fetchFlightsForRoute(
     latest,
   )}&min_days=${minDays}&max_days=${maxDays}&one_way=${String(
     oneWay,
-  )}&cabin=${cabin}&adults=${adults}&currency=USD&top_n=8&ch=alpha-travel`;
+  )}&cabin=${gdsCabin}&adults=${adults}&currency=USD&top_n=8&ch=alpha-travel`;
 
   const json = (await fetchJsonWithTimeout(url)) as {
     results?: WhenToFlyOfferRaw[];
   };
   const results = Array.isArray(json?.results) ? json.results : [];
-  const originHub = CITY_HUB_BY_CODE[origin];
-  const destHub = CITY_HUB_BY_CODE[dest];
 
   return results
     .filter((offer) => typeof offer.price?.amount === "number" && offer.price.amount > 0)
@@ -396,7 +401,8 @@ async function fetchFlightsForRoute(
       const retDate = oneWay ? undefined : offer.return_date;
       const airlineCode = offer.airline || "AIR";
       const airlineName = offer.airline_name || airlineCode;
-      const seller = typeof offer.gate === "string" && offer.gate.trim() ? offer.gate.trim() : "Aviasales GDS";
+      const seller =
+        typeof offer.gate === "string" && offer.gate.trim() ? offer.gate.trim() : "Aviasales GDS";
       const safeBookUrl =
         typeof offer.book_url === "string" && offer.book_url.startsWith("https://")
           ? offer.book_url
@@ -412,28 +418,31 @@ async function fetchFlightsForRoute(
           : undefined;
       const returnDuration =
         !oneWay && offer.return_departure_local && offer.return_arrival_local
-          ? computeFlightDuration(offer.return_departure_local, offer.return_arrival_local, undefined)
+          ? computeFlightDuration(
+              offer.return_departure_local,
+              offer.return_arrival_local,
+              undefined,
+            )
           : undefined;
       const returnStops =
         !oneWay && typeof offer.return_transfers === "number" ? offer.return_transfers : undefined;
+
+      const mappedCabin: StayXCabin =
+        offer.cabin === "business"
+          ? cabin === "first"
+            ? "first"
+            : "business"
+          : cabin === "premium_economy"
+            ? "premium_economy"
+            : "economy";
 
       return {
         id: `wtf-${originCode}-${destCode}-${airlineCode}-${depDate}-${idx}`,
         kind: "flight",
         originCode,
-        originCity: originHub?.city ?? {
-          en: originCode,
-          ar: originCode,
-          zh: originCode,
-          hi: originCode,
-        },
+        originCity: getAirportLocalizedCity(originCode),
         destCode,
-        destCity: destHub?.city ?? {
-          en: destCode,
-          ar: destCode,
-          zh: destCode,
-          hi: destCode,
-        },
+        destCity: getAirportLocalizedCity(destCode),
         airline: airlineName,
         airlineCode,
         flightNumber: `${airlineCode} · ${depDate}`,
@@ -451,16 +460,60 @@ async function fetchFlightsForRoute(
           offer.duration_days,
         ),
         stops: typeof offer.transfers === "number" ? offer.transfers : 0,
-        cabin: offer.cabin === "business" ? "business" : "economy",
-        baggageKg: offer.cabin === "business" ? 30 : 20,
+        cabin: mappedCabin,
+        baggageKg: mappedCabin === "business" || mappedCabin === "first" ? 30 : 20,
         priceUsd: Math.round(offer.price?.amount as number),
         seller,
+        liveProvider: "aviasales_gds",
         oneWay,
         bookUrl: safeBookUrl,
         badge: null,
         accentGradient: GRADIENTS[idx % GRADIENTS.length],
       };
     });
+}
+
+async function fetchFlightsForRoute(
+  origin: string,
+  dest: string,
+  checkIn: string,
+  checkOut: string,
+  nights: number,
+  adults: number,
+  cabin: StayXCabin,
+  oneWay: boolean,
+  isMultiDestination: boolean,
+): Promise<FlightListing[]> {
+  if (origin === dest) return [];
+
+  // 1. Primary: Live Google Flights via Moeabdelaziz007/fli engine
+  if (isKnownIataAirport(origin) && isKnownIataAirport(dest)) {
+    try {
+      const fliListings = await searchGoogleFlightsForAlphaTravel({
+        origin,
+        destination: dest,
+        departureDate: checkIn,
+        returnDate: checkOut,
+        adults,
+        cabin,
+        oneWay,
+        topN: isMultiDestination ? 1 : 3,
+        maxResults: 8,
+      });
+      if (fliListings.length > 0) {
+        return fliListings;
+      }
+    } catch (err) {
+      logger.warn("[ALPHA-TRAVEL-LIVE] Google Flights fli search failed, falling back to GDS", {
+        origin,
+        dest,
+        error: err instanceof Error ? err.message : "unknown",
+      });
+    }
+  }
+
+  // 2. Resilient Fallback: Live Aviasales / WhenToFly GDS
+  return fetchAviasalesFlightsForRoute(origin, dest, checkIn, nights, adults, cabin, oneWay);
 }
 
 function tagFlightBadges(flights: FlightListing[]): FlightListing[] {
@@ -546,7 +599,10 @@ export async function GET(request: NextRequest) {
 
   const { origin, adults, cabin, oneWay, sort } = parsed.data;
   const rawCity = parsed.data.destination || parsed.data.city;
-  const city = rawCity === "ALL" || CITY_HUB_BY_CODE[rawCity] ? rawCity : "DXB";
+  const city =
+    rawCity === "ALL" || CITY_HUB_BY_CODE[rawCity] || isKnownIataAirport(rawCity)
+      ? rawCity
+      : "DXB";
   const { checkIn, checkOut, nights } = clampDates(parsed.data.checkIn, parsed.data.checkOut);
 
   const cacheKey = `${origin}:${city}:${checkIn}:${checkOut}:${adults}:${cabin}:${String(oneWay)}:${sort}`;
@@ -562,7 +618,12 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const targetCities = city === "ALL" ? ["DXB", "JED", "CAI", "IST"] : [city];
+  const targetCities =
+    city === "ALL"
+      ? ["DXB", "JED", "CAI", "IST"]
+      : CITY_HUB_BY_CODE[city]
+        ? [city]
+        : [];
   const hotelLimitPerCity = city === "ALL" ? 3 : 9;
   const flightDestinations =
     city === "ALL"
@@ -570,6 +631,7 @@ export async function GET(request: NextRequest) {
           .slice(0, 4)
           .map((h) => h.code)
       : [city];
+  const isMultiDestination = flightDestinations.length > 1;
 
   const [rates, hotelResults, flightResults] = await Promise.all([
     fetchLiveRates(),
@@ -578,7 +640,17 @@ export async function GET(request: NextRequest) {
     ),
     Promise.allSettled(
       flightDestinations.map((dest) =>
-        fetchFlightsForRoute(origin, dest, checkIn, nights, adults, cabin, oneWay),
+        fetchFlightsForRoute(
+          origin,
+          dest,
+          checkIn,
+          checkOut,
+          nights,
+          adults,
+          cabin,
+          oneWay,
+          isMultiDestination,
+        ),
       ),
     ),
   ]);
@@ -611,6 +683,15 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const hasGoogleFli = flights.some((f) => f.liveProvider === "google_flights_fli");
+  const hasAviasales = flights.some((f) => f.liveProvider === "aviasales_gds");
+  const flightsSourceLabel =
+    hasGoogleFli && hasAviasales
+      ? "Google Flights (fli MCP) + Aviasales Live GDS"
+      : hasGoogleFli
+        ? "Google Flights (fli MCP)"
+        : "Aviasales / Travelpayouts Live GDS";
+
   const packages = buildLivePackages(stays, flights, nights, adults);
 
   const payload: LiveTravelPayload = {
@@ -630,7 +711,7 @@ export async function GET(request: NextRequest) {
       oneWay,
       sort,
       sources: {
-        flights: "Aviasales / Travelpayouts Live GDS",
+        flights: flightsSourceLabel,
         hotels: "Xotelo / TripAdvisor Live OTA Rates",
         fx: "ExchangeRate-API + OKX Spot PI/USDT",
       },

@@ -2,6 +2,7 @@ import type { Language } from "@/app/context/language-context";
 
 export type StayXCategory = "stays" | "flights" | "packages" | "concierge";
 export type StayXCurrency = "USD" | "KWD" | "PI";
+export type StayXCabin = "economy" | "premium_economy" | "business" | "first";
 export type BookingKind = "stay" | "flight" | "package";
 export type CardBrand = "visa" | "mastercard" | "amex" | "discover";
 export type AlphaTravelTheme = "dark" | "light";
@@ -181,6 +182,12 @@ export interface StayListing {
   savingsPercent?: number;
 }
 
+export interface FlightLayoverSummary {
+  airport: string;
+  duration: string;
+  overnight?: boolean;
+}
+
 export interface FlightListing {
   id: string;
   kind: "flight";
@@ -191,6 +198,7 @@ export interface FlightListing {
   airline: string;
   airlineCode?: string;
   flightNumber: string;
+  returnFlightNumber?: string;
   departTime: string;
   arriveTime: string;
   departureDate?: string;
@@ -201,10 +209,18 @@ export interface FlightListing {
   returnStops?: number;
   duration: string;
   stops: number;
-  cabin: "economy" | "business" | "first";
+  cabin: StayXCabin;
   baggageKg: number;
   priceUsd: number;
   seller?: string;
+  liveProvider?: "google_flights_fli" | "aviasales_gds";
+  aircraft?: string;
+  returnAircraft?: string;
+  legroom?: string;
+  layovers?: readonly FlightLayoverSummary[];
+  returnLayovers?: readonly FlightLayoverSummary[];
+  emissionsTag?: "lower" | "typical" | "higher";
+  emissionsDeltaPct?: number;
   oneWay?: boolean;
   bookUrl?: string;
   badge?: "cheapest" | "direct_best" | null;
@@ -302,7 +318,9 @@ export interface StayXCopy {
   liveErrorTitle: string;
   retryBtn: string;
   cabinEconomy: string;
+  cabinPremiumEconomy: string;
   cabinBusiness: string;
+  cabinFirst: string;
   tabStays: string;
   tabFlights: string;
   tabPackages: string;
@@ -402,6 +420,12 @@ export interface StayXCopy {
   bestDirectTag: string;
   totalForTravelers: string;
   selectFlightBtn: string;
+  flightDatesCalendarTitle: string;
+  flightDatesClickHint: string;
+  openGoogleFlightsBtn: string;
+  lowerEmissionsTag: string;
+  layoverViaLabel: string;
+  airportSearchPlaceholder: string;
   // Checkout & Voucher
   tripSummaryTitle: string;
   priceBreakdownLabel: string;
@@ -441,7 +465,9 @@ export const STAYX_I18N: Record<Language, StayXCopy> = {
     liveErrorTitle: "Live travel feed temporarily unreachable.",
     retryBtn: "Retry",
     cabinEconomy: "Economy",
+    cabinPremiumEconomy: "Premium Eco",
     cabinBusiness: "Business",
+    cabinFirst: "First",
     tabStays: "Stays & Hotels",
     tabFlights: "Flight Tickets",
     tabPackages: "Live Packages",
@@ -540,6 +566,12 @@ export const STAYX_I18N: Record<Language, StayXCopy> = {
     bestDirectTag: "Best Direct",
     totalForTravelers: "total for",
     selectFlightBtn: "Select Flight",
+    flightDatesCalendarTitle: "Google Flights Cheapest Dates (fli MCP)",
+    flightDatesClickHint: "Tap any date bar to switch your departure date",
+    openGoogleFlightsBtn: "Google Flights",
+    lowerEmissionsTag: "Less CO₂",
+    layoverViaLabel: "via",
+    airportSearchPlaceholder: "Airport or city (3,000+ IATA)...",
     tripSummaryTitle: "Your Trip Summary",
     priceBreakdownLabel: "Price breakdown",
     otaSavingsRow: "Live OTA savings vs highest rate",
@@ -576,7 +608,9 @@ export const STAYX_I18N: Record<Language, StayXCopy> = {
     liveErrorTitle: "تعذّر الاتصال بمصدر الأسعار المباشرة مؤقتاً.",
     retryBtn: "إعادة المحاولة",
     cabinEconomy: "اقتصادية",
+    cabinPremiumEconomy: "اقتصادية مميزة",
     cabinBusiness: "رجال أعمال",
+    cabinFirst: "أولى",
     tabStays: "الفنادق والإقامات",
     tabFlights: "تذاكر الطيران",
     tabPackages: "باقات مباشرة",
@@ -674,6 +708,12 @@ export const STAYX_I18N: Record<Language, StayXCopy> = {
     bestDirectTag: "أفضل مباشر",
     totalForTravelers: "الإجمالي لـ",
     selectFlightBtn: "اختيار الرحلة",
+    flightDatesCalendarTitle: "أرخص تواريخ السفر من Google Flights (fli MCP)",
+    flightDatesClickHint: "اضغط على أي عمود تاريخ لتحديث موعد رحلتك فوراً",
+    openGoogleFlightsBtn: "Google Flights",
+    lowerEmissionsTag: "انبعاثات أقل",
+    layoverViaLabel: "عبر",
+    airportSearchPlaceholder: "ابحث عن أي مطار أو مدينة (+3000 مطار)...",
     tripSummaryTitle: "ملخص رحلتك",
     priceBreakdownLabel: "تفصيل السعر",
     otaSavingsRow: "وفرت مقارنة بأعلى منصة حجز",
@@ -710,7 +750,9 @@ export const STAYX_I18N: Record<Language, StayXCopy> = {
     liveErrorTitle: "暂时无法连接实时旅行数据源。",
     retryBtn: "重试",
     cabinEconomy: "经济舱",
+    cabinPremiumEconomy: "超级经济舱",
     cabinBusiness: "商务舱",
+    cabinFirst: "头等舱",
     tabStays: "酒店与民宿",
     tabFlights: "实时机票",
     tabPackages: "实时套餐",
@@ -808,6 +850,12 @@ export const STAYX_I18N: Record<Language, StayXCopy> = {
     bestDirectTag: "最佳直飞",
     totalForTravelers: "总计",
     selectFlightBtn: "选择航班",
+    flightDatesCalendarTitle: "Google Flights 最低价日期日历 (fli MCP)",
+    flightDatesClickHint: "点击任意日期柱即时更新出发日期",
+    openGoogleFlightsBtn: "Google Flights",
+    lowerEmissionsTag: "低碳排",
+    layoverViaLabel: "经停",
+    airportSearchPlaceholder: "输入任意机场或城市（3000+ IATA）...",
     tripSummaryTitle: "行程摘要",
     priceBreakdownLabel: "价格明细",
     otaSavingsRow: "较最高平台节省",
@@ -844,7 +892,9 @@ export const STAYX_I18N: Record<Language, StayXCopy> = {
     liveErrorTitle: "लाइव ट्रैवल फ़ीड अस्थायी रूप से अनुपलब्ध है।",
     retryBtn: "पुनः प्रयास करें",
     cabinEconomy: "इकोनॉमी",
+    cabinPremiumEconomy: "प्रीमियम इको",
     cabinBusiness: "बिज़नेस",
+    cabinFirst: "फ़र्स्ट",
     tabStays: "होटल और स्टे",
     tabFlights: "फ़्लाइट टिकट",
     tabPackages: "लाइव पैकेज",
@@ -942,6 +992,12 @@ export const STAYX_I18N: Record<Language, StayXCopy> = {
     bestDirectTag: "सर्वोत्तम सीधी",
     totalForTravelers: "कुल",
     selectFlightBtn: "फ़्लाइट चुनें",
+    flightDatesCalendarTitle: "Google Flights सबसे सस्ती तारीखें (fli MCP)",
+    flightDatesClickHint: "प्रस्थान तिथि बदलने के लिए किसी भी तारीख पर टैप करें",
+    openGoogleFlightsBtn: "Google Flights",
+    lowerEmissionsTag: "कम CO₂",
+    layoverViaLabel: "वाया",
+    airportSearchPlaceholder: "कोई भी एयरपोर्ट या शहर (3,000+ IATA)...",
     tripSummaryTitle: "आपकी यात्रा का सारांश",
     priceBreakdownLabel: "कीमत विवरण",
     otaSavingsRow: "उच्चतम दर से बचत",

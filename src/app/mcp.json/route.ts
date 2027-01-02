@@ -95,6 +95,78 @@ export function GET() {
           "earn.axiomid.app",
         ],
       },
+      {
+        name: "alpha-travel-fli",
+        url: "https://axiomid.app/api/alpha-travel/mcp",
+        aliasUrl: "https://axiomid.app/api/stayx/mcp",
+        transport: "streamable-http",
+        ecosystem: "google",
+        upstream: "https://github.com/Moeabdelaziz007/fli",
+        description:
+          "Alpha Travel & StayX Google Flights MCP Server powered by fli — live Google Flights search, cheapest-dates calendar, 3,000+ global airport lookup, and tfs itinerary booking deep links.",
+        tools: [
+          {
+            name: "search_flights",
+            ecosystem: "google",
+            description: "Search live Google Flights itineraries, fares, flight numbers, aircraft, layovers, and tfs booking links",
+            inputSchema: {
+              type: "object",
+              properties: {
+                origin: { type: "string" },
+                destination: { type: "string" },
+                departure_date: { type: "string" },
+                return_date: { type: "string" },
+                cabin_class: { type: "string", enum: ["ECONOMY", "PREMIUM_ECONOMY", "BUSINESS", "FIRST"] },
+                passengers: { type: "number" },
+              },
+              required: ["origin", "destination", "departure_date"],
+            },
+            fuel: { rate: 0.0, currency: "PI", cap_per_turn: 0.0 },
+          },
+          {
+            name: "search_dates",
+            ecosystem: "google",
+            description: "Find cheapest Google Flights travel dates across a flexible date window",
+            inputSchema: {
+              type: "object",
+              properties: {
+                origin: { type: "string" },
+                destination: { type: "string" },
+                start_date: { type: "string" },
+                end_date: { type: "string" },
+              },
+              required: ["origin", "destination", "start_date", "end_date"],
+            },
+            fuel: { rate: 0.0, currency: "PI", cap_per_turn: 0.0 },
+          },
+          {
+            name: "find_airports",
+            ecosystem: "google",
+            description: "Search 3,000+ global airports by city name, airport name, or IATA code",
+            inputSchema: {
+              type: "object",
+              properties: { query: { type: "string" }, limit: { type: "number" } },
+              required: ["query"],
+            },
+            fuel: { rate: 0.0, currency: "PI", cap_per_turn: 0.0 },
+          },
+          {
+            name: "get_flight_booking_link",
+            ecosystem: "google",
+            description: "Generate a deterministic tfs Google Flights itinerary booking deep link",
+            inputSchema: {
+              type: "object",
+              properties: {
+                origin: { type: "string" },
+                destination: { type: "string" },
+                departure_date: { type: "string" },
+              },
+              required: ["origin", "destination", "departure_date"],
+            },
+            fuel: { rate: 0.0, currency: "PI", cap_per_turn: 0.0 },
+          },
+        ],
+      },
     ],
     verification: { registry: "https://publicmcp.org", status: "verified" },
   };

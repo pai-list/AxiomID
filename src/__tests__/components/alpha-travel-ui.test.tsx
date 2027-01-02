@@ -77,15 +77,16 @@ const MOCK_LIVE_RESPONSE = {
   ],
   flights: [
     {
-      id: "wtf-KWI-DXB-FZ-1",
+      id: "gflights-KWI-DXB-EK-858",
       kind: "flight",
       originCode: "KWI",
       originCity: { en: "Kuwait City", ar: "الكويت", zh: "科威特城", hi: "कुवैत सिटी" },
       destCode: "DXB",
       destCity: { en: "Dubai", ar: "دبي", zh: "迪拜", hi: "दुबई" },
-      airline: "flydubai",
-      airlineCode: "FZ",
-      flightNumber: "FZ · 2027-01-08",
+      airline: "Emirates",
+      airlineCode: "EK",
+      flightNumber: "EK 858",
+      returnFlightNumber: "EK 857",
       departTime: "07:50",
       arriveTime: "10:35",
       departureDate: "2027-01-08",
@@ -97,9 +98,15 @@ const MOCK_LIVE_RESPONSE = {
       duration: "1h 45m",
       stops: 0,
       cabin: "economy",
-      baggageKg: 20,
+      baggageKg: 23,
       priceUsd: 169,
-      seller: "Kiwi.com",
+      seller: "Google Flights (fli MCP)",
+      liveProvider: "google_flights_fli",
+      aircraft: "Boeing 777",
+      legroom: "32 in",
+      emissionsTag: "lower",
+      emissionsDeltaPct: -14,
+      bookUrl: "https://www.google.com/travel/flights/booking?tfs=CBwQAhpA",
       oneWay: false,
       badge: "cheapest",
       accentGradient: "from-sky-500/30 to-amber-500/20",
@@ -142,6 +149,51 @@ describe("Alpha Travel Airbnb + Booking.com UI/UX", () => {
       }
       if (parsed.pathname === "/api/alpha-travel/bookings") {
         return new Response(JSON.stringify({ bookings: [] }), { status: 200 });
+      }
+      if (parsed.pathname === "/api/alpha-travel/flight-dates") {
+        return new Response(
+          JSON.stringify({
+            origin: "KWI",
+            destination: "DXB",
+            cheapestDate: "2027-01-09",
+            cheapestPriceUsd: 145,
+            source: "Google Flights (fli MCP)",
+            dates: [
+              {
+                date: "2027-01-08",
+                return_date: "2027-01-11",
+                price: 338,
+                per_passenger_price: 169,
+                currency: "USD",
+                tier: "average",
+              },
+              {
+                date: "2027-01-09",
+                return_date: "2027-01-12",
+                price: 290,
+                per_passenger_price: 145,
+                currency: "USD",
+                tier: "cheap",
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (parsed.pathname === "/api/alpha-travel/airports") {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            airports: [
+              {
+                code: "AMM",
+                name: "Queen Alia International Airport",
+                city: { en: "Amman", ar: "Amman", zh: "Amman", hi: "Amman" },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
       }
       return new Response("Not found", { status: 404 });
     });
@@ -205,9 +257,20 @@ describe("Alpha Travel Airbnb + Booking.com UI/UX", () => {
     });
 
     fireEvent.click(screen.getByTestId("alpha-travel-tab-flights"));
-    expect(screen.getByTestId("alpha-travel-flight-wtf-KWI-DXB-FZ-1")).toBeInTheDocument();
+    expect(screen.getByTestId("alpha-travel-flight-gflights-KWI-DXB-EK-858")).toBeInTheDocument();
+    expect(screen.getByText("EK 858")).toBeInTheDocument();
+    expect(screen.getByText("-14% CO₂")).toBeInTheDocument();
+    expect(
+      screen.getByTestId("alpha-travel-google-flights-link-gflights-KWI-DXB-EK-858"),
+    ).toBeInTheDocument();
     expect(screen.getByText("05:55")).toBeInTheDocument();
     expect(screen.getByText("Cheapest")).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("alpha-travel-flight-dates-strip")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("flight-date-bar-2027-01-09")).toHaveTextContent("$145");
+    expect(screen.getByTestId("alpha-travel-airport-lookup")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /select flight/i }));
     expect(screen.getByTestId("whatsapp-prefix-+965")).toBeInTheDocument();
@@ -257,5 +320,16 @@ describe("Alpha Travel Airbnb + Booking.com UI/UX", () => {
     const dy = Math.abs(parseFloat(pinA.style.top) - parseFloat(pinB.style.top));
     expect(dx > 0 || dy > 0).toBe(true);
     expect(dx >= 10 || dy >= 6).toBe(true);
+  });
+
+  it("maintains strict quad-lingual key parity across EN, AR, ZH, and HI in STAYX_I18N", () => {
+    const enKeys = Object.keys(STAYX_I18N.en).sort();
+    for (const locale of ["ar", "zh", "hi"] as const) {
+      expect(Object.keys(STAYX_I18N[locale]).sort()).toEqual(enKeys);
+      for (const val of Object.values(STAYX_I18N[locale])) {
+        expect(typeof val).toBe("string");
+        expect(val.trim().length).toBeGreaterThan(0);
+      }
+    }
   });
 });

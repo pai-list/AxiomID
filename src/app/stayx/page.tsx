@@ -2,16 +2,16 @@ import type { Metadata, Viewport } from "next";
 import { StayXAgencyApp } from "@/components/stayx/StayXAgencyApp";
 
 export const metadata: Metadata = {
-  title: "Alpha Travel — Live Flights, Hotels & AI Concierge",
+  title: "Alpha Travel (StayX) — Live Google Flights (fli MCP), Hotels & AI Concierge",
   description:
-    "Compare live hotel OTA rates, real-time flight tickets, and book with personal WhatsApp concierge alerts via Alpha Travel on Aura OS.",
+    "Compare live Google Flights fares & cheapest-dates calendars (powered by fli MCP), real-time Xotelo hotel OTA rates, and book with personal WhatsApp concierge alerts on Aura OS.",
   alternates: {
     canonical: "https://axiomid.app/alpha-travel",
   },
   openGraph: {
-    title: "Alpha Travel — Live Flights, Hotels & Concierge",
+    title: "Alpha Travel (StayX) — Live Google Flights (fli MCP), Hotels & Concierge",
     description:
-      "Real-time hotel rates (Xotelo / TripAdvisor) and live flight tickets (Aviasales GDS) with instant WhatsApp & Email concierge alerts.",
+      "Real-time Google Flights fares (fli MCP) and live hotel rates (Xotelo / TripAdvisor) with instant WhatsApp & Email concierge alerts.",
     url: "https://axiomid.app/alpha-travel",
     siteName: "AxiomID Aura OS",
     type: "website",

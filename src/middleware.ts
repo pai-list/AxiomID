@@ -114,6 +114,15 @@ export function middleware(request: NextRequest) {
   }
 
   const url = request.nextUrl;
+  const normalizedHost = host.replace(/:\d+$/, "").toLowerCase();
+
+  if (normalizedHost === `travel.${ROOT_DOMAIN}`) {
+    const target = new URL("https://axiomid.app/alpha-travel");
+    if (url.search) {
+      target.search = url.search;
+    }
+    return withCors(NextResponse.redirect(target, 308));
+  }
 
   if (url.pathname === "/.well-known/did.json") {
     url.pathname = "/api/did-document";
@@ -135,8 +144,18 @@ export function middleware(request: NextRequest) {
   if (lowerPath === "/passport/pai" || lowerPath === "/passport/eve") {
     return withCors(NextResponse.redirect(new URL("https://pai.axiomid.app"), 308));
   }
+  if (
+    lowerPath === "/passport/travel" ||
+    lowerPath === "/passport/stayx" ||
+    lowerPath === "/passport/alpha-travel"
+  ) {
+    const target = new URL("https://axiomid.app/alpha-travel");
+    if (url.search) {
+      target.search = url.search;
+    }
+    return withCors(NextResponse.redirect(target, 308));
+  }
 
-  const normalizedHost = host.replace(/:\d+$/, "").toLowerCase();
   if (
     (normalizedHost === ROOT_DOMAIN || normalizedHost === `www.${ROOT_DOMAIN}`) &&
     (lowerPath === "/camera" || lowerPath === "/trade" || lowerPath === "/agency") &&

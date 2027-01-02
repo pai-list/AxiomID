@@ -1,14 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
-import { ArrowLeftRight, Calendar, Minus, Plus, Search, Users } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { ArrowLeftRight, Calendar, Minus, Plane, Plus, Search, Users } from "lucide-react";
 import type { Language } from "@/app/context/language-context";
 import {
   CITY_HUBS,
+  CITY_HUB_BY_CODE,
   type AlphaTravelTheme,
+  type StayXCabin,
   type StayXCategory,
   type StayXCopy,
 } from "./stayx-catalog";
+
+interface AirportOption {
+  code: string;
+  name: string;
+  city: Record<Language, string>;
+}
 
 interface AlphaTravelSearchBarProps {
   category: StayXCategory;
@@ -17,7 +25,7 @@ interface AlphaTravelSearchBarProps {
   checkIn: string;
   checkOut: string;
   adults: number;
-  cabin: "economy" | "business";
+  cabin: StayXCabin;
   oneWay: boolean;
   searchQuery: string;
   loading: boolean;
@@ -28,7 +36,7 @@ interface AlphaTravelSearchBarProps {
   onSearchQueryChange: (val: string) => void;
   onSelectCityInstant: (cityCode: string) => void;
   onOneWayChange: (val: boolean) => void;
-  onCabinChange: (val: "economy" | "business") => void;
+  onCabinChange: (val: StayXCabin) => void;
   onCommitSearch: (next: {
     origin: string;
     city: string;
@@ -66,8 +74,16 @@ export function AlphaTravelSearchBar({
   const [draftCheckOut, setDraftCheckOut] = useState(checkOut);
   const [draftAdults, setDraftAdults] = useState(adults);
 
-  // Keep local drafts synced when parent updates via city pill or heatmap
-  const [prevPropsKey, setPrevPropsKey] = useState(`${origin}:${selectedCity}:${checkIn}:${checkOut}:${adults}`);
+  // Global 3,000+ airport search powered by fli `find_airports`
+  const [airportQuery, setAirportQuery] = useState("");
+  const [airportTarget, setAirportTarget] = useState<"origin" | "dest">("dest");
+  const [airportResults, setAirportResults] = useState<AirportOption[]>([]);
+  const [customAirports, setCustomAirports] = useState<Record<string, AirportOption>>({});
+
+  // Keep local drafts synced when parent updates via city pill or heatmap/calendar
+  const [prevPropsKey, setPrevPropsKey] = useState(
+    `${origin}:${selectedCity}:${checkIn}:${checkOut}:${adults}`,
+  );
   const nextPropsKey = `${origin}:${selectedCity}:${checkIn}:${checkOut}:${adults}`;
   if (prevPropsKey !== nextPropsKey) {
     setPrevPropsKey(nextPropsKey);
@@ -77,6 +93,54 @@ export function AlphaTravelSearchBar({
     setDraftCheckOut(checkOut);
     setDraftAdults(adults);
   }
+
+  useEffect(() => {
+    const trimmed = airportQuery.trim();
+    if (category !== "flights" || trimmed.length < 2) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/alpha-travel/airports?q=${encodeURIComponent(trimmed)}&limit=6`,
+          { signal: controller.signal },
+        );
+        if (!res.ok) return;
+        const json = (await res.json()) as { airports?: AirportOption[] };
+        if (!controller.signal.aborted && Array.isArray(json.airports)) {
+          setAirportResults(json.airports);
+        }
+      } catch {
+        // Ignore aborted lookup
+      }
+    }, 180);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [airportQuery, category]);
+
+  const handlePickAirport = (apt: AirportOption) => {
+    if (!CITY_HUB_BY_CODE[apt.code]) {
+      setCustomAirports((prev) => ({ ...prev, [apt.code]: apt }));
+    }
+    const nextOrigin = airportTarget === "origin" ? apt.code : draftOrigin;
+    const nextCity = airportTarget === "dest" ? apt.code : draftCity;
+    setDraftOrigin(nextOrigin);
+    setDraftCity(nextCity);
+    setAirportQuery("");
+    setAirportResults([]);
+    onCommitSearch({
+      origin: nextOrigin,
+      city: nextCity,
+      checkIn: draftCheckIn,
+      checkOut: draftCheckOut,
+      adults: draftAdults,
+    });
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,6 +168,10 @@ export function AlphaTravelSearchBar({
     });
   };
 
+  const extraAirports = Object.values(customAirports);
+  const visibleAirportMatches =
+    category === "flights" && airportQuery.trim().length >= 2 ? airportResults : [];
+
   const capsuleClass = isLight
     ? "bg-white border-zinc-200 shadow-[0_6px_28px_rgba(15,23,42,0.08)]"
     : "bg-[#0c1222]/95 border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.45)]";
@@ -119,83 +187,161 @@ export function AlphaTravelSearchBar({
     ? "bg-zinc-900 text-white border-zinc-900"
     : "bg-white text-zinc-950 border-white";
 
+  const cabinOptions: readonly { id: StayXCabin; label: string }[] = [
+    { id: "economy", label: copy.cabinEconomy },
+    { id: "premium_economy", label: copy.cabinPremiumEconomy },
+    { id: "business", label: copy.cabinBusiness },
+    { id: "first", label: copy.cabinFirst },
+  ];
+
   return (
     <div className="space-y-3">
-      {/* Flight Trip Mode Row */}
+      {/* Flight Trip Mode + 4 Google Flights Cabin Classes + Global 3,000+ IATA Finder */}
       {category === "flights" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            className={`inline-flex rounded-full border p-0.5 ${
-              isLight ? "border-zinc-200 bg-zinc-100" : "border-white/10 bg-black/45"
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => onOneWayChange(false)}
-              className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
-                !oneWay
-                  ? isLight
-                    ? "bg-white text-zinc-900 shadow-sm"
-                    : "bg-sky-500 text-zinc-950"
-                  : isLight
-                    ? "text-zinc-600 hover:text-zinc-900"
-                    : "text-zinc-300 hover:text-white"
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className={`inline-flex rounded-full border p-0.5 ${
+                isLight ? "border-zinc-200 bg-zinc-100" : "border-white/10 bg-black/45"
               }`}
             >
-              {copy.roundTripLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => onOneWayChange(true)}
-              className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
-                oneWay
-                  ? isLight
-                    ? "bg-white text-zinc-900 shadow-sm"
-                    : "bg-sky-500 text-zinc-950"
-                  : isLight
-                    ? "text-zinc-600 hover:text-zinc-900"
-                    : "text-zinc-300 hover:text-white"
+              <button
+                type="button"
+                onClick={() => onOneWayChange(false)}
+                className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
+                  !oneWay
+                    ? isLight
+                      ? "bg-white text-zinc-900 shadow-sm"
+                      : "bg-sky-500 text-zinc-950"
+                    : isLight
+                      ? "text-zinc-600 hover:text-zinc-900"
+                      : "text-zinc-300 hover:text-white"
+                }`}
+              >
+                {copy.roundTripLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => onOneWayChange(true)}
+                className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
+                  oneWay
+                    ? isLight
+                      ? "bg-white text-zinc-900 shadow-sm"
+                      : "bg-sky-500 text-zinc-950"
+                    : isLight
+                      ? "text-zinc-600 hover:text-zinc-900"
+                      : "text-zinc-300 hover:text-white"
+                }`}
+              >
+                {copy.oneWayLabel}
+              </button>
+            </div>
+
+            <div
+              className={`inline-flex flex-wrap rounded-full border p-0.5 ${
+                isLight ? "border-zinc-200 bg-zinc-100" : "border-white/10 bg-black/45"
               }`}
             >
-              {copy.oneWayLabel}
-            </button>
+              {cabinOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onCabinChange(opt.id)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    cabin === opt.id
+                      ? isLight
+                        ? "bg-white text-zinc-900 shadow-sm"
+                        : "bg-amber-500 text-zinc-950"
+                      : isLight
+                        ? "text-zinc-600 hover:text-zinc-900"
+                        : "text-zinc-300 hover:text-white"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div
-            className={`inline-flex rounded-full border p-0.5 ${
-              isLight ? "border-zinc-200 bg-zinc-100" : "border-white/10 bg-black/45"
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => onCabinChange("economy")}
-              className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
-                cabin === "economy"
-                  ? isLight
-                    ? "bg-white text-zinc-900 shadow-sm"
-                    : "bg-amber-500 text-zinc-950"
-                  : isLight
-                    ? "text-zinc-600 hover:text-zinc-900"
-                    : "text-zinc-300 hover:text-white"
+          {/* Global 3,000+ Airport Instant Lookup (fli find_airports) */}
+          <div className="relative flex items-center gap-1.5 w-full sm:w-auto">
+            <div
+              className={`inline-flex rounded-full border p-0.5 text-[10px] font-bold ${
+                isLight ? "border-zinc-200 bg-zinc-100" : "border-white/10 bg-black/45"
               }`}
             >
-              {copy.cabinEconomy}
-            </button>
-            <button
-              type="button"
-              onClick={() => onCabinChange("business")}
-              className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
-                cabin === "business"
-                  ? isLight
-                    ? "bg-white text-zinc-900 shadow-sm"
-                    : "bg-amber-500 text-zinc-950"
-                  : isLight
-                    ? "text-zinc-600 hover:text-zinc-900"
-                    : "text-zinc-300 hover:text-white"
-              }`}
-            >
-              {copy.cabinBusiness}
-            </button>
+              <button
+                type="button"
+                onClick={() => setAirportTarget("origin")}
+                className={`rounded-full px-2 py-1 ${
+                  airportTarget === "origin"
+                    ? "bg-sky-500 text-zinc-950"
+                    : isLight
+                      ? "text-zinc-600"
+                      : "text-zinc-300"
+                }`}
+              >
+                {copy.originLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAirportTarget("dest")}
+                className={`rounded-full px-2 py-1 ${
+                  airportTarget === "dest"
+                    ? "bg-sky-500 text-zinc-950"
+                    : isLight
+                      ? "text-zinc-600"
+                      : "text-zinc-300"
+                }`}
+              >
+                {copy.whereToLabel}
+              </button>
+            </div>
+
+            <div className="relative flex-1 sm:w-64">
+              <Plane
+                className={`pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 h-3.5 w-3.5 ${labelClass}`}
+              />
+              <input
+                type="search"
+                data-testid="alpha-travel-airport-lookup"
+                value={airportQuery}
+                onChange={(e) => setAirportQuery(e.target.value)}
+                placeholder={copy.airportSearchPlaceholder}
+                className={`w-full rounded-full border ps-8 pe-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400/50 ${
+                  isLight
+                    ? "border-zinc-200 bg-white text-zinc-900 placeholder:text-zinc-400"
+                    : "border-white/15 bg-black/45 text-white placeholder:text-zinc-500"
+                }`}
+              />
+
+              {visibleAirportMatches.length > 0 && (
+                <div
+                  data-testid="alpha-travel-airport-results"
+                  className={`absolute z-30 mt-1.5 w-full overflow-hidden rounded-2xl border shadow-xl ${
+                    isLight
+                      ? "border-zinc-200 bg-white text-zinc-900"
+                      : "border-white/15 bg-[#0c1222] text-white"
+                  }`}
+                >
+                  {visibleAirportMatches.map((apt) => (
+                    <button
+                      key={apt.code}
+                      type="button"
+                      onClick={() => handlePickAirport(apt)}
+                      className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-xs transition-colors ${
+                        isLight ? "hover:bg-sky-50" : "hover:bg-white/10"
+                      }`}
+                    >
+                      <span className="truncate font-medium">{apt.name}</span>
+                      <span className="shrink-0 rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-400">
+                        {apt.code}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -226,6 +372,23 @@ export function AlphaTravelSearchBar({
                     {hub.code} · {hub.city[language]}
                   </option>
                 ))}
+                {extraAirports.map((apt) => (
+                  <option
+                    key={apt.code}
+                    value={apt.code}
+                    className={isLight ? "bg-white text-zinc-900" : "bg-[#0c1222] text-white"}
+                  >
+                    {apt.code} · {apt.city[language] || apt.name}
+                  </option>
+                ))}
+                {!CITY_HUB_BY_CODE[draftOrigin] && !customAirports[draftOrigin] && (
+                  <option
+                    value={draftOrigin}
+                    className={isLight ? "bg-white text-zinc-900" : "bg-[#0c1222] text-white"}
+                  >
+                    {draftOrigin}
+                  </option>
+                )}
               </select>
             </div>
 
@@ -269,6 +432,25 @@ export function AlphaTravelSearchBar({
                     {hub.code} · {hub.city[language]}
                   </option>
                 ))}
+                {extraAirports.map((apt) => (
+                  <option
+                    key={apt.code}
+                    value={apt.code}
+                    className={isLight ? "bg-white text-zinc-900" : "bg-[#0c1222] text-white"}
+                  >
+                    {apt.code} · {apt.city[language] || apt.name}
+                  </option>
+                ))}
+                {draftCity !== "ALL" &&
+                  !CITY_HUB_BY_CODE[draftCity] &&
+                  !customAirports[draftCity] && (
+                    <option
+                      value={draftCity}
+                      className={isLight ? "bg-white text-zinc-900" : "bg-[#0c1222] text-white"}
+                    >
+                      {draftCity}
+                    </option>
+                  )}
               </select>
             </div>
           </div>
