@@ -313,5 +313,21 @@ describe("Alpha Travel & StayX fli Google Flights MCP & Travel Endpoints", () =>
     expect(json.count).toBe(1);
     expect(json.flights[0]?.price).toBe(92);
     expect(new URL(String(json.flights[0]?.booking_url)).hostname).toBe("www.google.com");
+
+    const datesMcpRes = await alphaMcpGet(
+      new NextRequest(
+        "https://axiomid.app/api/alpha-travel/mcp?tool=search_dates&origin=KWI&destination=DXB&start_date=2027-03-18&end_date=2027-03-24&is_round_trip=true&trip_duration=3",
+      ),
+    );
+    const datesMcpJson = (await datesMcpRes.json()) as {
+      success: boolean;
+      source: string;
+      count: number;
+      cheapest_price: number;
+    };
+    expect(datesMcpJson.success).toBe(true);
+    expect(datesMcpJson.source).toBe("aviasales_gds_with_fli_links");
+    expect(datesMcpJson.count).toBe(1);
+    expect(datesMcpJson.cheapest_price).toBe(92);
   });
 });
